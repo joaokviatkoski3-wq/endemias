@@ -1,15 +1,15 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 27/11/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 30/11/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
-- **2.35.0**, release `d5d3eec`, ativa desde 27/11/2026. A ativação confirmou
+- **2.35.1**, release `ca6853d`, ativa desde 30/11/2026. A ativação confirmou
   os backups, a preservação das 115 tabelas existentes e os logins de
   Endemias, Ambiental e GeoVSATT no acesso local e na origem do Tunnel.
-  A atualização de Positividade não exigiu migração. O relatório está em
-  `C:/ProgramData/EndemiasWeb/ativacao-positividade2350-resultado.json`.
+  A correção do GeoVSATT não exigiu migração. O relatório está em
+  `C:/ProgramData/EndemiasWeb/ativacao-geovsatt2351-resultado.json`.
   A migração `0053_pessoal_folgas_adiantamentos.sql` foi aplicada na 2.33.0.
   A migração aditiva `0052_pessoal_folgas.sql` foi aplicada na 2.31.0.
   A migração `0051_geovsatt_posicoes_tubitos_liraa.sql` foi aplicada na 2.30.3.
