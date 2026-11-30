@@ -74,7 +74,8 @@ def _colecao_camada(target, camada, usuario, parametros=None):
 
 def _localizador(target, usuario):
     malha = geo.malha_bloqueios(target, _base_dir(), usuario)
-    localizador = enderecos.Localizador(target, geo.BASES, malha, current_app.config["GEOVSATT_CNEFE_CSV"])
+    localizador = enderecos.Localizador(target, geo.BASES, malha, current_app.config["GEOVSATT_CNEFE_CSV"],
+                                       bases_cartograficas_db=geo.bases_cartograficas.arquivo(_base_dir()))
     return malha, localizador
 
 
@@ -309,7 +310,7 @@ def page():
 
 def _pagina_mapa(*, coleta_pendente=None):
     usuario = bh.usuario_atual()
-    catalogo = geo.catalogo(bh.db_target(), usuario)
+    catalogo = geo.catalogo(bh.db_target(), usuario, _base_dir())
     pode_rg = setores.pode_entrar(usuario, "endemias")
     pode_estimar = pode_rg and any(item["id"] == "quarteiroes" for item in catalogo["camadas"])
     ambiental = setores.url_setor(usuario, "ambiental") if geo.esporotricose_localizacao_exata(usuario) else None
@@ -348,7 +349,7 @@ def mapa_offline():
 @bp.get("/api/geovsatt/catalogo")
 @login_required
 def api_catalogo():
-    return jsonify(geo.catalogo(bh.db_target(), bh.usuario_atual()))
+    return jsonify(geo.catalogo(bh.db_target(), bh.usuario_atual(), _base_dir()))
 
 
 def _camadas_para_copia(target, usuario):
@@ -684,6 +685,38 @@ def api_ceps_por_logradouro():
         return jsonify({"erro": str(exc)}), 400
     except RuntimeError as exc:
         return jsonify({"erro": str(exc)}), 502
+
+
+@bp.post("/api/geovsatt/enderecos-cnefe")
+@login_required
+def api_enderecos_cnefe():
+    usuario = bh.usuario_atual()
+    target = bh.db_target()
+    if not geo.pode_ver_camada(target, _obter("cnefe-enderecos"), usuario):
+        abort(404)
+    request.max_content_length = 2_048
+    payload = request.get_json(silent=True)
+    texto = payload.get("q") if isinstance(payload, dict) else None
+    if not isinstance(texto, str) or not 3 <= len(texto.strip()) <= 180:
+        return jsonify({"erro": "Informe o logradouro e o número."}), 400
+    base = geo.bases_cartograficas
+    path = base.arquivo(_base_dir())
+    if not path.is_file():
+        return jsonify({"erro": "A base cartográfica ainda não foi instalada."}), 503
+    candidatas = sorted(enderecos.candidatos_cartograficos(path, texto), key=lambda item: -item[0])
+    lotes = geo.pode_ver_camada(target, _obter("pi-lotes"), usuario)
+    resultados = []
+    for similaridade, feature in candidatas[:12]:
+        props = feature["properties"]
+        if lotes:
+            codigo = base.lote_candidato(_base_dir(), *feature["geometry"]["coordinates"][:2])
+            if codigo:
+                props["lote_cadastral_candidato"] = codigo
+        resultados.append({"tipo": "feicao", "feature": feature, "zoom_max": 19,
+                           "titulo": props["endereco"],
+                           "subtitulo": base.fonte("cnefe-enderecos") +
+                           (" · variante de logradouro" if similaridade < 1 else "")})
+    return jsonify({"resultados": resultados})
 
 
 @bp.post("/api/geovsatt/nominatim")

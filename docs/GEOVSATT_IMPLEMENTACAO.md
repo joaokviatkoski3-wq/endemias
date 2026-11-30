@@ -551,3 +551,32 @@ Para próximas versões:
 - homologar o mapa e os detalhes do RG com superadmin e contas comuns;
 - validar desempenho em computador e celular com as três camadas iniciais;
 - confirmar backup, reinício e retorno dos logins após a atualização.
+
+## Bases cartográficas de referência e microáreas
+
+O catálogo separa **Atenção Primária**, **Lotes e endereços** e **Paraná
+Interativo** em categorias recolhíveis. A camada de microáreas usa o cadastro
+da Territorialização, inclusive seus trechos válidos. O filtro **Cobertura
+ACS** mostra áreas cadastradas com ou sem profissional atribuído. Ao consultar
+uma notificação de dengue, o painel identifica as microáreas que contêm o
+ponto, conforme a permissão da conta. Trechos antigos que exigem redesenho
+continuam na revisão da Territorialização.
+
+O script `scripts/preparar_geovsatt_bases_cartograficas.py` recebe, nessa
+ordem, os GeoPackages do Paraná Interativo e do IBGE/CNEFE e o caminho de
+saída `geovsatt_bases.sqlite`. Execute com o ambiente do QGIS ou outro ambiente
+com `ogr2ogr` no PATH. O arquivo fica na raiz local da instalação ou no
+caminho definido em `GEOVSATT_BASES_DB`. Ele armazena GeoJSON em longitude e
+latitude e contém índices espacial e de numeração. Preserve os GeoPackages
+originais para futuras revisões. A malha viária da PARANACIDADE é independente
+da camada Logradouros do Endemias.
+
+O mapa consulta as bases de referência pela área visível e pelo nível de zoom.
+Os lotes aparecem a partir do zoom 17 e os endereços a partir do 18. A busca
+**Endereços / IBGE-CNEFE** aceita variações do nome da via e exige o número.
+Um lote que contenha o ponto aparece como candidato se for único. O dado
+cadastral identifica a parcela, e a coordenada continua sendo a do CNEFE.
+Nas geocodificações operacionais, o fallback por grafia exige número igual,
+coordenada original ou modificada, concordância com o quarteirão e uma
+única posição possível. Endereços ambíguos permanecem em revisão. As bases
+densas ficam disponíveis para consulta online por recorte.

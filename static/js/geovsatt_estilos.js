@@ -163,6 +163,10 @@
   }
 
   function padraoDaCamada(id, metadados) {
+    if (metadados?.cor_base) return {color: metadados.cor_base, fillOpacity: 0,
+      weight: metadados.tipo_base === 'linha' ? 2 : 1};
+    if (id === 'microareas-acs') return {color: '#427271', categories: 'cobertura_acs',
+      colors: {'Com ACS': '#21835a', 'Sem ACS': '#a95723'}, fillOpacity: .28};
     const base = Object.hasOwn(padroes, id) ? padroes[id] : {color: '#175cd3'};
     if (id !== 'quarteiroes_trabalhados' || !metadados?.tipos) return base;
     const cores = metadados.tipos.filter(tipo => tipo.cor).map(tipo => [tipo.nome, tipo.cor]);

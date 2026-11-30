@@ -333,7 +333,8 @@
       window.print();
     });
     function camadasPendentes() {
-      return vista.pendentes || [...acesso.filtrosPorCamada.values()].some(filtro => filtro.pendente?.());
+      return vista.pendentes || acesso.recortesPendentes() ||
+        [...acesso.filtrosPorCamada.values()].some(filtro => filtro.pendente?.());
     }
     new ResizeObserver(ajustarPrevia).observe(rolagem);
     new MutationObserver(() => { if (dialogo.open) atualizarFolha(); }).observe(legendaOriginal, {childList: true});

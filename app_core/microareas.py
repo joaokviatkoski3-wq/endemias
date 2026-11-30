@@ -500,10 +500,21 @@ def exportar_xlsx(target, base_dir=None, ids=None, incluir_condominios=True):
     return output.getvalue()
 
 
-def exportar_geojson(target, base_dir=None, ids=None):
+def exportar_geojson(target, base_dir=None, ids=None, *, para_mapa=False):
     geometrias = _geometrias(target, base_dir)
     features = []
+    pendencias = 0
     for r in _selecionadas(target, base_dir, ids):
+        detalhes = {}
+        if para_mapa:
+            detalhes = {
+                "rotulo": f"Microárea {r['numero']} · {r['localidade']}",
+                "cobertura_acs": "Com ACS" if r["acs_codigo"] else "Sem ACS",
+                "quarteiroes_total": r["quarteiroes_total"],
+                "quarteiroes_inteiros": ", ".join(r["quarteiroes"]),
+                "quarteiroes_sem_geometria": ", ".join(r["quarteiroes_sem_geometria"]),
+                "trechos": ", ".join(f"{p['quarteirao']} · {p['logradouro']} · {p['lado']}" for p in r["partes"]),
+            }
         for q in r["quarteiroes"]:
             feature = geometrias.get((r["id_localidade"], q))
             if not feature:
@@ -513,9 +524,12 @@ def exportar_geojson(target, base_dir=None, ids=None):
                 "Localidade": r["localidade"], "id_Q": q,
                 "acs_codigo": r["acs_codigo"] or "", "acs_nome": r["acs_nome"] or "",
                 "observacoes": r["observacoes"],
-                "tipo_atribuicao": "inteiro", "logradouro": "", "lado": "",
+                "tipo_atribuicao": "inteiro", "logradouro": "", "lado": "", **detalhes,
             }})
         for p in r["partes"]:
+            if para_mapa and (p["base_desatualizada"] or p["lado_ausente_rg"]):
+                pendencias += 1
+                continue
             if p["base_desatualizada"]:
                 raise MicroareaError(f"Redesenhe {p['logradouro']} · lado {p['lado']} do quarteirão {p['quarteirao']} antes de exportar: o polígono oficial mudou.")
             if p["lado_ausente_rg"]:
@@ -525,9 +539,12 @@ def exportar_geojson(target, base_dir=None, ids=None):
                 "Localidade": r["localidade"], "id_Q": p["quarteirao"],
                 "acs_codigo": r["acs_codigo"] or "", "acs_nome": r["acs_nome"] or "",
                 "observacoes": r["observacoes"], "tipo_atribuicao": "parcial",
-                "logradouro": p["logradouro"], "lado": p["lado"],
+                "logradouro": p["logradouro"], "lado": p["lado"], **detalhes,
             }})
-    return {"type": "FeatureCollection", "features": features}
+    dados = {"type": "FeatureCollection", "features": features}
+    if para_mapa:
+        dados["metadata"] = {"fonte": "Territorialização do VSATT", "trechos_pendentes": pendencias}
+    return dados
 
 
 def exportar_kml(target, base_dir=None, ids=None):

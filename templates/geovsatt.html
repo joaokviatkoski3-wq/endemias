@@ -68,6 +68,9 @@
           {% if not modo_offline %}
           <option value="cep">CEP / BrasilAPI</option>
           <option value="logradouro">Rua → CEP</option>
+          {% if catalogo.camadas|selectattr('id', 'equalto', 'cnefe-enderecos')|selectattr('disponivel')|list %}
+          <option value="cnefe">Endereços / IBGE-CNEFE</option>
+          {% endif %}
           {% if nominatim %}<option value="nominatim">Lugares / Nominatim</option>{% endif %}
           {% endif %}
         </select>
@@ -164,12 +167,13 @@
         <template id="geo-campo-trabalhos">{{ filtros_trabalhos() }}</template>
         {% endif %}
         {% for grupo in catalogo.camadas|groupby('grupo') %}
-        <details class="geo-layer-group">
+        <details class="geo-layer-group" name="geo-categorias">
           <summary>{{ grupo.grouper }}</summary>
           {% for camada in grupo.list %}
           <label class="geo-layer-row {{ 'is-pending' if not camada.disponivel }}" title="{{ camada.descricao }}">
             <input type="checkbox" data-layer="{{ camada.id }}" data-nome="{{ camada.nome }}" data-tipo="{{ camada.tipo }}"
                    data-estilo="{{ camada.estilo | default({}) | tojson | forceescape }}"
+                   {% if camada.zoom_minimo %}data-zoom-minimo="{{ camada.zoom_minimo }}"{% endif %}
                    {% if camada.visivel_inicial and camada.disponivel %}checked{% endif %}
                    {% if not camada.disponivel %}disabled{% endif %}>
             <span class="geo-layer-symbol geo-layer-symbol--{{ camada.tipo }}" aria-hidden="true"></span>
@@ -185,6 +189,7 @@
             <ul></ul>
           </details>
           <div class="geo-layer-filters" id="geo-filter-{{ camada.id }}" hidden>
+            {% if camada.zoom_minimo %}<small id="geo-recorte-{{ camada.id }}" role="status"></small>{% endif %}
             {% if camada.id == 'quarteiroes_trabalhados' %}{{ filtros_trabalhos() }}{% endif %}
             {% if camada.filtros_vigilancia %}
             <details>

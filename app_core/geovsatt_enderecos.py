@@ -2,6 +2,7 @@
 
 import csv
 from collections import defaultdict
+from difflib import SequenceMatcher
 from functools import lru_cache
 from hashlib import sha256
 import json
@@ -17,6 +18,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from app_core import db, geovsatt_busca as busca, geovsatt_catalogo as catalogo
+from app_core import geovsatt_bases_cartograficas as bases_cartograficas
 from app_core import registro_geografico as rg
 from app_core.territorio import chave_territorial
 
@@ -160,10 +162,38 @@ def _ler_cnefe(arquivo, versao):
         return indexar(texto)
 
 
+def candidatos_cartograficos(path, endereco, *, conferir_bairro=True):
+    consulta = rg._normalizar_logradouro(endereco).split()
+    tipo = consulta[0] if consulta and consulta[0] in rg.PREFIXOS_LOGRADOURO else None
+    cep = re.search(r"\b([0-9]{5})-?([0-9]{3})\b", endereco)
+
+    def comparar(via):
+        return " ".join(p for p in via if p not in {"de", "da", "do", "das", "dos"})
+
+    for opcao in variantes(endereco):
+        via = comparar(opcao.via)
+        if len(via) < 7 or not opcao.numero.isdecimal() or opcao.numero == "0":
+            continue
+        for feature in bases_cartograficas.enderecos_por_numero(path, opcao.numero):
+            campos = feature["properties"]
+            if cep and "".join(cep.groups()) != str(campos.get("CEP") or "").replace("-", ""):
+                continue
+            if conferir_bairro and opcao.localidade and busca._localidade(campos.get("DSC_LOCALIDADE")) != opcao.localidade:
+                continue
+            tokens = rg._normalizar_logradouro(campos.get("logradouro")).split()
+            if not tokens or (tipo and tipo != tokens[0]):
+                continue
+            nome = comparar(rg._sem_prefixo_logradouro(campos.get("logradouro")).split())
+            similaridade = SequenceMatcher(None, via, nome, autojunk=False).ratio()
+            if similaridade >= .91:
+                yield similaridade, feature
+
+
 class Localizador:
-    def __init__(self, target, bases, malha, caminho_cnefe):
+    def __init__(self, target, bases, malha, caminho_cnefe, *, bases_cartograficas_db=None):
         self.limite, self.indice, self.propriedades = _camadas_geometricas(target, bases, malha)
         self.cnefe = {}
+        self.bases_cartograficas_db = bases_cartograficas_db
         if caminho_cnefe:
             arquivo = Path(caminho_cnefe)
             self.cnefe = _ler_cnefe(arquivo, arquivo.stat().st_mtime_ns)
@@ -263,4 +293,25 @@ class Localizador:
             proxima = _cnefe_proximo(validadas)
             if proxima:
                 return (*proxima, "CNEFE 2022 · registros próximos")
+        if esperado and not validadas:
+            return self._variante_cartografica(endereco, esperado, conferir_bairro)
+        return None
+
+    def _variante_cartografica(self, endereco, esperado, conferir_bairro):
+        candidatas = {}
+        for _, feature in candidatos_cartograficos(self.bases_cartograficas_db, endereco, conferir_bairro=conferir_bairro):
+            campos = feature["properties"]
+            if str(campos.get("NV_GEO_COORD")) not in {"1", "2"}:
+                continue
+            modificador = str(campos.get("DSC_MODIFICADOR") or "").strip()
+            if len(modificador) == 1 and modificador.isalpha():
+                continue
+            lon, lat = feature["geometry"]["coordinates"][:2]
+            pos = ponto(lat, lon)
+            props = self.validar(pos, esperado)
+            if props is not None:
+                candidatas[pos] = props
+        if len(candidatas) == 1:
+            pos, props = next(iter(candidatas.items()))
+            return pos, props, "CNEFE 2022 · variante de logradouro no quarteirão"
         return None

@@ -664,7 +664,7 @@ function iniciarGeoVSATT() {
       const formatarData = data => data.split('-').reverse().join('/');
       periodoPorCamada.set(group, `${formatarData(inicio)} a ${formatarData(fim)}`);
     }
-    if (!document.querySelector(`[data-filtro-vigilancia="${id}"]`) &&
+    if (!input.dataset.zoomMinimo && !document.querySelector(`[data-filtro-vigilancia="${id}"]`) &&
         (id !== 'quarteiroes_trabalhados' || (campo && !campo.temHistoricoTrabalhos))) {
       setupFilters(input, group);
     }
@@ -679,6 +679,12 @@ function iniciarGeoVSATT() {
     fields.sort((a, b) => propertyName(a).localeCompare(propertyName(b), 'pt-BR'));
     const filter = element('details');
     const summary = element('summary', '', 'Filtros');
+    const cobertura = input.dataset.layer === 'microareas-acs' ? element('select') : null;
+    if (cobertura) {
+      cobertura.add(new Option('Todas as microáreas', ''));
+      cobertura.add(new Option('Com ACS'));
+      cobertura.add(new Option('Sem ACS'));
+    }
     const rules = element('div', 'geo-filter-rules');
     const actions = element('div', 'geo-filter-actions');
     const add = element('button', '', 'Adicionar filtro');
@@ -687,6 +693,16 @@ function iniciarGeoVSATT() {
     actions.append(add, clear);
     filter.append(summary, rules, actions);
     container.replaceChildren(filter);
+    if (cobertura) {
+      const label = element('label', '', 'Cobertura ACS ');
+      label.append(cobertura);
+      container.prepend(label);
+      cobertura.addEventListener('change', () => {
+        const regras = ler().filter(regra => regra.field !== 'cobertura_acs');
+        if (cobertura.value) regras.push({field: 'cobertura_acs', match: 'exact', value: cobertura.value});
+        restaurar(regras);
+      });
+    }
 
     const tipos = new Map();
     const iso = /^\d{4}-\d{2}-\d{2}(?:$|[T ])/;
@@ -713,6 +729,7 @@ function iniciarGeoVSATT() {
 
     function apply() {
       const active = ler().map(regra => ({...regra, tipo: tipoCampo(regra.field), normal: normalText(regra.value)}));
+      if (cobertura) cobertura.value = active.find(regra => regra.field === 'cobertura_acs' && regra.match === 'exact')?.value || '';
       let count = 0;
       for (const layer of features) {
         const show = active.every(rule => {
@@ -801,7 +818,7 @@ function iniciarGeoVSATT() {
     add.addEventListener('click', () => addRule());
     clear.addEventListener('click', () => { rules.replaceChildren(); addRule(); apply(); });
     addRule();
-    filtrosPorCamada.set(input.dataset.layer, {ler, restaurar(registros) {
+    function restaurar(registros) {
       if (JSON.stringify(ler()) === JSON.stringify(registros)) return 0;
       let ignorados = 0;
       rules.replaceChildren();
@@ -811,11 +828,45 @@ function iniciarGeoVSATT() {
       if (!rules.childElementCount) addRule();
       apply();
       return ignorados;
-    }});
+    }
+    filtrosPorCamada.set(input.dataset.layer, {ler, restaurar});
+  }
+
+  const recortes = new Map();
+
+  function carregarRecorte(input) {
+    const {layer: id, zoomMinimo} = input.dataset;
+    const zoom = map.getZoom();
+    const bbox = map.getBounds().toBBoxString();
+    const chave = zoom < Number(zoomMinimo) ? 'distante' : `${zoom}:${bbox}`;
+    const anterior = recortes.get(id);
+    if (anterior?.chave === chave) return anterior.promise;
+    anterior?.controller.abort();
+    const controller = new AbortController();
+    const mensagem = document.getElementById(`geo-recorte-${id}`);
+    const atual = {chave, controller, carregando: chave !== 'distante'};
+    recortes.set(id, atual);
+    mensagem.textContent = chave === 'distante' ? `Disponível a partir do zoom ${zoomMinimo}.` : 'Carregando o recorte…';
+    const consulta = chave === 'distante' ? Promise.resolve({type: 'FeatureCollection', features: []})
+      : api(`/api/geovsatt/camadas/${id}?${new URLSearchParams({zoom, bbox})}`, {signal: controller.signal});
+    atual.promise = consulta.then(dados => {
+      if (recortes.get(id) !== atual) return null;
+      mapLayers[id]?.remove();
+      if (chave !== 'distante') mensagem.textContent = dados.metadata?.aproximar
+        ? 'Aproxime o mapa para consultar este recorte.' : `${number(dados.features.length)} feições no recorte`;
+      return buildLayer(input, dados);
+    }).catch(erro => {
+      if (controller.signal.aborted) return null;
+      recortes.delete(id);
+      mensagem.textContent = erro.message;
+      throw erro;
+    }).finally(() => { atual.carregando = false; });
+    return atual.promise;
   }
 
   function loadLayer(input, regras) {
     const id = input.dataset.layer;
+    if (input.dataset.zoomMinimo) return carregarRecorte(input);
     if (filtrosPorCamada.get(id)?.consultar) {
       const filtros = filtrosPorCamada.get(id);
       return filtros.consultar(regras ?? filtros.ler());
@@ -933,7 +984,7 @@ function iniciarGeoVSATT() {
   }
 
   const mapLayers = Object.create(null);
-  const calor = window.GeoVSATTCalor.criar(map, options,
+  const calor = window.GeoVSATTCalor.criar(map, options.filter(input => !input.dataset.zoomMinimo),
     input => mapLayers[input.dataset.layer] || loadLayer(input), updateBounds);
   if (!campo) document.addEventListener('geovsatt:obter-trabalhos-offline', event => {
     const regras = filtrosPorCamada.get('quarteiroes_trabalhados')?.ler() || [];
@@ -1169,6 +1220,12 @@ function iniciarGeoVSATT() {
     labels.schedule();
   }
 
+  map.on('moveend', () => {
+    for (const input of options) {
+      if (input.checked && input.dataset.zoomMinimo) toggleLayer(input).catch(() => {});
+    }
+  });
+
   function reportLayerError(input, error) {
     input.checked = false;
     const filter = document.getElementById(`geo-filter-${input.dataset.layer}`);
@@ -1183,7 +1240,8 @@ function iniciarGeoVSATT() {
     });
   });
   window.GeoVSATTImpressao.create(map, baseSelect, measure, estadoBase, options, toggleLayer, itensLegenda,
-    {api, filtrosPorCamada, carregarCamada: loadLayer, calor});
+    {api, filtrosPorCamada, carregarCamada: loadLayer, calor,
+      recortesPendentes: () => options.some(input => input.checked && recortes.get(input.dataset.layer)?.carregando)});
   document.getElementById('geo-fit').addEventListener('click', () => {
     if (fullBounds?.isValid()) map.fitBounds(fullBounds, {padding: [24, 24]});
   });
@@ -1257,7 +1315,7 @@ function iniciarGeoVSATT() {
           });
           const limites = selecao.getBounds();
           if (!limites.isValid()) return;
-          map.fitBounds(limites, {maxZoom: 17, padding: [44, 50]});
+          map.fitBounds(limites, {maxZoom: item.zoom_max || 17, padding: [44, 50]});
           showFeature(item.subtitulo || 'Cópia offline', item.feature.properties || {}, item.titulo, '',
             limites.getCenter());
           highlighted = selecao.addTo(map);
@@ -1392,9 +1450,11 @@ function iniciarGeoVSATT() {
     const cep = searchSource.value === 'cep';
     const postalAddress = searchSource.value === 'logradouro';
     const nominatim = searchSource.value === 'nominatim';
+    const cnefe = searchSource.value === 'cnefe';
     searchInput.placeholder = cep ? 'Digite o CEP (00000-000)' :
       postalAddress ? 'Informe a rua em Almirante Tamandaré' :
-        nominatim ? 'Rua ou local público em Almirante Tamandaré' : 'Rua e número, localidade ou quarteirão';
+        nominatim ? 'Rua ou local público em Almirante Tamandaré' :
+          cnefe ? 'Informe rua e número' : 'Rua e número, localidade ou quarteirão';
     searchInput.inputMode = cep ? 'numeric' : 'search';
     searchInput.maxLength = cep ? 9 : nominatim ? 120 : 180;
     searchSequence += 1;
@@ -1416,6 +1476,11 @@ function iniciarGeoVSATT() {
     try {
       let cep;
       let items;
+      if (searchSource.value === 'cnefe') {
+        const data = await submitSearch('/api/geovsatt/enderecos-cnefe', {q: query});
+        if (sequence === searchSequence) showSearch(data.resultados, null);
+        return;
+      }
       if (searchSource.value === 'nominatim') {
         const data = await submitSearch('/api/geovsatt/nominatim', {q: query});
         if (sequence === searchSequence) showSearch(data.resultados, null);

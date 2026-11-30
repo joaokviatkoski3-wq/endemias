@@ -10,10 +10,12 @@ from shapely import make_valid
 from shapely.geometry import Point, Polygon, shape
 from shapely.ops import unary_union
 from shapely.prepared import prep
+from shapely.strtree import STRtree
 
 from app_core import db as db_core
 from app_core import esporotricose as esporotricose_core
 from app_core import esporotricose_bloqueio
+from app_core import geovsatt_bases_cartograficas as bases_cartograficas
 from app_core import geovsatt_bloqueios as bloqueios_core
 from app_core import geovsatt_busca as busca_core
 from app_core import geovsatt_catalogo as catalogo_core
@@ -22,6 +24,7 @@ from app_core import geovsatt_vigilancia as vigilancia
 from app_core import geovsatt_ortofotos as ortofotos_core
 from app_core import geovsatt_trabalhos as trabalhos_core
 from app_core import ovitrampas as ovitrampas_core
+from app_core import microareas
 from app_core import permissoes
 from app_core import registro_geografico as rg_core
 from app_core import setores
@@ -176,12 +179,18 @@ CAMADAS += tuple({
     (vigilancia.TUBOS, "Coletas de tubo", "Coletas com endereço localizado e resultado de laboratório.", "ponto"),
 ))
 
+CAMADAS += (*bases_cartograficas.definicoes(), {
+    "id": "microareas-acs", "grupo": "Atenção Primária", "nome": "Microáreas dos ACS",
+    "descricao": "Divisão cadastrada na Territorialização, incluindo trechos de quarteirão.",
+    "tipo": "poligono", "disponivel": True, "visivel_inicial": False,
+    "niveis_padrao": ["admin"], "rotulo_padrao": "microarea",
+})
 BASES = {item["id"]: item for item in CAMADAS if item["disponivel"]}
-DADOS_RESTRITOS_EXPORTACAO = {*vigilancia.DENGUE, vigilancia.TUBOS}
+DADOS_RESTRITOS_EXPORTACAO = {*vigilancia.DENGUE, vigilancia.TUBOS, *bases_cartograficas.CAMADAS}
 FILTROS_VIGILANCIA = {*vigilancia.DENGUE, *vigilancia.OVITRAMPAS, vigilancia.RECORTE_ESPO, vigilancia.TUBOS,
                       "indicadores_endemias", "visitas_ambientais"}
 FONTES_TERRITORIAIS = {"localidades": "localidades-areas-dispersas", "quarteiroes": "quarteiroes-qgis"}
-SETORES_VIGILANCIA = {"esporotricose": "ambiental", "ovitrampas": "endemias", "pontos_estrategicos": "endemias",
+SETORES_VIGILANCIA = {"microareas-acs": "endemias", "esporotricose": "ambiental", "ovitrampas": "endemias", "pontos_estrategicos": "endemias",
                      "acoes_atendimentos": "endemias", trabalhos_core.CODIGO: "endemias",
                      vigilancia.RECORTE_ESPO: "ambiental", "visitas_ambientais": "ambiental",
                      "indicadores_endemias": "endemias",
@@ -222,6 +231,10 @@ def pode_exportar_camada(target, camada, usuario, *, cadastradas=None):
 
 def dados_nativos(target, base_dir, codigo, usuario, *, parametros=None, cnefe=""):
     parametros = parametros or {}
+    if codigo in bases_cartograficas.CAMADAS:
+        return bases_cartograficas.consultar(base_dir, codigo, parametros)
+    if codigo == "microareas-acs":
+        return microareas.exportar_geojson(target, base_dir, para_mapa=True)
     if codigo == "localidades":
         return localidades(target, base_dir, usuario=usuario)
     if codigo == "quarteiroes":
@@ -244,10 +257,15 @@ def dados_nativos(target, base_dir, codigo, usuario, *, parametros=None, cnefe="
             return vigilancia.camada_ovitrampas(target, codigo, parametros, malha)
         if codigo == vigilancia.RECORTE_ESPO:
             return vigilancia.camada_esporotricose(target, parametros, malha, esporotricose_animal_localizada(target))
-        localizador = enderecos_core.Localizador(target, BASES, malha, cnefe)
+        localizador = enderecos_core.Localizador(target, BASES, malha, cnefe,
+                                                 bases_cartograficas_db=bases_cartograficas.arquivo(base_dir))
         if codigo == vigilancia.TUBOS:
             return vigilancia.camada_tubos(target, parametros, localizador, malha, lambda: _logradouros_coletas(base_dir))
-        return vigilancia.camada_dengue(target, codigo, parametros, malha, localizador)
+        dados = vigilancia.camada_dengue(target, codigo, parametros, malha, localizador)
+        if codigo == "dengue" and dados["features"] and pode_ver_camada(
+                target, catalogo_core.obter(target, "microareas-acs", BASES), usuario):
+            _anotar_microareas(dados, microareas.exportar_geojson(target, base_dir, para_mapa=True))
+        return dados
     if codigo == "pontos_estrategicos":
         return pontos_estrategicos(target)
     if codigo == "acoes_atendimentos":
@@ -257,6 +275,19 @@ def dados_nativos(target, base_dir, codigo, usuario, *, parametros=None, cnefe="
         malha = quarteiroes(target, base_dir, incluir_rg=False, usuario=usuario)
         return trabalhos_core.camada(target, malha, consulta)
     return logradouros(base_dir)
+
+
+def _anotar_microareas(dengue, areas):
+    feicoes = areas["features"]
+    indice = STRtree([make_valid(shape(item["geometry"])) for item in feicoes])
+    for caso in dengue["features"]:
+        intersecoes = indice.query(shape(caso["geometry"]), predicate="covered_by")
+        resultados = {}
+        for i in intersecoes:
+            area = feicoes[i]["properties"]
+            resultados[area["id_microarea"]] = f"{area['rotulo']} · {area['acs_nome'] or area['cobertura_acs']}"
+        if resultados:
+            caso["properties"]["microarea_acs"] = " / ".join(sorted(resultados.values()))
 
 
 def malha_bloqueios(target, base_dir, usuario):
@@ -269,12 +300,13 @@ def malha_bloqueios(target, base_dir, usuario):
         return {"type": "FeatureCollection", "features": []}
 
 
-def catalogo(target, usuario):
+def catalogo(target, usuario, base_dir=None):
     gerencia = permissoes.permite(usuario, "tecnica")
     cadastradas = {item["id"]: item for item in catalogo_core.listar(target, BASES)}
     visiveis = [item for item in cadastradas.values()
                 if pode_ver_camada(target, item, usuario, cadastradas=cadastradas)]
     fontes = {item["id"]: item for item in visiveis if item["id_versao"] and item["tipo"] == "poligono"}
+    bases_instaladas = bases_cartograficas.arquivo(base_dir or Path(__file__).resolve().parents[1]).is_file()
     camadas = [
         {key: camada[key] for key in ("id", "grupo", "nome", "descricao", "tipo", "disponivel",
                                     "visivel_inicial", "origem")}
@@ -284,6 +316,9 @@ def catalogo(target, usuario):
                       ("cor", "atributo_cor", "cores", "rotulo", *catalogo_core.ESTILO_PADRAO)}}
         | {"pode_exportar": pode_exportar_camada(target, camada, usuario, cadastradas=cadastradas),
            "filtros_vigilancia": camada["id"] in FILTROS_VIGILANCIA}
+        | ({"zoom_minimo": bases_cartograficas.CAMADAS[camada["id"]][3], "disponivel": bases_instaladas,
+            "visivel_inicial": camada["visivel_inicial"] and bases_instaladas}
+           if camada["id"] in bases_cartograficas.CAMADAS else {})
         | ({"tipo": fontes[FONTES_TERRITORIAIS[camada["id"]]]["tipo"]}
            if FONTES_TERRITORIAIS.get(camada["id"]) in fontes else
            {"tipo": "ponto"} if camada["id"] == "localidades" else {})
