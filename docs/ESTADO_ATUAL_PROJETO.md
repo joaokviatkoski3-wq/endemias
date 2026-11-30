@@ -28,6 +28,9 @@ regras de trabalho e isolamento de testes.
 
 ## Homologação do GeoVSATT
 
+- A 2.35.1 sincroniza o tamanho do canvas do MapLibre quando o mapa passa
+  para a folha de impressão ou muda de tamanho. Isso mantém as manchas de
+  calor alinhadas às camadas territoriais na prévia e no PDF.
 - O ZIP CNEFE do município 4100400 está configurado no serviço e carrega
   26.238 chaves de logradouro e número. O Google Sheets de dengue está
   conectado por conta de serviço leitora. A primeira sincronização registrou

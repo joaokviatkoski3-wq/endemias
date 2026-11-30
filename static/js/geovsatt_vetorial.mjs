@@ -17,6 +17,13 @@ function criarCamadaVetorial(map, opcoes) {
     canvasContextAttributes: {preserveDrawingBuffer: true},
     ...opcoes,
   });
+  camada._resize = function () {
+    // O adaptador redimensiona o contêiner, mas não o canvas com trackResize desativado.
+    // A composição move o mesmo mapa para a folha e precisa dos dois tamanhos em sincronia.
+    this._resizeContainer();
+    this.getMaplibreMap().resize();
+    this._update();
+  };
   const remover = camada.onRemove;
   camada.onRemove = function (leaflet) {
     // Uma falha ao criar o WebGL pode deixar o contêiner já inserido pelo adaptador.
