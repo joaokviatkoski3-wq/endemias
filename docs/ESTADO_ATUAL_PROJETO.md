@@ -5,11 +5,11 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
-- **2.35.1**, release `ca6853d`, ativa desde 30/11/2026. A ativação confirmou
+- **2.36.0**, release `6189e1d`, ativa desde 30/11/2026. A ativação confirmou
   os backups, a preservação das 115 tabelas existentes e os logins de
   Endemias, Ambiental e GeoVSATT no acesso local e na origem do Tunnel.
-  A correção do GeoVSATT não exigiu migração. O relatório está em
-  `C:/ProgramData/EndemiasWeb/ativacao-geovsatt2351-resultado.json`.
+  A atualização do GeoVSATT não exigiu migração. O relatório está em
+  `C:/ProgramData/EndemiasWeb/ativacao-geovsatt2360-resultado.json`.
   A migração `0053_pessoal_folgas_adiantamentos.sql` foi aplicada na 2.33.0.
   A migração aditiva `0052_pessoal_folgas.sql` foi aplicada na 2.31.0.
   A migração `0051_geovsatt_posicoes_tubitos_liraa.sql` foi aplicada na 2.30.3.
@@ -27,6 +27,15 @@ regras de trabalho e isolamento de testes.
   `D:/BackupsEndemias`.
 
 ## Homologação do GeoVSATT
+
+- A 2.36.0 inclui microáreas dos ACS da Territorialização, com filtro de
+  cobertura e identificação da microárea no painel de notificações. A base
+  local de referência reúne 89.810 feições em dez camadas, incluindo 30.559
+  lotes do Paraná Interativo e 54.839 endereços do IBGE/CNEFE. A consulta
+  carrega o recorte visível conforme o zoom. [Bases e microáreas](GEOVSATT_IMPLEMENTACAO.md#bases-cartográficas-de-referência-e-microáreas)
+  A conferência em produção encontrou 142 microáreas cadastradas, com ACS
+  atribuído em 58. Das 469 coletas consultadas, 292 têm posição validada pelo
+  sistema, incluindo dez pela regra de variante de logradouro no quarteirão.
 
 - A 2.35.1 sincroniza o tamanho do canvas do MapLibre quando o mapa passa
   para a folha de impressão ou muda de tamanho. Isso mantém as manchas de
