@@ -1,21 +1,20 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 30/11/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 01/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
-- **2.36.0**, release `6189e1d`, ativa desde 30/11/2026. A ativação confirmou
+- **2.37.0**, release `e9764ea`, ativa desde 01/12/2026. A ativação confirmou
   os backups, a preservação das 115 tabelas existentes e os logins de
   Endemias, Ambiental e GeoVSATT no acesso local e na origem do Tunnel.
   A atualização do GeoVSATT não exigiu migração. O relatório está em
-  `C:/ProgramData/EndemiasWeb/ativacao-geovsatt2360-resultado.json`.
+  `C:/ProgramData/EndemiasWeb/ativacao-geovsatt2370-resultado.json`.
   A migração `0053_pessoal_folgas_adiantamentos.sql` foi aplicada na 2.33.0.
   A migração aditiva `0052_pessoal_folgas.sql` foi aplicada na 2.31.0.
   A migração `0051_geovsatt_posicoes_tubitos_liraa.sql` foi aplicada na 2.30.3.
   A primeira leitura do Sheets, feita na 2.29.0, consta em
   `C:/ProgramData/EndemiasWeb/ativacao-geovsatt2290-sincronizacao.json`.
-  A busca Nominatim usa o maps.co, configurado em 27/11/2026.
 - O portal `vsatt.com.br` apresenta Endemias, Ambiental e GeoVSATT. O Tunnel
   encaminha para Waitress em
   `127.0.0.1:5001`. O acesso local usa as portas 5000 (Endemias) e
@@ -27,6 +26,13 @@ regras de trabalho e isolamento de testes.
   `D:/BackupsEndemias`.
 
 ## Homologação do GeoVSATT
+
+- A 2.37.0 retirou o Nominatim e incluiu a camada de visitas do Endemias,
+  com filtros, cores por situação e localização pelo CNEFE. A aba
+  **Georreferenciar visitas** exibe a normalização e recebe as coordenadas
+  de endereços completos pendentes. No ensaio com os dados operacionais,
+  291 tubos tinham posição localizada e 36 tinham posição aproximada.
+  [Visitas realizadas e localização pelo IBGE](GEOVSATT_IMPLEMENTACAO.md#visitas-realizadas-e-localização-pelo-ibge)
 
 - A 2.36.0 inclui microáreas dos ACS da Territorialização, com filtro de
   cobertura e identificação da microárea no painel de notificações. A base
