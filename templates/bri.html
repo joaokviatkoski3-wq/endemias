@@ -26,6 +26,10 @@
   <div class="sub">Borrifamento Residual Intradomiciliar em ovitrampas, pontos estratégicos e outros locais</div>
 </div>
 
+<nav aria-label="Conteúdo da página" class="toolbar" style="margin-bottom:12px">
+  <a class="btn btn-primary" href="{{ url_for('bri.page') }}" aria-current="page">Registros</a>
+  <a class="btn btn-outline" href="{{ url_for('bri.page', aba='instituicoes') }}">Tratamentos por instituição</a>
+</nav>
 <div class="filter-card" style="margin-bottom:16px;">
   <div class="filter-body open">
     <div class="bri-filters">
@@ -88,6 +92,8 @@
 const briFmt = new Intl.NumberFormat('pt-BR');
 function briParams(extraBusca=false){
   const p = new URLSearchParams();
+  const registro = new URLSearchParams(location.search).get('registro');
+  if (registro) p.set('registro', registro);
   ['d-ini','d-fim','localidade','agente','destino','extra','origem'].forEach(k => {
     const el = document.getElementById('bri-' + k);
     if (el && el.value) p.set(k.replace('-', '_'), el.value);

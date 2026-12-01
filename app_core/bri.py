@@ -377,6 +377,7 @@ def _where(filtros, busca=False):
         clauses.append("AND b.data<=?")
         params.append(filtros["d_fim"])
     for key, col in (
+        ("registro", "id_bri"),
         ("localidade", "localidade"),
         ("destino", "destino_tratamento"),
         ("extra", "tratou_imovel_extra"),

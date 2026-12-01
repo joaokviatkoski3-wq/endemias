@@ -9,11 +9,12 @@ import shutil
 import unicodedata
 import uuid
 import zipfile
+from contextlib import closing
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 from werkzeug.utils import secure_filename
 
-from app_core import audit
+from app_core import audit, acoes_instituicoes as instituicoes
 from app_core import auth as auth_core
 from app_core import blueprint_helpers as bh
 from app_core import db as db_core
@@ -213,6 +214,7 @@ def ensure_schema(conn=None):
         colunas_texto = (
             "data_fim", "periodo", "caso", "tipo_atividade_realizada",
             "publico_alvo", "recurso_utilizado", "resultados", "parceiros",
+            "equipamento_uid", "responsavel_nome", "responsavel_cargo",
         )
         for coluna in colunas_texto:
             if coluna not in cols:
@@ -232,6 +234,12 @@ def ensure_schema(conn=None):
             """CREATE INDEX IF NOT EXISTS idx_acoes_setor_anexo_restrito
                ON acoes_setor_anexos(restrito, id_acao)"""
         )
+        conn.execute("""CREATE TABLE IF NOT EXISTS acs_catalogo (
+            acs_codigo TEXT PRIMARY KEY,nome TEXT NOT NULL,atualizado_em TEXT NOT NULL)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS acoes_setor_acs (
+            id_acao INTEGER NOT NULL REFERENCES acoes_setor(id_acao) ON DELETE CASCADE,
+            acs_codigo TEXT NOT NULL REFERENCES acs_catalogo(acs_codigo),
+            PRIMARY KEY(id_acao,acs_codigo))""")
         conn.commit()
     finally:
         if fechar:
@@ -392,6 +400,20 @@ def _acao_payload(dados):
         "observacoes": (dados.get("observacoes") or "").strip() or None,
         "agentes": _parse_agentes(dados.get("agentes")),
     }
+    for campo in ("equipamento_uid", "responsavel_nome", "responsavel_cargo"):
+        if campo in dados:
+            valor = dados[campo]
+            if valor is not None and not isinstance(valor, str):
+                raise ValueError("Informe um valor de texto para a instituição.")
+            valor = (valor or "").strip()
+            if len(valor) > 160:
+                raise ValueError("O campo da instituição excede 160 caracteres.")
+            payload[campo] = valor or None
+    if "acs" in dados:
+        acs = dados["acs"]
+        if not isinstance(acs, list) or len(acs) > 500 or any(not isinstance(c, str) or len(c) > 120 for c in acs):
+            raise ValueError("Selecione ACS válidos do catálogo.")
+        payload["acs"] = sorted(set(acs))
     if payload["hora_inicio"] and payload["hora_fim"]:
         inicio = datetime.fromisoformat(f"{payload['data']}T{payload['hora_inicio']}")
         fim = datetime.fromisoformat(f"{payload['data_fim'] or payload['data']}T{payload['hora_fim']}")
@@ -514,7 +536,7 @@ def _consultar_acoes(args):
     else:
         sql += " ORDER BY a.data DESC, COALESCE(a.hora_inicio,'') DESC, a.id_acao DESC"
 
-    registros = [_acao_dict(row) for row in bh.q(sql, params)]
+    registros = _carregar_acs([_acao_dict(row) for row in bh.q(sql, params)])
     if busca:
         termos = [_normaliza_busca(t) for t in busca.split() if t.strip()]
         registros = [
@@ -666,6 +688,42 @@ def _salvar_agentes(conn, id_acao, agentes):
         )
 
 
+def _carregar_acs(registros):
+    por_id = {item["id_acao"]: item for item in registros if "equipamento_uid" in item}
+    for item in por_id.values():
+        item["acs"] = []
+    ids = list(por_id)
+    for inicio in range(0, len(ids), 500):
+        lote = ids[inicio:inicio + 500]
+        for row in bh.q(f"""SELECT v.id_acao,c.acs_codigo,c.nome FROM acoes_setor_acs v
+                            JOIN acs_catalogo c ON c.acs_codigo=v.acs_codigo
+                            WHERE v.id_acao IN ({','.join('?' for _ in lote)}) ORDER BY c.nome,c.acs_codigo""", lote):
+            por_id[row["id_acao"]]["acs"].append({"acs_codigo":row["acs_codigo"], "nome":row["nome"]})
+    return registros
+
+
+def _salvar_instituicao(conn, id_acao, payload):
+    if "equipamento_uid" in payload and payload["equipamento_uid"]:
+        equipamentos, aliases = instituicoes.catalogo(bh.db_target(), current_app.config["BASE_DIR"])
+        uid = payload["equipamento_uid"]
+        item = equipamentos.get(aliases.get(uid, uid))
+        if not item:
+            raise ValueError("Equipamento indisponível.")
+        instituicoes.registrar_equipamento(conn, item)
+        payload["equipamento_uid"] = item["uid"]
+    campos = [c for c in ("equipamento_uid", "responsavel_nome", "responsavel_cargo") if c in payload]
+    if campos:
+        conn.execute(f"UPDATE acoes_setor SET {','.join(c+'=?' for c in campos)} WHERE id_acao=?",
+                     (*[payload[c] for c in campos], id_acao))
+    if "acs" in payload:
+        for codigo in payload["acs"]:
+            if not conn.execute("SELECT 1 FROM acs_catalogo WHERE acs_codigo=?", (codigo,)).fetchone():
+                raise ValueError("ACS indisponível no catálogo.")
+        conn.execute("DELETE FROM acoes_setor_acs WHERE id_acao=?", (id_acao,))
+        conn.executemany("INSERT INTO acoes_setor_acs(id_acao,acs_codigo) VALUES (?,?)",
+                         [(id_acao, codigo) for codigo in payload["acs"]])
+
+
 def _criar_acao(conn, payload, usuario_nome):
     agora = datetime.now().isoformat(timespec="seconds")
     id_acao = db_core.insert_and_get_id(
@@ -706,6 +764,7 @@ def _criar_acao(conn, payload, usuario_nome):
         "id_acao",
     )
     _salvar_agentes(conn, id_acao, payload["agentes"])
+    _salvar_instituicao(conn, id_acao, payload)
     return id_acao
 
 
@@ -929,6 +988,8 @@ def _remover_caminhos(caminhos):
 def _erro_banco(exc, operacao):
     if db_core.is_concurrency_error(exc):
         return jsonify({"erro": "Banco de dados ocupado. Tente novamente."}), 503
+    if isinstance(exc, ValueError):
+        return jsonify({"erro": str(exc)}), 400
     current_app.logger.exception("Erro ao %s em Acoes do Setor", operacao)
     return jsonify({"erro": "Nao foi possivel concluir a operacao."}), 500
 
@@ -944,11 +1005,112 @@ def _auditar(conn, acao, entidade_id, detalhes=None):
     )
 
 
+def _catalogo_acs(target):
+    with closing(db_core.connect(target)) as conn:
+        acs = [db_core.serialize_row(r) for r in conn.execute(
+            "SELECT acs_codigo,nome FROM acs_catalogo ORDER BY nome,acs_codigo")]
+        if not db_core.table_exists(conn, "territorializacao_microareas"):
+            return acs
+        por_codigo = defaultdict(list)
+        for row in conn.execute("""SELECT DISTINCT m.acs_codigo,l.nome
+             FROM territorializacao_microareas m JOIN localidades l ON l.id_localidade=m.id_localidade
+             WHERE m.acs_codigo IS NOT NULL"""):
+            por_codigo[row["acs_codigo"]].append(row["nome"])
+        return [r | {"localidades": por_codigo[r["acs_codigo"]]} for r in acs]
+
+
+@bp.get("/api/acoes-setor/equipamentos")
+@login_required
+@nivel_min("operador")
+def api_equipamentos():
+    ensure_schema()
+    target = bh.db_target()
+    equipamentos, _ = instituicoes.catalogo(target, current_app.config["BASE_DIR"])
+    return jsonify({"equipamentos": [item for item in equipamentos.values() if item["ativo"]],
+                    "acs": _catalogo_acs(target)})
+
+
+def pagina_instituicoes(modo):
+    if modo == "bri":
+        from app_core import bri, formulario_equipamentos
+        target = bh.db_target()
+        if db_core.is_sqlite(target):
+            bri.ensure_schema(target)
+            with closing(db_core.connect(target)) as conn:
+                formulario_equipamentos.ensure_sqlite(conn)
+                conn.commit()
+    try:
+        dados = instituicoes.painel(bh.db_target(), current_app.config["BASE_DIR"], modo, request.args)
+    except ValueError as exc:
+        return render_template("instituicoes_endemias.html", modo=modo, erro=str(exc)), 400
+    return render_template("instituicoes_endemias.html", modo=modo, pode_vincular=_usuario_admin(), **dados)
+
+
+@bp.post("/acoes-setor/instituicoes/<modo>/vincular")
+@login_required
+@nivel_min("admin")
+def vincular_instituicao(modo):
+    if modo not in {"acoes", "bri"}:
+        abort(404)
+    destino = "acoes_setor.page" if modo == "acoes" else "bri.page"
+    filtros = {campo: request.form.get(campo, "") for campo in ("inicio", "fim", "tipo", "situacao", "localidade")}
+    target, pasta = bh.db_target(), current_app.config["BASE_DIR"]
+    try:
+        painel = instituicoes.painel(target, pasta, modo, filtros)
+        registro = next((r for r in painel["duvidas"] if str(r["id"]) == request.form.get("id")), None)
+        item = painel["alvos"].get(request.form.get("uid")) if registro else None
+        if not item:
+            raise ValueError("A sugestão mudou. Consulte o registro novamente.")
+        tabela, coluna = ("acoes_setor", "id_acao") if modo == "acoes" else ("bri_registros", "id_bri")
+        with closing(bh.get_db()) as conn, conn:
+            instituicoes.registrar_equipamento(conn, item)
+            atualizado = conn.execute(f"""UPDATE {tabela} SET equipamento_uid=?
+                 WHERE {coluna}=? AND equipamento_uid IS NULL""", (item["uid"], registro["id"]))
+            if atualizado.rowcount != 1:
+                raise ValueError("O vínculo já foi alterado.")
+            audit.registrar_evento(bh.get_db, "instituicao_confirmada", entidade=tabela,
+                entidade_id=registro["id"], detalhes={"equipamento_uid": item["uid"]}, conn=conn)
+    except ValueError as exc:
+        flash(str(exc), "error")
+    else:
+        flash("Instituição vinculada.", "success")
+    return redirect(url_for(destino, aba="instituicoes", **filtros), code=303)
+
+
+
+@bp.post("/acoes-setor/instituicoes/<modo>/aplicar")
+@login_required
+@nivel_min("admin")
+def aplicar_instituicoes(modo):
+    if modo not in {"acoes", "bri"}:
+        abort(404)
+    destino = "acoes_setor.page" if modo == "acoes" else "bri.page"
+    filtros = {campo: request.form.get(campo, "") for campo in ("inicio", "fim", "tipo", "situacao", "localidade")}
+    target, pasta = bh.db_target(), current_app.config["BASE_DIR"]
+    try:
+        dados = instituicoes.painel(target, pasta, modo, filtros)
+        equipamentos, aliases = instituicoes.catalogo(target, pasta)
+        registros = instituicoes.registros(target, modo, dados["inicio"].isoformat(), dados["fim"].isoformat())
+        permitidos = {linha["uid"] for linha in dados["linhas"]}
+        with closing(bh.get_db()) as conn, conn:
+            total = instituicoes.vincular_historico(conn, (modo,), equipamentos, aliases, {modo: registros},
+                                                    permitidos=permitidos)[modo]
+            audit.registrar_evento(bh.get_db, "instituicoes_historico_vinculado", entidade=modo,
+                                   detalhes={"total": total}, conn=conn)
+    except ValueError as exc:
+        flash(str(exc), "error")
+    else:
+        flash(f"{total} vínculo(s) registrado(s).", "success")
+    return redirect(url_for(destino, aba="instituicoes", **filtros), code=303)
+
+
 @bp.route("/acoes-setor")
 @login_required
 @nivel_min("operador")
 def page():
     ensure_schema()
+    if request.args.get("aba") == "instituicoes":
+        return pagina_instituicoes("acoes")
     agentes = bh.q(
         "SELECT id_agente, nome FROM agentes WHERE COALESCE(ativo,1)=1 ORDER BY nome"
     )
@@ -1092,7 +1254,7 @@ def api_acao(id_acao):
         row = bh.q1(_base_query() + " WHERE a.id_acao=? GROUP BY a.id_acao", (id_acao,))
         if not row:
             return jsonify({"erro": "Registro não encontrado."}), 404
-        return jsonify(_acao_dict(row))
+        return jsonify(_carregar_acs([_acao_dict(row)])[0])
 
     conn = None
     try:
@@ -1179,6 +1341,7 @@ def api_acao(id_acao):
             ),
         )
         _salvar_agentes(conn, id_acao, payload["agentes"])
+        _salvar_instituicao(conn, id_acao, payload)
         _auditar(
             conn,
             "acoes_setor_atualizou",

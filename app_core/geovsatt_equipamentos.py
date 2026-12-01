@@ -40,6 +40,12 @@ def _chave(nome, longitude, latitude):
     return _normalizar(nome), round(float(longitude), 6), round(float(latitude), 6)
 
 
+def uid_operacional(feature):
+    lon, lat = feature["geometry"]["coordinates"][:2]
+    texto = repr(_chave(feature["properties"].get("nome"), lon, lat)).encode()
+    return "geo-" + hashlib.sha256(texto).hexdigest()[:24]
+
+
 @lru_cache(maxsize=2)
 def _referencia(path):
     if not path.is_file():
@@ -62,6 +68,8 @@ def geojson(camada, base_dir):
         for campo in COMPLEMENTOS:
             if origem.get(campo):
                 props.setdefault(campo, origem[campo])
+        if not props.get("uid"):
+            props["uid"] = uid_operacional(feicao)
     return dados
 
 
@@ -114,6 +122,7 @@ def salvar(target, base_dir, bases, form, usuario_id, versao_esperada, indice=No
             raise VersaoAlterada("A camada recebeu outra versão. Volte à lista e abra o cadastro novamente.")
         dados = json.loads(atual["geojson"]) if atual else {"type": "FeatureCollection", "features": []}
         if indice is None:
+            ponto["properties"]["uid"] = uid_operacional(ponto)
             dados["features"].append(ponto)
             indice = len(dados["features"]) - 1
         else:

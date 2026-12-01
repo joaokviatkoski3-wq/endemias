@@ -13,6 +13,9 @@ login_required = auth_core.login_required
 @bp.route("/bri")
 @login_required
 def page():
+    if request.args.get("aba") == "instituicoes":
+        from blueprints.acoes_setor import pagina_instituicoes
+        return pagina_instituicoes("bri")
     return render_template(
         "bri.html",
         d_ini=request.args.get("d_ini", utils_core.data_n_dias(365)),
@@ -63,4 +66,5 @@ def _filtros():
         "destino": request.args.get("destino", ""),
         "extra": request.args.get("extra", ""),
         "origem": request.args.get("origem", ""),
+        "registro": request.args.get("registro", ""),
     }

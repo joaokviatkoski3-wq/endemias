@@ -12,6 +12,11 @@
 .acoes-tab{display:flex;align-items:center;justify-content:center;gap:7px;min-width:120px;border:0;border-radius:5px;padding:8px 13px;background:transparent;color:var(--text2);font:700 12px inherit;cursor:pointer;}
 .acoes-tab.active{background:var(--surface);color:var(--brand);box-shadow:0 1px 3px #00000018;}
 .acoes-tab-panel[hidden]{display:none!important;}
+.acoes-tabs{flex-wrap:wrap;}
+.acoes-drop{border:2px dashed var(--border);border-radius:7px;padding:14px;margin:8px 0;}
+.acoes-drop.sobre{border-color:var(--brand);background:var(--surface2);}
+.acoes-opcoes{max-height:180px;overflow:auto;display:grid;gap:6px;}
+.acoes-opcoes label{display:flex;gap:8px;align-items:center;}
 .acoes-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px;}
 .acoes-summary.report{grid-template-columns:repeat(4,minmax(0,1fr));}
 .acoes-stat{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding:12px 14px;border:1px solid var(--border);border-radius:7px;background:var(--surface);}
@@ -151,6 +156,7 @@
     <button class="acoes-tab active" type="button" data-acoes-tab="registros"><img src="/static/icons/fichario.svg" alt="" class="icon-svg"> Registros</button>
     <button class="acoes-tab" type="button" data-acoes-tab="anexos"><img src="/static/icons/pasta.svg" alt="" class="icon-svg"> Anexos</button>
     <button class="acoes-tab" type="button" data-acoes-tab="relatorio"><img src="/static/icons/documento.svg" alt="" class="icon-svg"> Relatório de Ações</button>
+    <a class="acoes-tab" href="{{ url_for('acoes_setor.page', aba='instituicoes') }}">Ações educativas por instituição</a>
   </div>
 
   <section class="acoes-tab-panel" id="acoes-panel-registros">
@@ -310,9 +316,26 @@
             </div>
           </div>
           <div class="f-g"><label>Localidade</label><input id="acao-localidade" list="acoes-localidades"></div>
+          <div class="f-g full">
+            <label for="acao-equipamento-busca">Buscar equipamento</label>
+            <input type="search" id="acao-equipamento-busca" placeholder="Escola, CMEI, UBS ou outro equipamento">
+            <label><input type="checkbox" id="acao-equipamentos-todos"> Buscar em todo o município</label>
+            <select id="acao-equipamento" aria-label="Equipamento municipal"></select>
+            <small id="acao-equipamento-status" role="status"></small>
+          </div>
           <div class="f-g"><label>Local</label><input id="acao-local" placeholder="Escola, empresa, praça"></div>
           <div class="f-g span-2"><label>Endereço</label><input id="acao-endereco"></div>
           <div class="f-g span-2"><label>Coordenadas</label><input id="acao-coordenadas" placeholder="-25.123456, -49.123456"></div>
+          <fieldset class="f-g full">
+            <legend>Responsável pela instituição</legend>
+            <label>Nome <input id="acao-responsavel_nome" maxlength="160"></label>
+            <label>Cargo <input id="acao-responsavel_cargo" maxlength="160"></label>
+          </fieldset>
+          <div class="f-g full">
+            <label for="acao-acs-busca">ACS presentes</label>
+            <input id="acao-acs-busca" type="search" placeholder="Buscar ACS">
+            <div id="acao-acs-lista" class="acoes-opcoes"></div>
+          </div>
           <div class="f-g full"><label>Órgãos e parceiros externos</label><input id="acao-parceiros" placeholder="Meio Ambiente, UBS, Defesa Civil"></div>
         </div>
       </section>
@@ -333,11 +356,14 @@
           <div class="acoes-attachments-actions">
             {% if pode_gerenciar_restritos %}<label class="acoes-restricted-toggle"><input type="checkbox" id="acao-anexos-restritos"> Restritos à administração</label>{% endif %}
             <button class="btn btn-outline btn-sm" type="button" id="acao-anexos-baixar-todos" disabled><img src="/static/icons/importar.svg" alt="" class="icon-svg"> Baixar todos</button>
-            <button class="btn btn-outline btn-sm" type="button" id="acao-anexo-selecionar" disabled><img src="/static/icons/mais.svg" alt="" class="icon-svg"> Adicionar</button>
+            <button class="btn btn-outline btn-sm" type="button" id="acao-anexo-selecionar"><img src="/static/icons/mais.svg" alt="" class="icon-svg"> Adicionar</button>
           </div>
         </div>
         <input class="acoes-file-input" type="file" id="acao-anexos-arquivos" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx,.txt,.mp4,.mov,.avi,.mkv,.webm,.m4v,.3gp">
-        <div class="acoes-attachments-disabled" id="acao-anexos-aviso">Disponível após salvar o registro.</div>
+        <div class="acoes-drop" id="acao-anexos-drop">Arraste os arquivos aqui ou use Adicionar.</div>
+        <div id="acao-anexos-aviso" role="status"></div>
+        <ul id="acao-anexos-pendentes"></ul>
+        <button class="btn btn-outline btn-sm" type="button" id="acao-anexos-enviar" disabled>Enviar arquivos</button>
         <div class="acoes-anexo-list" id="acao-anexos-lista"></div>
       </section>
       <datalist id="acoes-localidades">{% for loc in localidades %}<option value="{{ loc }}"></option>{% endfor %}</datalist>
@@ -364,5 +390,5 @@ function atualizarCamposEducativosAcoesSetor(){
   });
 }
 </script>
-<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="/static/js/acoes_setor.js"></script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="/static/js/acoes_setor.js?v={{ APP_VERSION }}"></script>
 {% endblock %}

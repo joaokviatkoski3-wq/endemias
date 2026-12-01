@@ -191,6 +191,8 @@
           {% if item.tipo_atividade_realizada_labels %}<div class="meta wide"><span>Atividades realizadas</span><strong>{{ item.tipo_atividade_realizada_labels|join(", ") }}</strong></div>{% endif %}
           {% if item.publico_alvo_labels %}<div class="meta wide"><span>Público-alvo</span><strong>{{ item.publico_alvo_labels|join(", ") }}</strong></div>{% endif %}
           {% if item.recurso_utilizado_labels %}<div class="meta wide"><span>Recursos utilizados</span><strong>{{ item.recurso_utilizado_labels|join(", ") }}</strong></div>{% endif %}
+          {% if item.responsavel_nome or item.responsavel_cargo %}<div class="meta wide"><span>Responsável pela instituição</span><strong>{{ [item.responsavel_nome,item.responsavel_cargo]|select|join(' · ') }}</strong></div>{% endif %}
+          {% if item.acs %}<div class="meta wide"><span>ACS presentes</span><strong>{{ item.acs|map(attribute='nome')|join(', ') }}</strong></div>{% endif %}
           {% if item.parceiros %}<div class="meta wide"><span>Parceiros</span><strong>{{ item.parceiros }}</strong></div>{% endif %}
         </div>
 

@@ -1,7 +1,7 @@
 (function(){
   const $ = id => document.getElementById(id);
   const camposTexto = [
-    'caso', 'localidade', 'local', 'endereco', 'tema', 'contexto',
+    'caso', 'localidade', 'local', 'endereco', 'tema', 'contexto', 'responsavel_nome', 'responsavel_cargo',
     'resultados', 'parceiros', 'coordenadas', 'observacoes'
   ];
   const fmtNumero = new Intl.NumberFormat('pt-BR');
@@ -132,6 +132,8 @@
     const educativa=$('acao-tipo').value==='educativa';
     const data={
       tipo:$('acao-tipo').value,
+      equipamento_uid:equipamentoUID,
+      acs:[...acsPresentes],
       situacao:$('acao-situacao').value,
       data:$('acao-data').value,
       data_fim:$('acao-data-fim').value,
@@ -163,7 +165,110 @@
     if(!educativa)limparCamposEducativos();
   }
 
+  let equipamentos = [];
+  let catalogoACS = [];
+  let equipamentoUID = '';
+  let acsPresentes = new Set();
+  let carregouCatalogo = false;
+
+  function chaveCatalogo(valor){
+    return String(valor||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  }
+
+  function renderCatalogo(){
+    const localidade=chaveCatalogo($('acao-localidade').value);
+    const busca=chaveCatalogo($('acao-equipamento-busca').value);
+    const geral=$('acao-equipamentos-todos').checked || !localidade;
+    const seletor=$('acao-equipamento');
+    const atual=equipamentos.find(item=>item.uid===equipamentoUID);
+    seletor.replaceChildren(new Option('Sem equipamento vinculado',''));
+    if(equipamentoUID){
+      seletor.add(new Option(atual?.nome||$('acao-local').value||'Equipamento vinculado',equipamentoUID));
+    }
+    for(const item of equipamentos){
+      if(item.uid===equipamentoUID || (!geral && chaveCatalogo(item.localidade)!==localidade)) continue;
+      if(busca && !chaveCatalogo(item.nome).includes(busca)) continue;
+      seletor.add(new Option(item.nome+(item.localidade?' · '+item.localidade:''),item.uid));
+    }
+    seletor.value=equipamentoUID;
+    $('acao-equipamento-status').textContent=carregouCatalogo && seletor.options.length===1
+      ? 'Nenhum equipamento disponível para a busca.' : '';
+    const naLocalidade = item => (item.localidades||[]).some(nome=>chaveCatalogo(nome)===localidade);
+    const buscaACS=chaveCatalogo($('acao-acs-busca').value);
+    const porOrdem = [...catalogoACS].sort((a,b)=>Number(naLocalidade(b))-Number(naLocalidade(a))
+      || a.nome.localeCompare(b.nome,'pt-BR'));
+    const opcoes = porOrdem.filter(item=>acsPresentes.has(item.acs_codigo)||chaveCatalogo(item.nome).includes(buscaACS));
+    $('acao-acs-lista').replaceChildren(...opcoes.map(item=>{
+      const label=document.createElement('label');
+      const campo=document.createElement('input');
+      campo.type='checkbox';
+      campo.checked=acsPresentes.has(item.acs_codigo);
+      campo.addEventListener('change',()=>{
+        if(campo.checked)acsPresentes.add(item.acs_codigo);
+        else acsPresentes.delete(item.acs_codigo);
+      });
+      label.append(campo,document.createTextNode(item.nome));
+      return label;
+    }));
+  }
+
+  async function carregarCatalogo(){
+    if(carregouCatalogo)return;
+    const dados=await api('/api/acoes-setor/equipamentos');
+    equipamentos=dados.equipamentos.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+    catalogoACS=dados.acs;
+    carregouCatalogo=true;
+    renderCatalogo();
+  }
+
+  function escolherEquipamento(){
+    equipamentoUID=$('acao-equipamento').value;
+    const item=equipamentos.find(e=>e.uid===equipamentoUID);
+    if(item){
+      $('acao-local').value=item.nome;
+      $('acao-endereco').value=item.endereco||'';
+      $('acao-coordenadas').value=`${item.latitude}, ${item.longitude}`;
+      if(item.localidade)$('acao-localidade').value=item.localidade;
+    }
+    renderCatalogo();
+  }
+
+  let pendentesAnexos=[];
+  let enviandoAnexos=false;
+  let salvando=false;
+
+  function selecionarAnexos(arquivos){
+    if(enviandoAnexos || salvando)return;
+    pendentesAnexos.push(...arquivos);
+    atualizarEstadoAnexos();
+  }
+
+  function listarPendentes(){
+    $('acao-anexos-pendentes').replaceChildren(...pendentesAnexos.map((arquivo,i)=>{
+      const li=document.createElement('li');
+      const botao=document.createElement('button');
+      botao.type='button';
+      botao.className='btn btn-outline btn-sm';
+      botao.textContent='Remover';
+      botao.disabled=enviandoAnexos || salvando;
+      botao.setAttribute('aria-label',`Remover ${arquivo.name}`);
+      botao.addEventListener('click',()=>{
+        pendentesAnexos.splice(i,1);
+        atualizarEstadoAnexos();
+      });
+      li.append(document.createTextNode(arquivo.name+' '),botao);
+      return li;
+    }));
+  }
+
   function limparForm(){
+    equipamentoUID='';
+    acsPresentes=new Set();
+    pendentesAnexos=[];
+    $('acao-equipamento-busca').value='';
+    $('acao-acs-busca').value='';
+    $('acao-equipamentos-todos').checked=false;
+    renderCatalogo();
     $('acao-id').value='';
     $('acao-form-title').textContent='Novo registro';
     $('acao-form-contexto').textContent='Cadastro da atividade';
@@ -179,6 +284,7 @@
     if($('acao-anexos-restritos'))$('acao-anexos-restritos').checked=false;
     limparCamposEducativos();
     camposTexto.forEach(campo=>{$(`acao-${campo}`).value='';});
+    renderCatalogo();
     $('acao-agentes-busca').value='';
     setCheckedValues('acao-agente',[]);
     filtrarAgentes();
@@ -189,15 +295,24 @@
 
   function abrirFormularioNovo(){
     limparForm();
+    carregarCatalogo().catch(e=>toast(e.message,'error'));
     if(!dialog.open)dialog.showModal();
     setTimeout(()=>$('acao-tipo').focus(),0);
   }
 
   function fecharFormulario(){
-    if(dialog.open)dialog.close();
+    if(!dialog.open || salvando || enviandoAnexos)return;
+    if(pendentesAnexos.length && !window.confirm('Fechar o formulário e descartar os arquivos pendentes?'))return;
+    dialog.close();
   }
 
   function preencherForm(r,abrir=true){
+    if(abrir)pendentesAnexos=[];
+    equipamentoUID=r.equipamento_uid||'';
+    acsPresentes=new Set((r.acs||[]).map(item=>item.acs_codigo));
+    $('acao-equipamento-busca').value='';
+    $('acao-acs-busca').value='';
+    $('acao-equipamentos-todos').checked=false;
     $('acao-id').value=r.id_acao;
     $('acao-form-title').textContent='Editar registro';
     $('acao-form-contexto').textContent=`Registro ${String(r.id_acao).padStart(6,'0')} · ${dataBR(r.data)}`;
@@ -214,6 +329,8 @@
     setCheckedValues('acao-publico-alvo',r.publico_alvo||[]);
     setCheckedValues('acao-recurso-utilizado',r.recurso_utilizado||[]);
     camposTexto.forEach(campo=>{$(`acao-${campo}`).value=r[campo]||'';});
+    renderCatalogo();
+    carregarCatalogo().catch(e=>toast(e.message,'error'));
     const ids=new Set((r.agentes||[]).map(a=>String(a.id_agente)));
     document.querySelectorAll('input[name="acao-agente"]').forEach(opt=>{opt.checked=ids.has(opt.value);});
     atualizarCamposEducativos();
@@ -314,6 +431,8 @@
       detalhe('Endereço',r.endereco),
       detalhe('Coordenadas',r.coordenadas),
       detalhe('Órgãos e parceiros',r.parceiros),
+      detalhe('Responsável pela instituição',[r.responsavel_nome,r.responsavel_cargo].filter(Boolean).join(' · ')),
+      detalhe('ACS presentes',(r.acs||[]).map(item=>item.nome).join(', ')),
       detalhe('Registrado por',r.criado_por),
       detalhe('Criado em',dataHoraBR(r.criado_em)),
       detalhe('Atualizado em',dataHoraBR(r.atualizado_em)),
@@ -397,9 +516,11 @@
   function atualizarEstadoAnexos(){
     const temAcao=Boolean($('acao-id').value);
     const anexos=anexosPorAcao[$('acao-id').value];
-    $('acao-anexo-selecionar').disabled=!temAcao;
+    $('acao-anexo-selecionar').disabled=enviandoAnexos || salvando;
+    $('acao-anexos-enviar').disabled=!temAcao || !pendentesAnexos.length || enviandoAnexos || salvando;
+    listarPendentes();
     $('acao-anexos-baixar-todos').disabled=!temAcao||!Array.isArray(anexos)||anexos.length===0;
-    $('acao-anexos-aviso').style.display=temAcao?'none':'block';
+    $('acao-anexos-aviso').textContent = !temAcao && pendentesAnexos.length ? 'Os arquivos serão enviados ao salvar o registro.' : '';
   }
 
   function renderAnexos(anexos){
@@ -530,18 +651,26 @@
       body:JSON.stringify(dados),
     });
     const salvoId=resp.id_acao||id;
+    $('acao-id').value=salvoId;
     const atualizada=await api(`/api/acoes-setor/${salvoId}`);
     preencherForm(atualizada,false);
     registroAberto=Number(salvoId);
     limparFiltrosRegistros();
     await carregar();
-    toast(id?'Registro atualizado com sucesso.':'Registro criado. Os anexos já podem ser adicionados.','success');
+    toast(id?'Registro atualizado com sucesso.':'Registro criado.','success');
+    if(pendentesAnexos.length){
+      try{await enviarAnexos();}
+      catch(e){toast(`O registro foi salvo. Os anexos ainda estão pendentes. ${e.message}`,'error');}
+    }
   }
 
   async function enviarAnexos(){
     const id=$('acao-id').value;
-    const arquivos=Array.from($('acao-anexos-arquivos').files||[]);
-    if(!id||!arquivos.length)return;
+    const arquivos=pendentesAnexos.slice();
+    if(!id||!arquivos.length||enviandoAnexos)return;
+    enviandoAnexos=true;
+    atualizarEstadoAnexos();
+    try{
     const form=new FormData();
     arquivos.forEach(arq=>form.append('arquivos',arq));
     if($('acao-anexos-restritos')?.checked)form.append('restrito','1');
@@ -552,12 +681,16 @@
     });
     const data=await resp.json().catch(()=>({}));
     if(!resp.ok)throw new Error(data.erro||`Erro HTTP ${resp.status}`);
-    $('acao-anexos-arquivos').value='';
+    pendentesAnexos=[];
     anexosPorAcao[id]=data.anexos||[];
     renderAnexos(data.anexos||[]);
     atualizarEstadoAnexos();
     await carregar();
     toast(`${arquivos.length} arquivo(s) adicionado(s).`,'success');
+    }finally{
+      enviandoAnexos=false;
+      atualizarEstadoAnexos();
+    }
   }
 
   async function alternarRestricaoAnexo(idAnexo,restritoAtual){
@@ -620,11 +753,19 @@
 
   document.addEventListener('DOMContentLoaded',()=>{
     limparForm();
+    dialog.addEventListener('cancel', evento=>{evento.preventDefault();fecharFormulario();});
     document.querySelectorAll('.acoes-tab').forEach(btn=>btn.addEventListener('click',()=>abrirAba(btn.dataset.acoesTab)));
     $('acao-nova').addEventListener('click',abrirFormularioNovo);
     $('acao-fechar').addEventListener('click',fecharFormulario);
     $('acao-cancelar').addEventListener('click',fecharFormulario);
-    $('acao-salvar').addEventListener('click',()=>salvar().catch(e=>toast(e.message,'error')));
+    $('acao-salvar').addEventListener('click',async()=>{
+      if(salvando || enviandoAnexos)return;
+      salvando=true;
+      atualizarEstadoAnexos();
+      try{await salvar();}
+      catch(e){toast(e.message,'error');}
+      finally{salvando=false;atualizarEstadoAnexos();}
+    });
     $('acao-tipo').addEventListener('change',atualizarCamposEducativos);
     $('acao-agentes-busca').addEventListener('input',filtrarAgentes);
     $('acao-anexos-baixar-todos').addEventListener('click',()=>{
@@ -632,7 +773,24 @@
       if(id)window.location.href=`/api/acoes-setor/${id}/anexos/baixar-todos`;
     });
     $('acao-anexo-selecionar').addEventListener('click',()=>$('acao-anexos-arquivos').click());
-    $('acao-anexos-arquivos').addEventListener('change',()=>enviarAnexos().catch(e=>toast(e.message,'error')));
+    $('acao-anexos-arquivos').addEventListener('change',evento=>{
+      selecionarAnexos(evento.target.files);
+      evento.target.value='';
+    });
+    $('acao-anexos-enviar').addEventListener('click',()=>enviarAnexos().catch(e=>toast(e.message,'error')));
+    const drop=$('acao-anexos-drop');
+    drop.addEventListener('dragover',evento=>{evento.preventDefault();drop.classList.add('sobre');});
+    drop.addEventListener('dragleave',()=>drop.classList.remove('sobre'));
+    drop.addEventListener('drop',evento=>{
+      evento.preventDefault();
+      drop.classList.remove('sobre');
+      selecionarAnexos(evento.dataTransfer.files);
+    });
+    ['acao-localidade','acao-equipamento-busca','acao-acs-busca'].forEach(id=>$(id).addEventListener('input',renderCatalogo));
+    $('acao-equipamentos-todos').addEventListener('change',renderCatalogo);
+    $('acao-equipamento').addEventListener('change',escolherEquipamento);
+    const registro=new URLSearchParams(location.search).get('registro');
+    if(/^\d+$/.test(registro||''))api(`/api/acoes-setor/${registro}`).then(r=>preencherForm(r)).catch(e=>toast(e.message,'error'));
     $('acoes-buscar').addEventListener('click',()=>carregar().catch(e=>toast(e.message,'error')));
     $('acoes-limpar-filtros').addEventListener('click',()=>{
       limparFiltrosRegistros();

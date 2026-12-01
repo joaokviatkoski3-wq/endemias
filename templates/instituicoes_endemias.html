@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% set acoes = modo == 'acoes' %}
+{% set origem = 'acoes_setor.page' if acoes else 'bri.page' %}
+{% set titulo = 'Ações educativas por instituição' if acoes else 'Tratamentos por instituição' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>{{ 'Ações e atendimentos' if acoes else 'BRI' }}</h1></div>
+<nav aria-label="Conteúdo da página" class="toolbar">
+  <a class="btn btn-outline" href="{{ url_for(origem) }}">Registros</a>
+  <a class="btn btn-primary" aria-current="page" href="{{ url_for(origem, aba='instituicoes') }}">{{ titulo }}</a>
+</nav>
+{% for categoria, mensagem in get_flashed_messages(with_categories=true) %}<p role="status">{{ mensagem }}</p>{% endfor %}
+{% if erro %}<p role="alert">{{ erro }}</p>{% else %}
+<section class="filter-card" style="margin: 12px 0">
+  <form method="get" class="filter-body open" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
+    <input type="hidden" name="aba" value="instituicoes">
+    <label class="f-g">Data inicial <input type="date" name="inicio" required value="{{ inicio }}"></label>
+    <label class="f-g">Data final <input type="date" name="fim" required value="{{ fim }}"></label>
+    <label class="f-g">Localidade <select name="localidade"><option value="">Todas</option>
+      {% for loc in localidades %}<option {{ 'selected' if filtros.get('localidade') == loc }}>{{ loc }}</option>{% endfor %}
+    </select></label>
+    <label class="f-g">Tipo de instituição <select name="tipo"><option value="">Todos</option>
+      {% for codigo, nome in tipos.items() %}<option value="{{ codigo }}" {{ 'selected' if filtros.get('tipo') == codigo }}>{{ nome }}</option>{% endfor %}
+    </select></label>
+    <label class="f-g">Situação <select name="situacao"><option value="">Todas</option>
+      <option value="com" {{ 'selected' if filtros.get('situacao') == 'com' }}>Com {{ 'ação no período' if acoes else 'tratamento registrado' }}</option>
+      <option value="sem" {{ 'selected' if filtros.get('situacao') == 'sem' }}>Sem {{ 'ação no período' if acoes else 'tratamento registrado' }}</option>
+    </select></label>
+    <button class="btn btn-primary" type="submit">Aplicar filtros</button>
+  </form>
+</section>
+{% set atendidas = linhas | selectattr('atividades') | list | length %}
+<p>{{ atendidas }} de {{ linhas|length }} instituições com {{ 'ação educativa' if acoes else 'tratamento registrado' }} neste recorte.</p>
+{% if pode_vincular and vinculos_encontrados %}
+<form method="post" action="{{ url_for('acoes_setor.aplicar_instituicoes', modo=modo) }}" style="margin:8px 0">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="inicio" value="{{ inicio }}"><input type="hidden" name="fim" value="{{ fim }}">
+  {% for campo in ('localidade','tipo','situacao') %}<input type="hidden" name="{{ campo }}" value="{{ filtros.get(campo,'') }}">{% endfor %}
+  <button class="btn btn-outline" type="submit">Salvar vínculos encontrados no recorte ({{ vinculos_encontrados }})</button>
+</form>
+{% endif %}
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>Instituição</th><th>Tipo</th><th>Localidade</th><th>Situação</th><th>Quantidade</th><th>Última data</th><th>Registros</th></tr></thead>
+    <tbody>
+      {% for linha in linhas %}
+      <tr>
+        <td>{{ linha.nome }}</td><td>{{ linha.rotulo_tipo }}</td><td>{{ linha.localidade or 'Não identificada' }}</td>
+        <td>{{ 'Com' if linha.atividades else 'Sem' }} {{ 'ação no período' if acoes else 'tratamento registrado' }}</td>
+        <td>{{ linha.atividades|length }}</td><td>{{ linha.atividades[0].data|string|truncate(10, true, '') if linha.atividades else '—' }}</td>
+        <td>{% if linha.atividades %}
+          <details><summary>Ver registros</summary><ul>
+            {% for reg in linha.atividades %}
+            <li>{{ reg.data }} · {{ reg.local or linha.nome }}
+              {% if acoes %} · <a href="{{ url_for(origem, registro=reg.id) }}">Registro {{ reg.id }}</a>
+              {% else %} · <a href="{{ url_for(origem, registro=reg.id, d_ini=reg.data, d_fim=reg.data) }}">Abrir tratamento</a>
+              · {{ ('Carga ' ~ reg.quantidade_carga) if reg.quantidade_carga else 'Carga vazia ou zerada' }}
+              {% if reg.sispncd %} · SISPNCD {{ reg.sispncd }}{% endif %}{% endif %}
+            </li>{% endfor %}
+          </ul></details>
+        {% else %}—{% endif %}</td>
+      </tr>
+      {% else %}<tr><td colspan="7">Nenhuma instituição para os filtros.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if duvidas %}
+<section class="chart-card" style="margin-top:16px">
+  <h2>Registros com vínculo a conferir</h2>
+  <ul>
+  {% for r in duvidas %}
+    <li><strong>{{ r.local }}</strong> · {{ r.data }}{% if r.localidade %} · {{ r.localidade }}{% endif %}
+      {% if pode_vincular %}
+      <form method="post" action="{{ url_for('acoes_setor.vincular_instituicao', modo=modo) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="id" value="{{ r.id }}">
+        <input type="hidden" name="inicio" value="{{ inicio }}"><input type="hidden" name="fim" value="{{ fim }}">
+        {% for campo in ('localidade','tipo','situacao') %}<input type="hidden" name="{{ campo }}" value="{{ filtros.get(campo,'') }}">{% endfor %}
+        <label>Instituição <select name="uid" required><option value="">Selecione</option>
+          <optgroup label="Sugestões">
+            {% for item in r.opcoes %}<option value="{{ item.uid }}">{{ item.nome }} · {{ item.endereco }}</option>{% endfor %}
+          </optgroup>
+          <optgroup label="Demais instituições">
+            {% for item in alvos.values()|sort(attribute='nome') if item not in r.opcoes %}
+            <option value="{{ item.uid }}">{{ item.nome }} · {{ item.endereco }}</option>{% endfor %}
+          </optgroup>
+        </select></label>
+        <button class="btn btn-outline" type="submit">Confirmar vínculo</button>
+      </form>
+      {% else %}<span> · aguardando confirmação</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
