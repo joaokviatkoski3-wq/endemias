@@ -5,11 +5,15 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
-- **2.37.1**, release `129a08a`, ativa desde 01/12/2026. A ativação confirmou
+- **2.38.0**, release `6ee12d2`, ativa desde 01/12/2026. A ativação confirmou
   os backups, a preservação das 115 tabelas existentes e os logins de
   Endemias, Ambiental e GeoVSATT no acesso local e na origem do Tunnel.
   A atualização do GeoVSATT não exigiu migração. O relatório está em
-  `C:/ProgramData/EndemiasWeb/ativacao-geovsatt2371-resultado.json`.
+  `C:/ProgramData/EndemiasWeb/ativacao-acoesbri2380-resultado.json`.
+  A migração `0054_acoes_instituicoes.sql` incluiu equipamentos,
+  responsável e ACS em ações. Foram vinculadas 48 ações educativas e 13
+  registros de BRI, incluindo São Francisco confirmado pelo setor. O caso
+  do CMEI Castelo dos Sonhos permanece em revisão.
   A migração `0053_pessoal_folgas_adiantamentos.sql` foi aplicada na 2.33.0.
   A migração aditiva `0052_pessoal_folgas.sql` foi aplicada na 2.31.0.
   A migração `0051_geovsatt_posicoes_tubitos_liraa.sql` foi aplicada na 2.30.3.
