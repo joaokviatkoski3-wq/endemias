@@ -5,11 +5,11 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
-- **2.37.0**, release `e9764ea`, ativa desde 01/12/2026. A ativação confirmou
+- **2.37.1**, release `129a08a`, ativa desde 01/12/2026. A ativação confirmou
   os backups, a preservação das 115 tabelas existentes e os logins de
   Endemias, Ambiental e GeoVSATT no acesso local e na origem do Tunnel.
   A atualização do GeoVSATT não exigiu migração. O relatório está em
-  `C:/ProgramData/EndemiasWeb/ativacao-geovsatt2370-resultado.json`.
+  `C:/ProgramData/EndemiasWeb/ativacao-geovsatt2371-resultado.json`.
   A migração `0053_pessoal_folgas_adiantamentos.sql` foi aplicada na 2.33.0.
   A migração aditiva `0052_pessoal_folgas.sql` foi aplicada na 2.31.0.
   A migração `0051_geovsatt_posicoes_tubitos_liraa.sql` foi aplicada na 2.30.3.
@@ -26,6 +26,11 @@ regras de trabalho e isolamento de testes.
   `D:/BackupsEndemias`.
 
 ## Homologação do GeoVSATT
+
+- A 2.37.1 libera todo o histórico de visitas. A conferência é paginada em
+  até 100 visitas por página e o mapa recebe o recorte em lotes. A conferência
+  em produção percorreu 19.790 registros, com 3.306 localizados, 994 com
+  posição aproximada e 15.490 sem posição.
 
 - A 2.37.0 retirou o Nominatim e incluiu a camada de visitas do Endemias,
   com filtros, cores por situação e localização pelo CNEFE. A aba
