@@ -565,11 +565,13 @@ densas ficam disponíveis para consulta online por recorte.
 ## Visitas realizadas e localização pelo IBGE
 
 A camada **Visitas realizadas · Endemias** reúne as visitas integradas do
-Endemias e do LIRAa. A abertura consulta os últimos sete dias. É possível
-selecionar datas, mês ou semana epidemiológica e filtrar por localidade,
+Endemias e do LIRAa. **Todo o histórico** consulta todos os registros. É
+possível selecionar datas, mês ou semana epidemiológica e filtrar por localidade,
 tipo de trabalho, tipo de imóvel e situação da visita. A legenda usa cores
 para normal, fechado, recusa, recuperado e situações sem classificação.
 Pontos aproximados têm contorno tracejado.
+O mapa recebe as feições em lotes e apresenta o recorte completo após
+o carregamento. A composição de impressão aguarda a consulta terminar.
 
 A consulta associa a coordenada à visita no momento da leitura. O histórico
 e as novas visitas usam a mesma regra, preservando os registros de origem.
@@ -580,7 +582,9 @@ permite, o ponto fica a meio caminho entre o centro interno do quarteirão
 e o ponto mais próximo na via. A aproximação aparece identificada no mapa.
 
 Em **Gerenciar camadas → Georreferenciar visitas**, o superadmin confere o
-endereço original, a normalização, a fonte e as coordenadas. Para um
+endereço original, a normalização, a fonte e as coordenadas. A listagem
+exibe até 100 visitas por página e aceita datas em branco ou um intervalo
+personalizado. Para um
 endereço completo que ainda esteja pendente, pode confirmar latitude e
 longitude. O sistema confere a posição na malha, grava a confirmação com
 auditoria e reaproveita o ponto nas visitas e tubos do mesmo endereço e

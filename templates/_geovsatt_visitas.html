@@ -1,6 +1,6 @@
 <section class="gc-card">
   <h2>Georreferenciamento das visitas</h2>
-  <p class="gc-note">Compare o endereço registrado com a normalização da busca pelo IBGE. Consulte um recorte para ver as coordenadas, a fonte e as pendências. Sem datas, o recorte é de sete dias.</p>
+  <p class="gc-note">Compare o endereço registrado com a normalização da busca pelo IBGE. Deixe as datas em branco para consultar todo o histórico. Os resultados são exibidos em páginas de até 100 visitas.</p>
   <form method="get" class="gc-grid">
     <input type="hidden" name="aba" value="visitas">
     <input type="hidden" name="consultar" value="1">
@@ -21,8 +21,7 @@
     <button type="submit">Consultar visitas</button>
   </form>
   {% if erro_visitas %}<p class="gc-aviso gc-aviso-erro" role="alert">{{ erro_visitas }}</p>{% endif %}
-  {% if contagem is defined %}
-  <p role="status">{{ contagem.get('Localizada', 0) }} localizadas · {{ contagem.get('Aproximada', 0) }} aproximadas · {{ contagem.get('Pendente', 0) }} pendentes</p>
+  {% if pagina is defined %}
   {% if linhas %}
   <div style="overflow-x:auto">
     <table>
@@ -55,11 +54,11 @@
       </tbody>
     </table>
   </div>
+  {% else %}<p>Nenhuma visita nesta página.</p>{% endif %}
   <nav aria-label="Páginas de visitas">
     {% if pagina > 1 %}<a href="{{ url_for('geovsatt.admin_catalogo', aba='visitas', consultar=1, inicio=consulta.get('inicio'), fim=consulta.get('fim'), localidade=consulta.get('localidade'), tipo=consulta.get('tipo'), situacao=consulta.get('situacao'), posicao=consulta.get('posicao'), pagina=pagina-1) }}">Anterior</a>{% endif %}
-    <span>Página {{ pagina }} de {{ (total + 99) // 100 }}</span>
-    {% if pagina * 100 < total %}<a href="{{ url_for('geovsatt.admin_catalogo', aba='visitas', consultar=1, inicio=consulta.get('inicio'), fim=consulta.get('fim'), localidade=consulta.get('localidade'), tipo=consulta.get('tipo'), situacao=consulta.get('situacao'), posicao=consulta.get('posicao'), pagina=pagina+1) }}">Próxima</a>{% endif %}
+    <span>Página {{ pagina }}</span>
+    {% if tem_proxima %}<a href="{{ url_for('geovsatt.admin_catalogo', aba='visitas', consultar=1, inicio=consulta.get('inicio'), fim=consulta.get('fim'), localidade=consulta.get('localidade'), tipo=consulta.get('tipo'), situacao=consulta.get('situacao'), posicao=consulta.get('posicao'), pagina=pagina+1) }}">Próxima</a>{% endif %}
   </nav>
-  {% else %}<p>Nenhuma visita encontrada para o filtro.</p>{% endif %}
   {% endif %}
 </section>

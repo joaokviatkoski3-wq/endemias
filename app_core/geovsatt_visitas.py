@@ -2,7 +2,9 @@
 
 from collections import Counter
 from contextlib import closing
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
+from functools import lru_cache
+from itertools import islice
 
 from app_core import db
 from app_core import geovsatt_enderecos as end
@@ -14,22 +16,20 @@ from app_core.territorio import chave_territorial
 
 CODIGO = "visitas_endemias"
 SITUACOES = ("Normal", "Fechado", "Recusa", "Recuperado", "Outra situação", "Não informado")
-LIMITE = 15000
+LOTE = 1000
+POR_PAGINA = 100
 NORMALIZACAO = {"normal": "Normal", "fechado": "Fechado", "fechada": "Fechado",
                "recusa": "Recusa", "recusado": "Recusa", "recusada": "Recusa",
                "recuperado": "Recuperado", "recuperada": "Recuperado"}
 
 
-def registros(target, parametros, id_visita=None):
+def lotes_registros(target, parametros, id_visita=None):
     de, ate = vig._intervalo(parametros)
-    fim = date.fromisoformat(ate) if ate else date.today()
-    inicio = date.fromisoformat(de) if de else fim - timedelta(days=6)
-    if inicio > fim:
-        raise ValueError("A data inicial deve ser anterior ou igual à final.")
-    if (fim - inicio).days > 92:
-        raise ValueError("Consulte até 93 dias por vez. Use localidade e tipo para refinar o recorte.")
-    condicoes = ["v.data >= ?", "v.data <= ?"]
-    valores = [inicio.isoformat(), fim.isoformat()]
+    condicoes, valores = [], []
+    for limite, operador in ((de, ">="), (ate, "<=")):
+        if limite:
+            condicoes.append(f"v.data {operador} ?")
+            valores.append(limite)
     if id_visita is not None:
         condicoes, valores = ["v.id_visita = ?"], [id_visita]
     tipo = (parametros.get("tipo") or "").strip().upper()
@@ -43,7 +43,7 @@ def registros(target, parametros, id_visita=None):
     elif localidade:
         condicoes.append("LOWER(TRIM(COALESCE(l.nome,v.localidade))) = LOWER(?)")
         valores.append(localidade)
-    dados = visitas_integradas.query(target, f"""
+    sql = f"""
         SELECT v.id_visita, v.data, v.tipo, v.visita, v.tipo_imovel, v.id_localidade,
                COALESCE(l.nome,v.localidade) AS localidade, v.quarteirao, v.logradouro, v.numero,
                pe.latitude AS pe_latitude, pe.longitude AS pe_longitude
@@ -51,23 +51,56 @@ def registros(target, parametros, id_visita=None):
           LEFT JOIN localidades l ON l.id_localidade=v.id_localidade
           LEFT JOIN pontos_estrategicos pe ON pe.id_pe=v.id_pe
                 OR (v.id_pe IS NULL AND pe.codigo_pe=NULLIF(TRIM(v.codigo_pe),''))
-         WHERE {' AND '.join(condicoes)}
+         {"WHERE " + " AND ".join(condicoes) if condicoes else ""}
          ORDER BY v.data DESC, v.id_visita
-         LIMIT ?
-    """, [*valores, LIMITE + 1])
-    if len(dados) > LIMITE:
-        raise ValueError("O período tem muitas visitas. Reduza o intervalo ou selecione uma localidade ou tipo.")
-    for row in dados:
-        valor = rg._norm(row["visita"])
-        row["situacao"] = NORMALIZACAO.get(valor, "Outra situação" if valor else "Não informado")
+    """
     situacao = rg._norm(parametros.get("situacao"))
     imovel = rg._norm(parametros.get("tipo_imovel"))
-    return [row for row in dados if (not situacao or rg._norm(row["situacao"]) == situacao)
-            and (not imovel or imovel == rg._norm(row["tipo_imovel"]))]
+    with closing(visitas_integradas.connect(target)) as conn:
+        cursor = conn.execute(sql, valores)
+        while dados := cursor.fetchmany(LOTE):
+            lote = []
+            for registro in dados:
+                row = db.serialize_row(registro)
+                valor = rg._norm(row["visita"])
+                row["situacao"] = NORMALIZACAO.get(valor, "Outra situação" if valor else "Não informado")
+                if ((not situacao or rg._norm(row["situacao"]) == situacao)
+                        and (not imovel or imovel == rg._norm(row["tipo_imovel"]))):
+                    lote.append(row)
+            if lote:
+                yield lote
 
 
 def georreferenciar(target, parametros, localizador, malha, obter_logradouros, *, id_visita=None):
-    rows = registros(target, parametros, id_visita)
+    return [row for lote in lotes_georreferenciados(
+        target, parametros, localizador, malha, obter_logradouros, id_visita=id_visita) for row in lote]
+
+
+def lotes_georreferenciados(target, parametros, localizador, malha, obter_logradouros, *, id_visita=None):
+    ruas = lru_cache(maxsize=1)(obter_logradouros)
+    with closing(lotes_registros(target, parametros, id_visita)) as origem:
+        for lote in origem:
+            if len(localizador.cache) >= 20000:
+                localizador.cache.clear()
+            yield _georreferenciar_lote(lote, localizador, malha, ruas)
+
+
+def pagina_visitas(target, parametros, localizador, malha, obter_logradouros, pagina):
+    inicio = (pagina - 1) * POR_PAGINA
+    posicao = parametros.get("posicao")
+    if posicao:
+        with closing(lotes_georreferenciados(target, parametros, localizador, malha, obter_logradouros)) as lotes:
+            rows = (row for lote in lotes for row in lote if row["localizacao"] == posicao)
+            selecionadas = list(islice(rows, inicio, inicio + POR_PAGINA + 1))
+    else:
+        with closing(lotes_registros(target, parametros)) as lotes:
+            rows = (row for lote in lotes for row in lote)
+            selecionadas = list(islice(rows, inicio, inicio + POR_PAGINA + 1))
+        _georreferenciar_lote(selecionadas[:POR_PAGINA], localizador, malha, obter_logradouros)
+    return selecionadas[:POR_PAGINA], len(selecionadas) > POR_PAGINA
+
+
+def _georreferenciar_lote(rows, localizador, malha, obter_logradouros):
     aproximaveis = {}
     for row in rows:
         chave = chave_territorial(row["id_localidade"], row["quarteirao"])

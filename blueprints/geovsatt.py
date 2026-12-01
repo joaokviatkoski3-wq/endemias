@@ -537,6 +537,23 @@ def api_camada(codigo):
             raise camadas.CamadaAusente("Camada não encontrada.")
         if camada["origem"] == "importacao" and codigo != equipamentos.CODIGO:
             return current_app.response_class(camada["geojson"], mimetype="application/geo+json")
+        if codigo == visitas_geo.CODIGO and request.args.get("fluxo") == "1":
+            vigilancia._intervalo(request.args)
+            malha, localizador = _localizador(target, usuario)
+            pasta = _base_dir()
+
+            def transmitir():
+                yield "{}\n"
+                lotes = visitas_geo.lotes_georreferenciados(
+                    target, request.args, localizador, malha, lambda: geo._logradouros_coletas(pasta))
+                try:
+                    for lote in lotes:
+                        yield json.dumps(visitas_geo.camada(lote), ensure_ascii=False, separators=(",", ":")) + "\n"
+                    yield '{"fim":true}\n'
+                finally:
+                    lotes.close()
+
+            return current_app.response_class(stream_with_context(transmitir()), mimetype="application/x-ndjson")
         dados = _colecao_camada(target, camada, usuario, request.args)
         if camada["origem"] == "importacao":
             return current_app.response_class(json.dumps(dados, ensure_ascii=False), mimetype="application/geo+json")
@@ -760,14 +777,11 @@ def admin_catalogo():
             target, usuario = bh.db_target(), bh.usuario_atual()
             malha, localizador = _localizador(target, usuario)
             try:
-                linhas = visitas_geo.georreferenciar(target, request.args, localizador, malha,
-                                                     lambda: geo._logradouros_coletas(_base_dir()))
-                dados["contagem"] = visitas_geo.camada(linhas)["metadata"]["contagem"]
-                selecionadas = [row for row in linhas if not request.args.get("posicao")
-                                or row["localizacao"] == request.args["posicao"]]
-                pagina = min(max(request.args.get("pagina", 1, type=int), 1), max(1, (len(selecionadas) + 99) // 100))
-                dados.update(linhas=selecionadas[(pagina - 1) * 100:pagina * 100], pagina=pagina,
-                             total=len(selecionadas), pode_confirmar=visitas_geo.permite_conferencia)
+                pagina = max(request.args.get("pagina", 1, type=int), 1)
+                linhas, tem_proxima = visitas_geo.pagina_visitas(
+                    target, request.args, localizador, malha, lambda: geo._logradouros_coletas(_base_dir()), pagina)
+                dados.update(linhas=linhas, pagina=pagina, tem_proxima=tem_proxima,
+                             pode_confirmar=visitas_geo.permite_conferencia)
             except ValueError as exc:
                 dados["erro_visitas"] = str(exc)
     elif aba in {"catalogo", "estilos", "importacao"}:

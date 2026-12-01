@@ -47,6 +47,43 @@ function iniciarGeoVSATT() {
     return data;
   };
 
+  async function carregarHistoricoVisitas(params, signal, mensagem) {
+    const consulta = new URLSearchParams(params);
+    consulta.set('fluxo', '1');
+    const response = await fetch(`/api/geovsatt/camadas/visitas_endemias?${consulta}`,
+      {credentials: 'same-origin', cache: 'no-store', signal});
+    if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/x-ndjson')) {
+      const erro = await response.json().catch(() => null);
+      throw Error(erro?.erro || 'Não foi possível consultar o histórico de visitas.');
+    }
+    const dados = {type: 'FeatureCollection', features: [], metadata: {contagem: {}}};
+    const contagem = dados.metadata.contagem;
+    const leitor = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let restante = '';
+    try {
+      while (true) {
+        const {done, value} = await leitor.read();
+        if (done) throw Error('A consulta foi interrompida. Aplique os filtros novamente.');
+        const linhas = (restante + value).split('\n');
+        restante = linhas.pop();
+        for (const linha of linhas) {
+          const lote = JSON.parse(linha);
+          if (lote.fim) return dados;
+          if (!lote.features) continue;
+          dados.features.push(...lote.features);
+          for (const [situacao, total] of Object.entries(lote.metadata.contagem)) {
+            contagem[situacao] = (contagem[situacao] || 0) + total;
+          }
+        }
+        const total = Object.values(contagem).reduce((soma, valor) => soma + valor, 0);
+        mensagem.textContent = `Consultando histórico… ${number(total)} visitas processadas.`;
+      }
+    } finally {
+      leitor.cancel().catch(() => {});
+      leitor.releaseLock();
+    }
+  }
+
   // Os caminhos SVG recebem eventos apenas na geometria desenhada em cada pane.
   const map = L.map(mapNode, {zoomControl: false, minZoom: 10, maxZoom: 22});
   map.createPane('territory').style.zIndex = 290;
@@ -1151,10 +1188,12 @@ function iniciarGeoVSATT() {
       controller?.abort();
       const atual = new AbortController();
       controller = atual;
-      botao.disabled = true;
+      botao.disabled = id !== 'visitas_endemias';
       mensagem.textContent = 'Consultando dados…';
       try {
-        const dados = await api(`/api/geovsatt/camadas/${id}?${chave}`, {signal: atual.signal});
+        const dados = id === 'visitas_endemias' && !campo
+          ? await carregarHistoricoVisitas(params, atual.signal, mensagem)
+          : await api(`/api/geovsatt/camadas/${id}?${chave}`, {signal: atual.signal});
         if (controller !== atual) return mapLayers[id];
         mapLayers[id]?.remove();
         const camada = buildLayer(input, dados);
@@ -1176,6 +1215,7 @@ function iniciarGeoVSATT() {
         labels.schedule();
         return camada;
       } catch (error) {
+        if (id === 'visitas_endemias' && atual.signal.aborted) return mapLayers[id];
         if (controller === atual) mensagem.textContent = error.message;
         throw error;
       } finally {
@@ -1210,6 +1250,7 @@ function iniciarGeoVSATT() {
     const id = input.dataset.layer;
     const container = document.getElementById(`geo-filter-${id}`);
     if (input.checked) {
+      if (id === 'visitas_endemias' && container) container.hidden = false;
       const layer = await loadLayer(input, regras);
       if (layer) {
         mapLayers[id] = layer;

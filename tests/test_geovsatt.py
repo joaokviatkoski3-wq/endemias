@@ -809,6 +809,33 @@ class GeoVSATTTests(unittest.TestCase):
         self.assertEqual(cliente.post("/geovsatt/admin/camadas/quarteiroes-qgis/versoes/1/publicar").status_code, 303)
         return base, area
 
+    def test_historico_visitas_sem_limite_e_com_paginacao(self):
+        _, bloco = self._malha_vigilancia()
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.execute("UPDATE visitas SET visita='Normal' WHERE id_visita='ficticio-visitas'")
+            conn.executemany("""INSERT INTO visitas
+                (id_visita,kobo_uuid,tipo,data,id_localidade,quarteirao,visita,logradouro,numero,processado_em)
+                VALUES(?,?,'TB',?,1,'1','Fechado','Rua de Ensaio','S/N','2026-06-01')""",
+                ((f"visita-{i:05d}", f"kobo-{i:05d}", "2026-06-01" if i < 15000 else "2025-01-20")
+                 for i in range(15001)))
+        cliente = self.client()
+        rota = "/api/geovsatt/camadas/visitas_endemias"
+        resposta = cliente.get(rota + "?fluxo=1&situacao=Fechado")
+        self.assertEqual(resposta.status_code, 200)
+        lotes = [json.loads(linha) for linha in resposta.data.splitlines()]
+        self.assertEqual(lotes[-1], {"fim": True})
+        self.assertEqual(sum(len(lote.get("features", [])) for lote in lotes), 15001)
+        self.assertEqual(lotes[-2]["features"][0]["geometry"]["coordinates"], [bloco.centroid.x, bloco.centroid.y])
+        intervalo = "inicio=2025-01-01&fim=2026-08-01&situacao=Fechado"
+        aba = f"/geovsatt/admin/camadas?aba=visitas&consultar=1&{intervalo}&posicao=Aproximada"
+        primeira = cliente.get(aba)
+        self.assertEqual(primeira.status_code, 200)
+        self.assertIn("Próxima".encode(), primeira.data)
+        ultima = cliente.get(aba + "&pagina=151")
+        self.assertIn(b"2025-01-20", ultima.data)
+        self.assertIn(b"Anterior", ultima.data)
+        self.assertNotIn("Próxima".encode(), ultima.data)
+
     def test_visita_pendente_pode_receber_posicao_manual_no_quarteirao(self):
         _, bloco = self._malha_vigilancia()
         lat, lon = bloco.centroid.y, bloco.centroid.x
