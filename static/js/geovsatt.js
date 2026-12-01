@@ -57,6 +57,7 @@ function iniciarGeoVSATT() {
   map.createPane('block-coverage').style.zIndex = 342;
   map.createPane('block-radii').style.zIndex = 348;
   map.createPane('imported').style.zIndex = 370;
+  const renderizadorVisitas = L.canvas({pane: 'imported', padding: .35});
   map.createPane('localities').style.zIndex = 450;
   map.createPane('rg-selection').style.zIndex = 460;
   L.control.zoom({position: 'topright'}).addTo(map);
@@ -544,7 +545,7 @@ function iniciarGeoVSATT() {
     };
     const simboloDaFeicao = feature => {
       const simbolo = estilos.simbolo(config, base, classeDe(feature), estilos.tipoDaGeometria(feature.geometry.type));
-      if (id === 'coletas_tubos' && feature.properties.localizacao_aproximada) {
+      if (['coletas_tubos', 'visitas_endemias'].includes(id) && feature.properties.localizacao_aproximada) {
         return {...simbolo, color: simbolo.fillColor, dashArray: '3 3', fillOpacity: .25};
       }
       return simbolo;
@@ -555,7 +556,7 @@ function iniciarGeoVSATT() {
       style: simboloDaFeicao,
       pointToLayer(feature, latlng) {
         const {forma, glifo, icone, raio} = estilos.marcador(id, config, feature.properties || {});
-        if (icone && !(id === 'coletas_tubos' && feature.properties.localizacao_aproximada)) {
+        if (icone && !(['coletas_tubos', 'visitas_endemias'].includes(id) && feature.properties.localizacao_aproximada)) {
           const size = 2 * raio;
           const icon = element('span', `geo-point geo-point--${forma}`, glifo);
           const simbolo = simboloDaFeicao(feature);
@@ -567,7 +568,8 @@ function iniciarGeoVSATT() {
               className: 'geo-point-icon', html: icon, iconSize: [size, size],
             })});
         }
-        return L.circleMarker(latlng, {pane, radius: raio});
+        return L.circleMarker(latlng, {pane, radius: raio,
+          renderer: id === 'visitas_endemias' ? renderizadorVisitas : undefined});
       },
       onEachFeature(feature, layer) {
         const props = feature.properties || {};
@@ -1165,7 +1167,10 @@ function iniciarGeoVSATT() {
           url.search = chave;
           link.href = url.href;
         }
-        mensagem.textContent = `${number(dados.features.length)} feições`;
+        const contagem = dados.metadata?.contagem;
+        mensagem.textContent = contagem
+          ? `${number(contagem.Localizada || 0)} localizadas · ${number(contagem.Aproximada || 0)} aproximadas · ${number(contagem.Pendente || 0)} pendentes`
+          : `${number(dados.features.length)} feições`;
         updateBounds();
         calor.atualizar(id);
         labels.schedule();
@@ -1250,13 +1255,6 @@ function iniciarGeoVSATT() {
     searchResults.replaceChildren();
     const rotulo = suggestions ? ['sugestão', 'sugestões'] : ['resultado', 'resultados'];
     searchFeedback.textContent = items.length ? `${items.length} ${rotulo[Number(items.length > 1)]} do mapa.` : '';
-    if (searchSource.value === 'nominatim') {
-      const fonte = element('a', 'geo-search-result geo-search-info', 'Nominatim · © OpenStreetMap');
-      fonte.href = 'https://www.openstreetmap.org/copyright';
-      fonte.target = '_blank';
-      fonte.rel = 'noopener noreferrer';
-      searchResults.append(fonte);
-    }
     if (cep) {
       const referencia = [cep.logradouro, cep.complemento, cep.bairro,
         [cep.municipio, cep.uf].filter(Boolean).join(' – ')].filter(Boolean);
@@ -1291,18 +1289,6 @@ function iniciarGeoVSATT() {
           searchInput.value = item.logradouro;
           searchInput.focus();
           searchFeedback.textContent = 'Logradouro selecionado. Acione Buscar para consultar o CEP.';
-          return;
-        }
-        if (item.tipo === 'nominatim') {
-          const posicao = L.latLng(item.latitude, item.longitude);
-          map.setView(posicao, 17);
-          showFeature('Nominatim · OpenStreetMap', {
-            precisao: 'Posição de referência da busca externa',
-          }, item.titulo, '', posicao);
-          highlighted = L.circleMarker(posicao, {
-            pane: 'rg-selection', interactive: false, radius: 8,
-            color: '#175cd3', fillColor: '#fff', weight: 3, fillOpacity: .9,
-          }).addTo(map);
           return;
         }
         if (item.tipo === 'feicao') {
@@ -1449,14 +1435,12 @@ function iniciarGeoVSATT() {
     cancelSuggestions();
     const cep = searchSource.value === 'cep';
     const postalAddress = searchSource.value === 'logradouro';
-    const nominatim = searchSource.value === 'nominatim';
     const cnefe = searchSource.value === 'cnefe';
     searchInput.placeholder = cep ? 'Digite o CEP (00000-000)' :
       postalAddress ? 'Informe a rua em Almirante Tamandaré' :
-        nominatim ? 'Rua ou local público em Almirante Tamandaré' :
           cnefe ? 'Informe rua e número' : 'Rua e número, localidade ou quarteirão';
     searchInput.inputMode = cep ? 'numeric' : 'search';
-    searchInput.maxLength = cep ? 9 : nominatim ? 120 : 180;
+    searchInput.maxLength = cep ? 9 : 180;
     searchSequence += 1;
     searchResults.hidden = true;
     searchInput.focus();
@@ -1478,11 +1462,6 @@ function iniciarGeoVSATT() {
       let items;
       if (searchSource.value === 'cnefe') {
         const data = await submitSearch('/api/geovsatt/enderecos-cnefe', {q: query});
-        if (sequence === searchSequence) showSearch(data.resultados, null);
-        return;
-      }
-      if (searchSource.value === 'nominatim') {
-        const data = await submitSearch('/api/geovsatt/nominatim', {q: query});
         if (sequence === searchSequence) showSearch(data.resultados, null);
         return;
       }

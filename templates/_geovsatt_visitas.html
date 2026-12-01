@@ -1,0 +1,65 @@
+<section class="gc-card">
+  <h2>Georreferenciamento das visitas</h2>
+  <p class="gc-note">Compare o endereço registrado com a normalização da busca pelo IBGE. Consulte um recorte para ver as coordenadas, a fonte e as pendências. Sem datas, o recorte é de sete dias.</p>
+  <form method="get" class="gc-grid">
+    <input type="hidden" name="aba" value="visitas">
+    <input type="hidden" name="consultar" value="1">
+    <label>De <input type="date" name="inicio" value="{{ consulta.get('inicio', '') }}"></label>
+    <label>Até <input type="date" name="fim" value="{{ consulta.get('fim', '') }}"></label>
+    <label>Localidade <input name="localidade" maxlength="100" value="{{ consulta.get('localidade', '') }}"></label>
+    <label>Tipo de trabalho <select name="tipo"><option value="">Todos</option>
+      {% for item in TIPOS_TRABALHO %}
+      <option value="{{ item.codigo }}" {{ 'selected' if consulta.get('tipo') == item.codigo }}>{{ item.label }}</option>
+      {% endfor %}
+    </select></label>
+    <label>Situação <select name="situacao"><option value="">Todas</option>
+      {% for situacao in situacoes_visitas %}<option {{ 'selected' if consulta.get('situacao') == situacao }}>{{ situacao }}</option>{% endfor %}
+    </select></label>
+    <label>Posição <select name="posicao"><option value="">Todas</option>
+      {% for posicao in ('Pendente', 'Aproximada', 'Localizada') %}<option {{ 'selected' if consulta.get('posicao') == posicao }}>{{ posicao }}</option>{% endfor %}
+    </select></label>
+    <button type="submit">Consultar visitas</button>
+  </form>
+  {% if erro_visitas %}<p class="gc-aviso gc-aviso-erro" role="alert">{{ erro_visitas }}</p>{% endif %}
+  {% if contagem is defined %}
+  <p role="status">{{ contagem.get('Localizada', 0) }} localizadas · {{ contagem.get('Aproximada', 0) }} aproximadas · {{ contagem.get('Pendente', 0) }} pendentes</p>
+  {% if linhas %}
+  <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Visita</th><th>Endereço registrado</th><th>Endereço normalizado</th><th>Posição</th><th>Conferência manual</th></tr></thead>
+      <tbody>
+      {% for linha in linhas %}
+      <tr>
+        <td>{{ linha.data }} · {{ linha.tipo }}<br>{{ linha.situacao }}{% if linha.tipo_imovel %} · {{ linha.tipo_imovel }}{% endif %}</td>
+        <td>{{ linha.logradouro or '—' }} {{ linha.numero or '' }}<br>{{ linha.localidade or '—' }} · Q. {{ linha.quarteirao or '—' }}</td>
+        <td>{{ linha.logradouro_normalizado or '—' }}{% if linha.numero_normalizado %}, {{ linha.numero_normalizado }}{% endif %}
+          {% if linha.endereco_ibge %}<br>IBGE: {{ linha.endereco_ibge }}{% endif %}</td>
+        <td>{{ linha.localizacao }}{% if linha.latitude is not none %}<br>{{ '%.6f'|format(linha.latitude) }}, {{ '%.6f'|format(linha.longitude) }}<br>{{ linha.fonte_coordenadas }}{% endif %}</td>
+        <td>{% if pode_confirmar(linha) %}
+          <details>
+            <summary>Informar coordenadas</summary>
+            <form method="post" action="{{ url_for('geovsatt.confirmar_visita', id_visita=linha.id_visita) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              {% for campo in ('inicio', 'fim', 'localidade', 'tipo', 'situacao', 'posicao') %}
+              <input type="hidden" name="{{ campo }}" value="{{ consulta.get(campo, '') }}">
+              {% endfor %}
+              <input type="hidden" name="pagina" value="{{ pagina }}">
+              <label>Latitude <input name="latitude" required inputmode="decimal"></label>
+              <label>Longitude <input name="longitude" required inputmode="decimal"></label>
+              <button type="submit">Confirmar posição</button>
+            </form>
+          </details>
+        {% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav aria-label="Páginas de visitas">
+    {% if pagina > 1 %}<a href="{{ url_for('geovsatt.admin_catalogo', aba='visitas', consultar=1, inicio=consulta.get('inicio'), fim=consulta.get('fim'), localidade=consulta.get('localidade'), tipo=consulta.get('tipo'), situacao=consulta.get('situacao'), posicao=consulta.get('posicao'), pagina=pagina-1) }}">Anterior</a>{% endif %}
+    <span>Página {{ pagina }} de {{ (total + 99) // 100 }}</span>
+    {% if pagina * 100 < total %}<a href="{{ url_for('geovsatt.admin_catalogo', aba='visitas', consultar=1, inicio=consulta.get('inicio'), fim=consulta.get('fim'), localidade=consulta.get('localidade'), tipo=consulta.get('tipo'), situacao=consulta.get('situacao'), posicao=consulta.get('posicao'), pagina=pagina+1) }}">Próxima</a>{% endif %}
+  </nav>
+  {% else %}<p>Nenhuma visita encontrada para o filtro.</p>{% endif %}
+  {% endif %}
+</section>

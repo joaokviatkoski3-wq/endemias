@@ -23,6 +23,7 @@ from app_core import geovsatt_enderecos as enderecos_core
 from app_core import geovsatt_vigilancia as vigilancia
 from app_core import geovsatt_ortofotos as ortofotos_core
 from app_core import geovsatt_trabalhos as trabalhos_core
+from app_core import geovsatt_visitas as visitas_core
 from app_core import ovitrampas as ovitrampas_core
 from app_core import microareas
 from app_core import permissoes
@@ -176,6 +177,7 @@ CAMADAS += tuple({
     (vigilancia.RECORTE_ESPO, "Esporotricose · Execução no raio", "Recortes dos quarteirões cruzados com visitas do Ambiental.", "poligono"),
     ("indicadores_endemias", "Indicadores por quarteirão · Endemias", "Focos, visitas, pontos estratégicos, ovitrampas e áreas de atenção.", "poligono"),
     ("visitas_ambientais", "Visitas por quarteirão · Ambiental", "Visitas de esporotricose e amostras de animais.", "poligono"),
+    (visitas_core.CODIGO, "Visitas realizadas · Endemias", "Endereços visitados, por situação e tipo de trabalho.", "ponto"),
     (vigilancia.TUBOS, "Coletas de tubo", "Coletas com endereço localizado e resultado de laboratório.", "ponto"),
 ))
 
@@ -186,11 +188,11 @@ CAMADAS += (*bases_cartograficas.definicoes(), {
     "niveis_padrao": ["admin"], "rotulo_padrao": "microarea",
 })
 BASES = {item["id"]: item for item in CAMADAS if item["disponivel"]}
-DADOS_RESTRITOS_EXPORTACAO = {*vigilancia.DENGUE, vigilancia.TUBOS, *bases_cartograficas.CAMADAS}
+DADOS_RESTRITOS_EXPORTACAO = {*vigilancia.DENGUE, vigilancia.TUBOS, visitas_core.CODIGO, *bases_cartograficas.CAMADAS}
 FILTROS_VIGILANCIA = {*vigilancia.DENGUE, *vigilancia.OVITRAMPAS, vigilancia.RECORTE_ESPO, vigilancia.TUBOS,
-                      "indicadores_endemias", "visitas_ambientais"}
+                      "indicadores_endemias", "visitas_ambientais", visitas_core.CODIGO}
 FONTES_TERRITORIAIS = {"localidades": "localidades-areas-dispersas", "quarteiroes": "quarteiroes-qgis"}
-SETORES_VIGILANCIA = {"microareas-acs": "endemias", "esporotricose": "ambiental", "ovitrampas": "endemias", "pontos_estrategicos": "endemias",
+SETORES_VIGILANCIA = {visitas_core.CODIGO: "endemias", "microareas-acs": "endemias", "esporotricose": "ambiental", "ovitrampas": "endemias", "pontos_estrategicos": "endemias",
                      "acoes_atendimentos": "endemias", trabalhos_core.CODIGO: "endemias",
                      vigilancia.RECORTE_ESPO: "ambiental", "visitas_ambientais": "ambiental",
                      "indicadores_endemias": "endemias",
@@ -204,6 +206,7 @@ DEPENDENCIAS = BLOQUEIOS_ESPOROTRICOSE | {
     "ovitrampas_bloqueios": ("ovitrampas",), "ovitrampas_quarteiroes": ("ovitrampas", "quarteiroes"),
     "dengue_bloqueios": ("dengue",), "dengue_quarteiroes": ("dengue", "quarteiroes"),
     "indicadores_endemias": ("quarteiroes",), "visitas_ambientais": ("quarteiroes",),
+    visitas_core.CODIGO: ("quarteiroes",),
 }
 
 
@@ -261,6 +264,9 @@ def dados_nativos(target, base_dir, codigo, usuario, *, parametros=None, cnefe="
                                                  bases_cartograficas_db=bases_cartograficas.arquivo(base_dir))
         if codigo == vigilancia.TUBOS:
             return vigilancia.camada_tubos(target, parametros, localizador, malha, lambda: _logradouros_coletas(base_dir))
+        if codigo == visitas_core.CODIGO:
+            return visitas_core.camada(visitas_core.georreferenciar(
+                target, parametros, localizador, malha, lambda: _logradouros_coletas(base_dir)))
         dados = vigilancia.camada_dengue(target, codigo, parametros, malha, localizador)
         if codigo == "dengue" and dados["features"] and pode_ver_camada(
                 target, catalogo_core.obter(target, "microareas-acs", BASES), usuario):

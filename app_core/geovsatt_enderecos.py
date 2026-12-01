@@ -43,6 +43,16 @@ def chave_endereco(endereco):
     return sha256(normalizado.encode("utf-8")).hexdigest()
 
 
+def tipo_logradouro(texto):
+    palavras = rg._normalizar_logradouro(texto).split()
+    return palavras[0] if palavras and palavras[0] in rg.PREFIXOS_LOGRADOURO else ""
+
+
+def chave_confirmacao_visita(endereco, quarteirao, id_visita=None):
+    escopo = ("quarteirao", quarteirao) if quarteirao else ("visita", id_visita)
+    return sha256(json.dumps([chave_endereco(endereco), tipo_logradouro(endereco), escopo]).encode("utf-8")).hexdigest()
+
+
 def ponto(latitude, longitude):
     try:
         lat, lon = (float(str(x).strip().replace(",", ".")) for x in (latitude, longitude))
@@ -144,8 +154,9 @@ def _ler_cnefe(arquivo, versao):
             numero = busca._numero((row["NUM_ENDERECO"] or "") + (complemento if complemento != "0" else ""))
             coordenadas = ponto(row["LATITUDE"], row["LONGITUDE"])
             if via and numero and numero not in {"0", "sn"} and coordenadas:
-                indice[tuple(via.split()), numero].add(
-                    (tuple(busca._localidade(row["DSC_LOCALIDADE"])), row.get("CEP", ""), coordenadas))
+                indice[tuple(via.split()), numero].add((
+                    tuple(busca._localidade(row["DSC_LOCALIDADE"])), row.get("CEP", ""), coordenadas,
+                    tipo_logradouro(row.get("NOM_TIPO_SEGLOGR") or row["NOM_SEGLOGR"])))
         return indice
 
     if arquivo.suffix.lower() == ".zip":
@@ -162,9 +173,8 @@ def _ler_cnefe(arquivo, versao):
         return indexar(texto)
 
 
-def candidatos_cartograficos(path, endereco, *, conferir_bairro=True):
-    consulta = rg._normalizar_logradouro(endereco).split()
-    tipo = consulta[0] if consulta and consulta[0] in rg.PREFIXOS_LOGRADOURO else None
+def candidatos_cartograficos(path, endereco, *, conferir_bairro=True, por_numero=None):
+    tipo = tipo_logradouro(endereco)
     cep = re.search(r"\b([0-9]{5})-?([0-9]{3})\b", endereco)
 
     def comparar(via):
@@ -172,10 +182,16 @@ def candidatos_cartograficos(path, endereco, *, conferir_bairro=True):
 
     for opcao in variantes(endereco):
         via = comparar(opcao.via)
-        if len(via) < 7 or not opcao.numero.isdecimal() or opcao.numero == "0":
+        numero = re.fullmatch(r"([1-9][0-9]*)([a-z]?)", opcao.numero)
+        if not via or not numero:
             continue
-        for feature in bases_cartograficas.enderecos_por_numero(path, opcao.numero):
+        digitos, sufixo = numero.groups()
+        feicoes = por_numero(digitos) if por_numero else bases_cartograficas.enderecos_por_numero(path, digitos)
+        for feature in feicoes:
             campos = feature["properties"]
+            modificador = rg._norm(campos.get("DSC_MODIFICADOR"))
+            if sufixo != (modificador if len(modificador) == 1 and modificador.isalpha() else ""):
+                continue
             if cep and "".join(cep.groups()) != str(campos.get("CEP") or "").replace("-", ""):
                 continue
             if conferir_bairro and opcao.localidade and busca._localidade(campos.get("DSC_LOCALIDADE")) != opcao.localidade:
@@ -185,7 +201,8 @@ def candidatos_cartograficos(path, endereco, *, conferir_bairro=True):
                 continue
             nome = comparar(rg._sem_prefixo_logradouro(campos.get("logradouro")).split())
             similaridade = SequenceMatcher(None, via, nome, autojunk=False).ratio()
-            if similaridade >= .91:
+            tem_termo = any(len(p) >= 4 and p in nome.split() for p in via.split())
+            if similaridade == 1 or len(via) >= 7 and (similaridade >= .91 or tem_termo and similaridade >= .87):
                 yield similaridade, feature
 
 
@@ -194,6 +211,8 @@ class Localizador:
         self.limite, self.indice, self.propriedades = _camadas_geometricas(target, bases, malha)
         self.cnefe = {}
         self.bases_cartograficas_db = bases_cartograficas_db
+        self._por_numero = lru_cache(maxsize=384)(
+            lambda numero: bases_cartograficas.enderecos_por_numero(bases_cartograficas_db, numero))
         if caminho_cnefe:
             arquivo = Path(caminho_cnefe)
             self.cnefe = _ler_cnefe(arquivo, arquivo.stat().st_mtime_ns)
@@ -250,19 +269,24 @@ class Localizador:
         # O nome da área de UBS não é o bairro do CNEFE. Para relaxar esse
         # filtro na coleta, exigimos a confirmação pelo quarteirão da visita.
         conferir_bairro = not (localidade_ubs and esperado)
-        cache_key = (chave_endereco(endereco), coordenadas, esperado, conferir_bairro)
+        cache_key = (chave_endereco(endereco), tipo_logradouro(endereco), coordenadas, esperado, localidade_ubs)
         if cache_key in self.cache:
             return self.cache[cache_key]
         candidatas_rg = self._rg(endereco)
         if esperado is None and len(candidatas_rg) == 1:
             esperado = next(iter(candidatas_rg))
-        resultado = self._buscar(endereco, coordenadas, esperado, len(candidatas_rg), conferir_bairro)
+        resultado = self._buscar(endereco, coordenadas, esperado, len(candidatas_rg), conferir_bairro, localidade_ubs)
         self.cache[cache_key] = resultado
         return resultado
 
-    def _buscar(self, endereco, coordenadas, esperado, total_rg, conferir_bairro):
-        salvo = self.verificados.get(chave_endereco(endereco))
-        if salvo:
+    def _buscar(self, endereco, coordenadas, esperado, total_rg, conferir_bairro, operacional):
+        chaves = [chave_endereco(endereco)]
+        if esperado:
+            chaves.insert(0, chave_confirmacao_visita(endereco, esperado))
+        for chave in chaves:
+            salvo = self.verificados.get(chave)
+            if not salvo:
+                continue
             pos = ponto(salvo["latitude"], salvo["longitude"])
             if (props := self.validar(pos, esperado)) is not None:
                 return pos, props, salvo["fonte"]
@@ -270,7 +294,12 @@ class Localizador:
             return coordenadas, props, "Planilha e RG"
         if total_rg > 1 and not esperado:
             return None
+        if operacional and self.bases_cartograficas_db and self.bases_cartograficas_db.is_file():
+            houve, resultado = self._correspondencia_cartografica(endereco, esperado, conferir_bairro)
+            if houve:
+                return resultado
         alternativas = set()
+        tipo = tipo_logradouro(endereco)
         cep = re.search(r"\b([0-9]{5})-?([0-9]{3})\b", endereco)
         enderecos_candidatos = variantes(endereco)
         if self.cnefe:
@@ -279,9 +308,10 @@ class Localizador:
                 variante = None if conferir_bairro else CNEFE_VIAS_COLETAS.get(" ".join(via))
                 vias = (via, tuple(variante.split())) if variante else (via,)
                 for nome in vias:
-                    for bairro, cep_base, pos in self.cnefe.get((nome, opcao.numero), ()):
+                    for bairro, cep_base, pos, tipo_base in self.cnefe.get((nome, opcao.numero), ()):
                         if (conferir_bairro and opcao.localidade and list(bairro) != opcao.localidade
-                                or cep and "".join(cep.groups()) != cep_base.replace("-", "")):
+                                or cep and "".join(cep.groups()) != cep_base.replace("-", "")
+                                or tipo and tipo_base and tipo != tipo_base):
                             continue
                         alternativas.add(pos)
         validadas = [(pos, props) for pos in alternativas
@@ -293,25 +323,36 @@ class Localizador:
             proxima = _cnefe_proximo(validadas)
             if proxima:
                 return (*proxima, "CNEFE 2022 · registros próximos")
-        if esperado and not validadas:
-            return self._variante_cartografica(endereco, esperado, conferir_bairro)
+        if esperado and not validadas and not operacional:
+            return self._correspondencia_cartografica(endereco, esperado, conferir_bairro)[1]
         return None
 
-    def _variante_cartografica(self, endereco, esperado, conferir_bairro):
-        candidatas = {}
-        for _, feature in candidatos_cartograficos(self.bases_cartograficas_db, endereco, conferir_bairro=conferir_bairro):
+    def _correspondencia_cartografica(self, endereco, esperado, conferir_bairro):
+        candidatas = {True: {}, False: {}}
+        houve = False
+        for similaridade, feature in candidatos_cartograficos(
+                self.bases_cartograficas_db, endereco, conferir_bairro=conferir_bairro, por_numero=self._por_numero):
+            exata = similaridade == 1
+            if not exata and not esperado:
+                continue
+            houve = True
             campos = feature["properties"]
             if str(campos.get("NV_GEO_COORD")) not in {"1", "2"}:
-                continue
-            modificador = str(campos.get("DSC_MODIFICADOR") or "").strip()
-            if len(modificador) == 1 and modificador.isalpha():
                 continue
             lon, lat = feature["geometry"]["coordinates"][:2]
             pos = ponto(lat, lon)
             props = self.validar(pos, esperado)
             if props is not None:
-                candidatas[pos] = props
-        if len(candidatas) == 1:
-            pos, props = next(iter(candidatas.items()))
-            return pos, props, "CNEFE 2022 · variante de logradouro no quarteirão"
-        return None
+                candidatas[exata][pos] = props | {"endereco_ibge": campos.get("endereco"),
+                                                 "qualidade_cnefe": campos.get("qualidade_posicional")}
+        exatas = list(candidatas[True].items())
+        if exatas:
+            selecionada = exatas[0] if len(exatas) == 1 else _cnefe_proximo(exatas) if esperado else None
+            if selecionada:
+                fonte = "IBGE/CNEFE 2022 · endereço exato" if len(exatas) == 1 else "IBGE/CNEFE 2022 · registros próximos"
+                return True, (*selecionada, fonte)
+            return True, None
+        if len(candidatas[False]) == 1:
+            pos, props = next(iter(candidatas[False].items()))
+            return True, (pos, props, "IBGE/CNEFE 2022 · grafia semelhante no quarteirão")
+        return houve, None

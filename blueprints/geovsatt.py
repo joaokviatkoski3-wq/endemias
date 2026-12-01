@@ -19,6 +19,7 @@ from app_core import geovsatt_bloqueios as bloqueios
 from app_core import geovsatt_dengue as dengue
 from app_core import geovsatt_enderecos as enderecos
 from app_core import geovsatt_vigilancia as vigilancia
+from app_core import geovsatt_visitas as visitas_geo
 from app_core.csv_seguranca import campo_csv
 from app_core import geovsatt_equipamentos as equipamentos
 from app_core import geovsatt_exportacao as exportacao
@@ -297,11 +298,6 @@ def coletas_tubo_importar():
     return jsonify(resultado)
 
 
-def _nominatim():
-    token = current_app.config["GEOVSATT_NOMINATIM_TOKEN"].strip()
-    return busca.endpoint_nominatim(current_app.config["GEOVSATT_NOMINATIM_URL"], token), token
-
-
 @bp.get("/geovsatt")
 @login_required
 def page():
@@ -318,7 +314,7 @@ def _pagina_mapa(*, coleta_pendente=None):
     return render_template("geovsatt.html", catalogo=catalogo, pode_rg=pode_rg, pode_estimar=pode_estimar,
                            esri_licenciado=current_app.config["GEOVSATT_ESRI_LICENSED"], ambiental=ambiental,
                            conta_geo=usuario["id_usuario"], endemias=endemias,
-                           nominatim=bool(_nominatim()[0]), coleta_pendente=coleta_pendente,
+                           coleta_pendente=coleta_pendente,
                            especies_tubos=vigilancia.ESPECIES_TUBOS,
                            recorte_coletas=_recorte_coletas() if coleta_pendente else {})
 
@@ -719,25 +715,6 @@ def api_enderecos_cnefe():
     return jsonify({"resultados": resultados})
 
 
-@bp.post("/api/geovsatt/nominatim")
-@login_required
-def api_nominatim():
-    endpoint, token = _nominatim()
-    if not endpoint:
-        return jsonify({"erro": "O provedor Nominatim ainda não foi configurado."}), 503
-    request.max_content_length = 2_048
-    payload = request.get_json(silent=True)
-    try:
-        texto = payload.get("q") if isinstance(payload, dict) else None
-        return jsonify({"resultados": busca.buscar_nominatim(endpoint, texto, token)})
-    except ValueError as exc:
-        return jsonify({"erro": str(exc)}), 400
-    except busca.NominatimOcupado as exc:
-        return jsonify({"erro": str(exc)}), 429, {"Retry-After": "2"}
-    except RuntimeError as exc:
-        return jsonify({"erro": str(exc)}), 502
-
-
 @bp.get("/api/geovsatt/quarteiroes/<int:id_localidade>/<numero>")
 @login_required
 def api_detalhe_quarteirao(id_localidade, numero):
@@ -777,11 +754,49 @@ def admin_catalogo():
         dados = _dados_dengue()
     elif aba == "coletas":
         dados = _dados_coletas_tubo()
+    elif aba == "visitas":
+        dados = {"situacoes_visitas": visitas_geo.SITUACOES, "consulta": request.args, "linhas": []}
+        if request.args.get("consultar"):
+            target, usuario = bh.db_target(), bh.usuario_atual()
+            malha, localizador = _localizador(target, usuario)
+            try:
+                linhas = visitas_geo.georreferenciar(target, request.args, localizador, malha,
+                                                     lambda: geo._logradouros_coletas(_base_dir()))
+                dados["contagem"] = visitas_geo.camada(linhas)["metadata"]["contagem"]
+                selecionadas = [row for row in linhas if not request.args.get("posicao")
+                                or row["localizacao"] == request.args["posicao"]]
+                pagina = min(max(request.args.get("pagina", 1, type=int), 1), max(1, (len(selecionadas) + 99) // 100))
+                dados.update(linhas=selecionadas[(pagina - 1) * 100:pagina * 100], pagina=pagina,
+                             total=len(selecionadas), pode_confirmar=visitas_geo.permite_conferencia)
+            except ValueError as exc:
+                dados["erro_visitas"] = str(exc)
     elif aba in {"catalogo", "estilos", "importacao"}:
         dados = {"camadas": camadas.listar(bh.db_target(), geo.BASES)}
     else:
         abort(404)
     return render_template("geovsatt_camadas.html", aba=aba, **dados)
+
+
+@bp.post("/geovsatt/admin/visitas/<id_visita>/confirmar")
+@login_required
+@superadmin
+def confirmar_visita(id_visita):
+    target, usuario = bh.db_target(), bh.usuario_atual()
+    malha, localizador = _localizador(target, usuario)
+    try:
+        linhas = visitas_geo.georreferenciar(target, {}, localizador, malha,
+                                             lambda: geo._logradouros_coletas(_base_dir()), id_visita=id_visita)
+        if not linhas:
+            abort(404)
+        visitas_geo.confirmar(target, linhas[0], localizador, request.form.get("latitude"), request.form.get("longitude"))
+    except ValueError as exc:
+        flash(str(exc), "erro")
+    else:
+        audit.registrar_evento(bh.get_db, "geovsatt_confirmar_visita", "visitas", id_visita)
+        flash("Posição conferida e salva.", "sucesso")
+    recorte = {campo: request.form[campo] for campo in ("inicio", "fim", "localidade", "tipo", "situacao", "posicao", "pagina")
+               if request.form.get(campo)}
+    return redirect(url_for("geovsatt.admin_catalogo", aba="visitas", consultar=1, **recorte))
 
 
 def _camada_equipamentos():

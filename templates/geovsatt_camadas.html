@@ -72,6 +72,8 @@
       {% include 'geovsatt_dengue.html' %}
     {% elif aba == 'coletas' %}
       {% include 'geovsatt_coletas_tubo.html' %}
+    {% elif aba == 'visitas' %}
+      {% include '_geovsatt_visitas.html' %}
     {% elif modo in ('nova', 'arquivo', 'orto_nova', 'orto_arquivo') %}
       {% set raster = modo in ('orto_nova', 'orto_arquivo') %}
       <section class="gc-card">

@@ -7,7 +7,6 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
-from collections import OrderedDict
 from base64 import b64decode
 from contextlib import closing
 from pathlib import Path
@@ -810,6 +809,74 @@ class GeoVSATTTests(unittest.TestCase):
         self.assertEqual(cliente.post("/geovsatt/admin/camadas/quarteiroes-qgis/versoes/1/publicar").status_code, 303)
         return base, area
 
+    def test_visita_pendente_pode_receber_posicao_manual_no_quarteirao(self):
+        _, bloco = self._malha_vigilancia()
+        lat, lon = bloco.centroid.y, bloco.centroid.x
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.execute("""UPDATE visitas SET visita='Recusado', quarteirao='1',
+                logradouro='Rua Georreferenciamento de Ensaio', numero='765A'
+                WHERE id_visita='ficticio-visitas'""")
+            conn.execute("INSERT INTO coletas(id_coleta,id_visita,num_tubo) VALUES('c1','ficticio-visitas','1')")
+        cliente = self.client()
+        intervalo = "inicio=2026-06-01&fim=2026-06-01"
+        camada = f"/api/geovsatt/camadas/visitas_endemias?{intervalo}"
+        self.assertEqual(cliente.get(camada).json["metadata"]["contagem"], {"Pendente": 1})
+        aba = cliente.get(f"/geovsatt/admin/camadas?aba=visitas&consultar=1&{intervalo}")
+        self.assertIn(b"Informar coordenadas", aba.data)
+        salvar = "/geovsatt/admin/visitas/ficticio-visitas/confirmar"
+        rejeitada = cliente.post(salvar, data={"latitude": "0", "longitude": "0"})
+        self.assertEqual(rejeitada.status_code, 302)
+        self.assertEqual(cliente.get(camada).json["metadata"]["contagem"], {"Pendente": 1})
+        self.assertEqual(cliente.post(salvar, data={"latitude": lat, "longitude": lon}).status_code, 302)
+        self.assertFalse(cliente.get(camada + "&situacao=Fechado").json["features"])
+        visita, = cliente.get(camada + "&situacao=Recusa").json["features"]
+        self.assertEqual(visita["geometry"]["coordinates"], [lon, lat])
+        self.assertEqual(visita["properties"]["fonte_coordenadas"], "Conferência manual de visita")
+        tubo, = cliente.get("/api/geovsatt/camadas/coletas_tubos").json["features"]
+        self.assertEqual(tubo["geometry"], visita["geometry"])
+
+    def test_geocodificacao_operacional_prioriza_numero_e_grafia_exata(self):
+        malha, _ = self._malha_vigilancia()
+        base = self.directory / "enderecos.sqlite"
+        with closing(sqlite3.connect(base)) as conn, conn:
+            conn.execute("CREATE TABLE feicoes (geojson TEXT NOT NULL)")
+            for rua, longitude, sufixo in [
+                ("RUA ANTONIO DE CARVALHO", -49.312, "A"),
+                ("RUA ANTONIO JOSE CARVALHOS", -49.314, "A"),
+                ("RUA ANTONIO DE CARVALHO", -49.316, ""),
+            ]:
+                feature = {"geometry": {"type": "Point", "coordinates": [longitude, -25.310]},
+                           "properties": {"logradouro": rua, "numero": "25", "NV_GEO_COORD": 1,
+                                          "DSC_MODIFICADOR": sufixo}}
+                conn.execute("INSERT INTO feicoes VALUES (?)", (json.dumps(feature),))
+        localizador = geovsatt_enderecos.Localizador(str(self.path), geovsatt.BASES, malha, "",
+                                                     bases_cartograficas_db=base)
+        chave = geovsatt_enderecos.chave_territorial(1, "0001")
+        opcoes = {"esperado": chave, "localidade_ubs": True}
+        exata = localizador.localizar("Rua Antônio de Carvalho, 25A", **opcoes)
+        self.assertEqual(exata[0], (-25.310, -49.312))
+        semelhante = localizador.localizar("Rua Antônio José Carvalhosz, 25A", **opcoes)
+        self.assertEqual(semelhante[0], (-25.310, -49.314))
+        self.assertIn("grafia semelhante", semelhante[2])
+        self.assertIsNone(localizador.localizar("Travessa Antônio de Carvalho, 25A", **opcoes))
+
+    def test_visita_sem_numero_fica_a_meio_caminho_da_via(self):
+        self._malha_vigilancia()
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.execute("""UPDATE visitas SET visita='Fechado', quarteirao='1', logradouro='Rua Teste', numero='S/N'
+                         WHERE id_visita='ficticio-visitas'""")
+        ruas = {"features": [{"geometry": {"type": "LineString",
+                            "coordinates": [[-49.321, -25.318], [-49.299, -25.318]]},
+                            "properties": {"nome": "Rua Teste"}}]}
+        with patch.object(geovsatt, "_logradouros_coletas", return_value=ruas):
+            resposta = self.client().get("/api/geovsatt/camadas/visitas_endemias?inicio=2026-06-01&fim=2026-06-01")
+        visita, = resposta.json["features"]
+        self.assertTrue(visita["properties"]["localizacao_aproximada"])
+        self.assertEqual(visita["properties"]["situacao"], "Fechado")
+        lon, lat = visita["geometry"]["coordinates"]
+        self.assertAlmostEqual(lon, -49.31)
+        self.assertAlmostEqual(lat, -25.314)
+
     def test_csv_coletas_reusa_chave_validada_e_recorte_cruza_apenas_visitas(self):
         base, bloco = self._malha_vigilancia()
         lat, lon = bloco.centroid.y, bloco.centroid.x
@@ -1387,65 +1454,10 @@ class GeoVSATTTests(unittest.TestCase):
         self.client().post("/geovsatt/admin/camadas/quarteiroes", data={"nome": "Quarteirões", "grupo": "Território"})
         self.assertEqual(permitido.post(url, json={"q": consulta}).json["resultados"], [])
 
-    def test_nominatim_instancia_configurada_cache_limite_e_resultados(self):
-        rota = "/api/geovsatt/nominatim"
+    def test_nominatim_foi_removido_do_mapa_e_da_api(self):
         cliente = self.client()
-        self.assertEqual(cliente.post(rota, json={"q": "Parque Municipal"}).status_code, 503)
         self.assertNotIn(b'value="nominatim"', cliente.get("/geovsatt").data)
-        self.assertIsNone(geovsatt_busca.endpoint_nominatim("https://nominatim.openstreetmap.org"))
-        self.assertIsNone(geovsatt_busca.endpoint_nominatim("http://osm.exemplo.invalid"))
-        dados = [
-            {"lat": "-25.32", "lon": "-49.30", "display_name": "Parque Municipal de Ensaio"},
-            {"lat": "-10", "lon": "-40", "display_name": "Fora da região"},
-            {"lat": "NaN", "lon": "-49.30", "display_name": "Inválido"},
-        ]
-        with (
-            patch.dict(self.geo.config, {"GEOVSATT_NOMINATIM_URL": "https://geo.exemplo.invalid/nominatim"}),
-            patch.object(geovsatt_busca, "_NOMINATIM_CACHE", OrderedDict()),
-            patch.object(geovsatt_busca, "_NOMINATIM_PROXIMA", 0.0),
-            patch.object(geovsatt_busca, "monotonic", return_value=100.0),
-            patch.object(geovsatt_busca, "_consulta_postal", return_value=dados) as consultar,
-        ):
-            self.assertIn(b'value="nominatim"', cliente.get("/geovsatt").data)
-            self.assertNotEqual(self.geo.test_client().post(rota, json={"q": "Parque Municipal"}).status_code, 200)
-            self.assertEqual(cliente.post(rota, json={"q": "123.456.789-00"}).status_code, 400)
-            ok = cliente.post(rota, json={"q": "Parque Municipal"})
-            self.assertEqual(ok.status_code, 200)
-            self.assertEqual(ok.json["resultados"], [{
-                "tipo": "nominatim", "titulo": "Parque Municipal de Ensaio", "latitude": -25.32,
-                "longitude": -49.30, "subtitulo": "OpenStreetMap · posição de referência",
-            }])
-            self.assertEqual(cliente.post(rota, json={"q": " parque   municipal "}).json, ok.json)
-            self.assertEqual(cliente.post(rota, json={"q": "Biblioteca Municipal"}).status_code, 429)
-            consultar.assert_called_once()
-            url = urlsplit(consultar.call_args.args[0])
-            self.assertEqual((url.netloc, url.path), ("geo.exemplo.invalid", "/nominatim/search"))
-            self.assertEqual(parse_qs(url.query)["q"], ["Parque Municipal"])
-            self.assertEqual(parse_qs(url.query)["bounded"], ["1"])
-
-    def test_nominatim_provedor_com_token_nao_expoe_a_credencial(self):
-        cliente = self.client()
-        rota = "/api/geovsatt/nominatim"
-        provedor = "https://geocode.maps.co"
-        self.assertIsNone(geovsatt_busca.endpoint_nominatim(provedor))
-        self.assertIsNone(geovsatt_busca.endpoint_nominatim("http://localhost:8000", "token"))
-        self.assertIsNone(geovsatt_busca.endpoint_nominatim(provedor, "token\r\n"))
-        config = {"GEOVSATT_NOMINATIM_URL": provedor, "GEOVSATT_NOMINATIM_TOKEN": "chave-de-ensaio"}
-        with (
-            patch.dict(self.geo.config, config),
-            patch.object(geovsatt_busca, "_NOMINATIM_CACHE", OrderedDict()),
-            patch.object(geovsatt_busca, "_NOMINATIM_PROXIMA", 0.0),
-            patch.object(geovsatt_busca._CEP_HTTP, "open") as abrir,
-        ):
-            resposta = abrir.return_value.__enter__.return_value
-            resposta.status, resposta.read.return_value = 200, b"[]"
-            consulta = cliente.post(rota, json={"q": "Praça de ensaio"})
-            self.assertEqual(consulta.status_code, 200)
-            requisicao = abrir.call_args.args[0]
-            self.assertEqual(requisicao.get_header("Authorization"), "Bearer chave-de-ensaio")
-            self.assertNotIn("chave-de-ensaio", requisicao.full_url)
-            self.assertNotIn(b"chave-de-ensaio", consulta.data)
-            self.assertNotIn(b"chave-de-ensaio", cliente.get("/geovsatt").data)
+        self.assertEqual(cliente.post("/api/geovsatt/nominatim", json={"q": "Rua Teste"}).status_code, 404)
 
     def test_cep_passa_somente_o_codigo_e_identifica_origem(self):
         with patch.object(geovsatt_busca._CEP_HTTP, "open") as pedir:

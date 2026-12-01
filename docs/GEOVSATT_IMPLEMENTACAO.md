@@ -296,18 +296,6 @@ importação, publicação e edição de metadados geram eventos de auditoria.
   de ponderação, inclusive quando os marcadores ficam ocultos. Ao reabrir
   na conta ou no modo offline, o calor depende da disponibilidade da
   camada de origem. A cópia offline usa os vetores baixados.
-- **Lugares / Nominatim** aparece quando o servidor tem
-  `ENDEMIAS_GEO_NOMINATIM_URL` configurado para uma instância própria ou
-  contratada. Use HTTPS para a instância remota ou HTTP em loopback. A busca
-  é manual e restrita à região de Almirante Tamandaré, com cache e limitação
-  de frequência. O resultado indica a fonte e a posição de referência.
-  O endereço oficial de um imóvel continua sendo consultado pelo RG.
-  [API de busca](https://nominatim.org/release-docs/latest/api/Search/) ·
-  [Política da instância pública](https://operations.osmfoundation.org/policies/nominatim/)
-- Para um provedor como geocode.maps.co, configure o endereço HTTPS e
-  `ENDEMIAS_GEO_NOMINATIM_TOKEN` no ambiente privado do servidor. A chave
-  segue no cabeçalho Authorization das consultas ao provedor.
-  [Documentação do provedor](https://geocode.maps.co/docs/)
 - **Instalar GeoVSATT** usa o manifesto e o service worker próprios. O cache
   HTTP instala arquivos públicos e a entrada do mapa offline. Camadas,
   fichas e composições ficam criptografadas no aparelho com uma senha
@@ -517,14 +505,7 @@ A ativação da 2.27.3 partiu da 2.26.0. O relatório
 a conclusão com 106 tabelas comparadas e os logins ativos. A atualização
 dispensou novas migrações.
 
-Em 27/11/2026, o serviço Windows passou a usar o maps.co para o Nominatim.
-O reinício devolveu os três logins e o portal. Um ensaio autenticado com
-banco isolado e a configuração gravada mostrou o seletor **Lugares /
-Nominatim** e encontrou a Prefeitura de Almirante Tamandaré. Para operar
-essa configuração no Windows, `scripts/configurar_nominatim_geovsatt_windows.py`
-lê a chave do caminho informado em `--arquivo-chave`. Use `--verificar` para
-testar a consulta. `--aplicar` exige administrador e preserva a configuração
-anterior em uma pasta protegida durante a troca e o reinício.
+A 2.37.0 retirou a integração Nominatim do GeoVSATT.
 
 Para a transição de `2.15.2` para `2.16.0`, foi usado
 `scripts/ativar_geovsatt_2160_windows.py`, em uma sessão elevada do Windows.
@@ -580,3 +561,27 @@ Nas geocodificações operacionais, o fallback por grafia exige número igual,
 coordenada original ou modificada, concordância com o quarteirão e uma
 única posição possível. Endereços ambíguos permanecem em revisão. As bases
 densas ficam disponíveis para consulta online por recorte.
+
+## Visitas realizadas e localização pelo IBGE
+
+A camada **Visitas realizadas · Endemias** reúne as visitas integradas do
+Endemias e do LIRAa. A abertura consulta os últimos sete dias. É possível
+selecionar datas, mês ou semana epidemiológica e filtrar por localidade,
+tipo de trabalho, tipo de imóvel e situação da visita. A legenda usa cores
+para normal, fechado, recusa, recuperado e situações sem classificação.
+Pontos aproximados têm contorno tracejado.
+
+A consulta associa a coordenada à visita no momento da leitura. O histórico
+e as novas visitas usam a mesma regra, preservando os registros de origem.
+Em visitas e tubos, o CNEFE é consultado pelo número e pela grafia do
+logradouro. Um endereço semelhante precisa de posição única compatível
+com o quarteirão informado. Para imóveis sem número, quando a cartografia
+permite, o ponto fica a meio caminho entre o centro interno do quarteirão
+e o ponto mais próximo na via. A aproximação aparece identificada no mapa.
+
+Em **Gerenciar camadas → Georreferenciar visitas**, o superadmin confere o
+endereço original, a normalização, a fonte e as coordenadas. Para um
+endereço completo que ainda esteja pendente, pode confirmar latitude e
+longitude. O sistema confere a posição na malha, grava a confirmação com
+auditoria e reaproveita o ponto nas visitas e tubos do mesmo endereço e
+quarteirão. Sem quarteirão registrado, a confirmação vale para aquela visita.

@@ -163,6 +163,9 @@
   }
 
   function padraoDaCamada(id, metadados) {
+    if (id === 'visitas_endemias') return {color: '#52667d', categories: 'situacao',
+      colors: {Normal: '#16804d', Fechado: '#dd740e', Recusa: '#c72b46', Recuperado: '#166cc3',
+        'Outra situação': '#7545a1', 'Não informado': '#64748b'}};
     if (metadados?.cor_base) return {color: metadados.cor_base, fillOpacity: 0,
       weight: metadados.tipo_base === 'linha' ? 2 : 1};
     if (id === 'microareas-acs') return {color: '#427271', categories: 'cobertura_acs',

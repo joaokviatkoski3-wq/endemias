@@ -71,7 +71,6 @@
           {% if catalogo.camadas|selectattr('id', 'equalto', 'cnefe-enderecos')|selectattr('disponivel')|list %}
           <option value="cnefe">Endereços / IBGE-CNEFE</option>
           {% endif %}
-          {% if nominatim %}<option value="nominatim">Lugares / Nominatim</option>{% endif %}
           {% endif %}
         </select>
         <input id="geo-search-input" name="q" type="search" autocomplete="off" enterkeyhint="search"
@@ -196,7 +195,7 @@
               <summary>Filtros de {{ camada.nome }}</summary>
               <form class="geo-trabalhos-filtros" data-filtro-vigilancia="{{ camada.id }}">
                 <label>Período <select name="periodo">
-                  <option value="">Todo o histórico</option>
+                  <option value="">{{ 'Últimos 7 dias' if camada.id == 'visitas_endemias' else 'Todo o histórico' }}</option>
                   <option value="intervalo">Intervalo</option>
                   <option value="mes">Mês</option>
                   <option value="semana">Semana epidemiológica</option>
@@ -211,6 +210,12 @@
                 {% if camada.id == 'coletas_tubos' %}
                   {% from "_geovsatt_filtros_coletas.html" import campos_coletas %}
                   {{ campos_coletas(especies_tubos, TIPOS_TRABALHO, {}) }}
+                {% endif %}
+                {% if camada.id == 'visitas_endemias' %}
+                <label>Tipo de trabalho <select name="tipo"><option value="">Todos</option>
+                  {% for item in TIPOS_TRABALHO %}<option value="{{ item.codigo }}">{{ item.label }}</option>{% endfor %}
+                </select></label>
+                <label>Tipo de imóvel <input name="tipo_imovel" maxlength="80"></label>
                 {% endif %}
                 {% if camada.id in ('visitas_ambientais', 'indicadores_endemias') %}
                 <label>Quarteirão <input name="quarteirao" maxlength="18"></label>
@@ -236,6 +241,9 @@
                   <option>Negativo ou descartado</option><option>Resultado a revisar</option>
                   {% elif camada.id == 'coletas_tubos' %}
                   <option>Positiva</option><option>Negativa</option><option>Aguardando resultado</option>
+                  {% elif camada.id == 'visitas_endemias' %}
+                  <option>Normal</option><option>Fechado</option><option>Recusa</option><option>Recuperado</option>
+                  <option>Outra situação</option><option>Não informado</option>
                   {% else %}
                   <option>Positiva</option><option>Negativa</option><option>Sem contagem</option>
                   {% endif %}
