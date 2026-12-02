@@ -2,14 +2,28 @@
 
 A versão 2.39.0 reúne Visitas e Doentes. O estoque calcula o saldo por fonte a partir da abertura física. O histórico do ZooMed fica no extrato e nas receitas correspondentes.
 
-## Referência de 02/12/2026
+## Ativação em 02/12/2026
+
+A versão 2.39.0 entrou em produção com corte às **15h47** e contagem
+física conferida pela equipe. Os 91 registros do ZooMed foram conciliados
+por fonte. A entrega SESA de 30 cápsulas que estava pendente foi vinculada
+à entrega existente no VSATT, mantendo um único registro.
+
+O backup protegido guarda os quatro registros municipais exclusivamente
+locais, somando 120 cápsulas, e os 20 movimentos antigos. Entradas e saídas
+do período começaram em zero, com a fila de baixas vazia. A ativação
+comparou 114 tabelas fora dos conjuntos migrados e 765 arquivos operacionais.
+O relatório está em `C:/ProgramData/EndemiasWeb/ativacao-esporo2390-resultado.json`.
+
+## Referência do corte
 
 | Fonte | Contagem física informada | Entregas consultadas | Cápsulas entregues no ZooMed |
 |---|---:|---:|---:|
 | SESA | 260 | 62 | 1.900 |
 | Município | 270 | 29 | 870 |
 
-A referência deve ser atualizada no momento do corte. Uma diferença de 30 cápsulas SESA entre o ZooMed e o estado de baixa registrado no VSATT exige identificação da entrega exata. O estoque legado inclui 120 cápsulas do Município em entregas exclusivamente locais. O relatório municipal do ZooMed é a referência das saídas históricas. Use a contagem física no corte para a abertura.
+O relatório municipal do ZooMed é a referência das saídas históricas.
+A contagem física no corte estabelece a abertura do estoque.
 
 ## Preparação
 

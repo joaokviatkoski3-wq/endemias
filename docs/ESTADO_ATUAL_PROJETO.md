@@ -5,6 +5,15 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.39.0**, release `833f74a`, ativa desde 02/12/2026. A migração
+  `0055_esporotricose_abertura_estoque.sql` abriu o estoque físico da
+  Esporotricose com 260 cápsulas da SESA e 270 do Município, conferidas
+  pela equipe. O corte ocorreu às 15h47. Foram conciliadas 91
+  entregas no ZooMed e arquivadas quatro entregas exclusivamente locais e
+  20 movimentos antigos. A ativação validou os backups, preservou 114
+  tabelas fora dos dois conjuntos migrados e 765 arquivos operacionais.
+  As entradas locais e do Tunnel responderam na nova versão. O relatório
+  está em `C:/ProgramData/EndemiasWeb/ativacao-esporo2390-resultado.json`.
 - **2.38.0**, release `6ee12d2`, ativa desde 01/12/2026. A ativação confirmou
   os backups, a preservação das 115 tabelas existentes e os logins de
   Endemias, Ambiental e GeoVSATT no acesso local e na origem do Tunnel.
@@ -111,12 +120,6 @@ regras de trabalho e isolamento de testes.
   sobre seus eixos. No ensaio em A4 com a malha de Tanguá, couberam 16 etiquetas
   sobre o mapa e 11 quarteirões na lista de duas colunas.
 
-## Candidata de Esporotricose
-
-- **2.39.0** reorganiza o módulo e prepara o estoque com abertura física por fonte.
-  A candidata ainda depende da conferência e da abertura no corte da produção.
-  [Procedimento da virada](ESPOROTRICOSE_ABERTURA_ESTOQUE.md)
-
 ## Continuidade por módulo
 
 - **Positividade de Coletas.** A 2.35.0 abre em Focos positivos por imóvel,
@@ -129,15 +132,14 @@ regras de trabalho e isolamento de testes.
   negativo, compensação de débitos e a aba Relatórios com Excel e PDF.
   Admin e superadmin acessam o módulo no Endemias e no Ambiental. A exclusão
   definitiva é exclusiva do superadmin. [Guia de operação](CONTROLE_PESSOAL_FOLGAS.md)
-- **Esporotricose.** Ambiental reúne visitas, animais, casos humanos e estoque.
-  O Dashboard abre em Visitas. Excel e PDF administrativos seguem os filtros
-  e abrangem o recorte completo. A migração `0045` arquiva os campos de origem
-  disponíveis. Foram recuperadas 910 de 2.312 visitas do Kobo. As outras
-  1.402 seguem com os dados presentes no VSATT. A rotina de recuperação pode
-  conferir um XLSX histórico sem reimportar visitas.
-  [Casos humanos](ESPOROTRICOSE_CASOS_HUMANOS.md) ·
-  [Imóveis e histórico](ESPOROTRICOSE_IMOVEIS_HISTORICO.md) ·
-  [Estoque e entregas](ESTOQUE_292.md)
+- **Esporotricose.** O Ambiental reúne Registros, Animais e Localidades em
+  Visitas, e Lista e Estoque em Doentes. As fichas preservam receitas,
+  anexos e mapa de bloqueio. Entregas registradas na receita geram saída
+  automática e entram na fila de baixas ZooMed. As exportações de visitas
+  e de doentes seguem os filtros. A migração `0045` arquivou os campos
+  de origem disponíveis. Foram recuperadas 910 de 2.312 visitas do Kobo.
+  As outras 1.402 seguem com os dados presentes no VSATT.
+  [Abertura e operação do estoque](ESPOROTRICOSE_ABERTURA_ESTOQUE.md)
 - **LIRAa.** O ciclo de 2026 foi encerrado pelo usuário. O superadmin gerencia
   os ciclos e o resumo conserva as visitas, leituras e índices. Use os guias
   para interpretar inclusões, metas, sequências e resultados.
