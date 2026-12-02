@@ -15,6 +15,17 @@ do período começaram em zero, com a fila de baixas vazia. A ativação
 comparou 114 tabelas fora dos conjuntos migrados e 765 arquivos operacionais.
 O relatório está em `C:/ProgramData/EndemiasWeb/ativacao-esporo2390-resultado.json`.
 
+## Histórico na lista, no estoque e na ficha
+
+A partir da 2.39.1, o campo Saídas registradas mostra as entregas de todo
+o histórico. O cartão indica as saídas do período, as anteriores
+confirmadas no ZooMed e as anteriores registradas apenas no VSATT.
+Somente as saídas do período entram no cálculo do saldo atual.
+
+O extrato abre a entrega na receita do animal. A lista indica a última
+entrega com data conhecida, quantidade e fonte. O CSV segue os filtros
+da lista e inclui os campos da última entrega.
+
 ## Referência do corte
 
 | Fonte | Contagem física informada | Entregas consultadas | Cápsulas entregues no ZooMed |

@@ -9,9 +9,10 @@ function estoqueTabela(cabecalho, linhas, vazio) {
     <tbody>${linhas.map(linha => `<tr>${linha.map(celula => `<td>${celula}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-function estoqueAnimal(id, nome) {
+function estoqueAnimal(id, nome, entrega) {
   const texto = escapeHtml(nome || 'Abrir ficha');
-  return id ? `<a href="/esporotricose/doentes/${Number(id)}">${texto}</a>` : texto;
+  const ancora = entrega ? '#entrega-' + Number(entrega) : '';
+  return id ? `<a href="/esporotricose/doentes/${Number(id)}${ancora}">${texto}</a>` : texto;
 }
 
 async function carregarEspEstoque() {
@@ -26,15 +27,16 @@ async function carregarEspEstoque() {
     operacao.hidden = !dados.aberto;
     if (!dados.aberto) return;
     document.getElementById('est-recorte').textContent =
-      'Cápsulas de itraconazol · desde ' + fmtDate(dados.fontes[0].corte.slice(0, 10));
+      'Cápsulas de itraconazol · saldo aberto em ' + fmtDate(dados.fontes[0].corte.slice(0, 10));
     document.getElementById('est-fontes').innerHTML = dados.fontes.map(item => `
       <article class="chart-card esporo-stock-card">
         <h3>${escapeHtml(item.fonte)}</h3>
         <dl>
-          <div><dt>Entradas</dt><dd>${fmtNum(item.entradas)}</dd></div>
-          <div><dt>Saídas</dt><dd>${fmtNum(item.saidas)}</dd></div>
+          <div><dt>Entradas do período</dt><dd>${fmtNum(item.entradas)}</dd></div>
+          <div><dt>Saídas registradas</dt><dd>${fmtNum(item.saidas_registradas)}</dd></div>
           <div><dt>Saldo</dt><dd class="${item.saldo < 0 ? 'esporo-stock-negativo' : 'esporo-stock-saldo'}">${fmtNum(item.saldo)}</dd></div>
         </dl>
+        <p class="esporo-stock-referencia">Saídas · ${fmtNum(item.saidas)} no período · ${fmtNum(item.historico_zoomed)} anteriores no ZooMed${item.historico_vsatt ? ` · ${fmtNum(item.historico_vsatt)} anteriores no VSATT` : ''}</p>
         <button class="btn btn-outline btn-sm" type="button" data-est-fonte="${escapeHtml(item.fonte)}">Ver extrato de ${escapeHtml(item.fonte)}</button>
       </article>`).join('');
     const pendentes = document.getElementById('est-pendentes');
@@ -42,7 +44,7 @@ async function carregarEspEstoque() {
     const colunas = ['Data', 'Animal', 'Fonte', 'Cápsulas'];
     if (podeOperar) colunas.push('Ação');
     pendentes.innerHTML = estoqueTabela(colunas, dados.pendentes.map(item => {
-      const linha = [fmtDate(item.data), estoqueAnimal(item.id_animal_doente, item.animal),
+      const linha = [fmtDate(item.data), estoqueAnimal(item.id_animal_doente, item.animal, item.id_entrega),
         escapeHtml(item.fonte), fmtNum(item.quantidade)];
       if (podeOperar) linha.push(`<button type="button" class="btn btn-primary btn-sm" data-est-entrega="${Number(item.id_entrega)}">Confirmar baixa</button>`);
       return linha;
@@ -74,11 +76,11 @@ async function mostrarExtratoEstoque(fonte, focar = true) {
     conteudo.innerHTML = `<p>Abertura em ${fmtDate(ref.corte.slice(0, 10))} · ${fmtNum(ref.quantidade)} cápsulas · ${escapeHtml(ref.responsavel)}</p>
       ${estoqueTabela(['Data', 'Movimento', 'Cápsulas', 'Referência', 'Baixa ZooMed'],
         dados.movimentos.map(item => [fmtDate(item.data), escapeHtml(item.tipo), fmtNum(item.quantidade),
-          estoqueAnimal(item.id_animal_doente, item.referencia),
+          estoqueAnimal(item.id_animal_doente, item.referencia, item.id_entrega),
           item.baixa_zoomed === 'Sim' ? 'Confirmada' : item.baixa_zoomed ? 'Pendente' : '—']), 'Nenhum movimento desde a abertura.')}
-      <details><summary>Entregas no ZooMed antes da abertura · ${fmtNum(dados.quantidade_historica)} cápsulas</summary>
-        ${estoqueTabela(['Data', 'Animal', 'Cápsulas'], dados.historico.map(item =>
-          [fmtDate(item.data), estoqueAnimal(item.id_animal_doente, item.animal), fmtNum(item.quantidade)]),
+      <details open class="esporo-stock-historico"><summary>Saídas anteriores à abertura · ${fmtNum(dados.quantidade_historica)} cápsulas</summary>
+        ${estoqueTabela(['Data', 'Animal', 'Cápsulas', 'Registro'], dados.historico.map(item =>
+          [fmtDate(item.data), estoqueAnimal(item.id_animal_doente, item.animal, item.id_entrega), fmtNum(item.quantidade), item.baixa_zoomed === 'Sim' ? 'ZooMed' : 'VSATT']),
           'Nenhuma entrega histórica nessa fonte.')}
       </details>`;
   } catch (e) {

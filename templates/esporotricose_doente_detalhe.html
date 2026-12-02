@@ -11,7 +11,7 @@
 .doe-field strong{font-size:14px;color:var(--text);}
 .doe-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px;}
 .doe-anchors{margin-bottom:12px;gap:12px 18px;}
-#identificacao,#receitas,#bloqueio,#anexos{scroll-margin-top:85px;}
+#identificacao,#receitas,#bloqueio,#anexos,.doe-entrega-row{scroll-margin-top:85px;}
 .doe-layout>.chart-card{min-width:0;}
 .doe-receita{border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;background:var(--surface2);margin-bottom:10px;}
 .doe-receita-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px;}
@@ -218,7 +218,7 @@ function render(){
         </div>
       </div>
       <div class="doe-entregas">${(r.entregas || []).map(e => `
-        <div class="doe-entrega-row">
+        <div class="doe-entrega-row" id="entrega-${Number(e.id_entrega)}">
         <span class="doe-chip">${data(e.data_entrega)} · ${num(e.quantidade)} cápsula(s) · ${esc(e.fonte_medicacao || 'SESA')} · Baixa ZooMed ${zoomedBadge(e.baixa_zoomed)}</span>
         ${e.estoque_novo && e.baixa_zoomed !== 'Sim' ? `<span class="doe-entrega-edit">
           <input type="date" id="ent-edit-data-${e.id_entrega}" aria-label="Data da entrega" value="${esc(e.data_entrega || '')}" style="max-width:140px;">
@@ -457,4 +457,9 @@ async function excluirAnexo(id){
 }
 configurarDropzoneAnexos();
 render();
+requestAnimationFrame(() => {
+  if (/^#entrega-\d+$/.test(location.hash)) {
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'start'});
+  }
+});
 </script>{% endblock %}

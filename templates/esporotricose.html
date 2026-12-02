@@ -42,6 +42,7 @@
 .esporo-stock-card h3 { margin:0; font-size:1rem; }
 .esporo-stock-card dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0; }
 .esporo-stock-card dt { color:var(--text2); font-size:.8rem; }
+.esporo-stock-referencia { font-size:.8rem; margin:0 0 12px; color:var(--text2); }
 .esporo-stock-card dd { margin:3px 0 0; font-size:1.4rem; font-weight:800; font-variant-numeric:tabular-nums; }
 .esporo-stock-saldo { color:var(--brand); }
 .esporo-stock-negativo { color:var(--danger,#b91c1c); }
@@ -50,6 +51,7 @@
 .esporo-stock-block form { margin-top:12px; }
 .esporo-stock-block details { margin-top:12px; }
 .esporo-stock-extrato { scroll-margin-top:88px; }
+.esporo-stock-historico .table-scroll { max-height:24rem; overflow:auto; }
 .esporo-multi-select { display:none; }
 .esporo-multi-picker { position:relative; }
 .esporo-multi-trigger { width:100%; min-height:38px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface2); color:var(--text); font:inherit; font-size:12px; cursor:pointer; }
@@ -248,8 +250,9 @@
     <form id="esp-doentes-filtros">
       <div class="esporo-animal-filters">
         <div class="f-g"><label for="doe-busca">Pesquisa</label><input type="search" id="doe-busca" placeholder="Tutor, animal, CPF, telefone, SINAN..."></div>
-        <div class="f-g"><label for="doe-status">Status</label><select id="doe-status"><option value="">Todos</option></select></div>
+        <div class="f-g"><label for="doe-status">Situação</label><select id="doe-status"><option value="">Todos</option></select></div>
         <div class="f-g"><label for="doe-localidade">Localidade</label><select id="doe-localidade"><option value="">Todas</option>{% for loc in localidades %}<option value="{{ loc.nome }}">{{ loc.nome }}</option>{% endfor %}</select></div>
+        <div class="f-g"><label for="doe-entregas">Entregas registradas</label><select id="doe-entregas"><option value="">Todas</option><option value="com">Com entrega</option><option value="sem">Sem entrega</option></select></div>
       </div>
       <details id="esp-filtros-adicionais" class="esporo-more-filters">
         <summary>Mais filtros</summary>
@@ -260,7 +263,12 @@
           <div class="f-g"><label for="doe-bloqueio-filtro">Bloqueio</label><select id="doe-bloqueio-filtro"><option value="">Todos</option><option value="Realizado">Realizado</option><option value="Não realizado">Não realizado</option><option value="Não necessário">Não necessário</option></select></div>
           <div class="f-g"><label for="doe-pedido-zoomed-filtro">Pedido ZooMed</label><select id="doe-pedido-zoomed-filtro"><option value="">Todos</option><option value="Sim">Sim</option><option value="Não">Não</option></select></div>
           <div class="f-g"><label for="doe-situacao-receita">Situação da receita</label><select id="doe-situacao-receita"><option value="">Todas</option><option value="pendente">Receita pendente</option><option value="regular">Com receita, sem pendência</option><option value="sem_receita">Sem receita cadastrada</option></select></div>
-          <div class="f-g"><label for="doe-baixa-zoomed-filtro">Baixa ZooMed</label><select id="doe-baixa-zoomed-filtro"><option value="">Todas</option><option value="Pendente">Pendente</option><option value="Sim">Registrada</option></select></div>
+          <div class="f-g"><label for="doe-baixa-zoomed-filtro">Baixa ZooMed</label><select id="doe-baixa-zoomed-filtro"><option value="">Todas</option><option value="Pendente">Pendente</option><option value="Sim">Registrada</option><option value="Não se aplica">Somente VSATT</option></select></div>
+
+          <div class="f-g"><label for="doe-fonte-entrega">Fonte da última entrega</label><select id="doe-fonte-entrega"><option value="">Todas</option><option>Município</option><option>SESA</option></select></div>
+          <div class="f-g"><label for="doe-entrega-ini">Última entrega a partir de</label><input type="date" id="doe-entrega-ini"></div>
+          <div class="f-g"><label for="doe-entrega-fim">Última entrega até</label><input type="date" id="doe-entrega-fim"></div>
+          <div class="f-g"><label for="doe-anexos-filtro">Anexos</label><select id="doe-anexos-filtro"><option value="">Todos</option><option value="com">Com anexo</option><option value="sem">Sem anexo</option></select></div>
         </div>
       </details>
       <div class="esporo-doente-actions">
@@ -271,7 +279,7 @@
     <p class="table-info" id="esp-doentes-info" aria-live="polite"></p>
     <div class="table-scroll">
       <table id="esp-doentes-table" data-sortable-table>
-        <thead><tr><th data-sort-type="text">Animal</th><th data-sort-type="text">Tutor</th><th data-sort-type="text">Localidade</th><th data-sort-type="text">Situação</th><th data-sort-type="date">Última entrega</th><th>Ações</th></tr></thead>
+        <thead><tr><th data-sort-type="text">Animal</th><th data-sort-type="text">Tutor</th><th data-sort-type="text">Localidade</th><th data-sort-type="text">Situação</th><th data-sort-type="date">Receita</th><th data-sort-type="date">Última entrega</th><th>Ficha</th></tr></thead>
         <tbody id="esp-doentes-body"></tbody>
       </table>
     </div>
@@ -500,7 +508,8 @@ const ESP_DOENTES_FILTROS = {
   busca:'doe-busca', status:'doe-status', localidade:'doe-localidade', especie:'doe-especie',
   bloqueio:'doe-bloqueio-filtro', pedido_zoomed:'doe-pedido-zoomed-filtro',
   baixa_zoomed:'doe-baixa-zoomed-filtro', situacao_receita:'doe-situacao-receita',
-  d_ini:'doe-d-ini', d_fim:'doe-d-fim'
+  d_ini:'doe-d-ini', d_fim:'doe-d-fim', entregas:'doe-entregas', anexos:'doe-anexos-filtro',
+  fonte_entrega:'doe-fonte-entrega', entrega_ini:'doe-entrega-ini', entrega_fim:'doe-entrega-fim'
 };
 let espFiltroStatusInicial = '';
 let espStatusCarregado = false;
@@ -526,7 +535,7 @@ function iniciarFiltrosDoentes() {
 async function carregarEspDoentes() {
   const consulta = ++espDoentesConsulta;
   const corpo = document.getElementById('esp-doentes-body');
-  corpo.innerHTML = '<tr><td colspan="6"><div class="loading-box"><div class="spinner"></div></div></td></tr>';
+  corpo.innerHTML = '<tr><td colspan="7"><div class="loading-box"><div class="spinner"></div></div></td></tr>';
   try {
     if (!espStatusCarregado) {
       const d = await apiGet('/api/esporotricose/doentes/status');
@@ -549,7 +558,7 @@ async function carregarEspDoentes() {
     renderEspDoentes(d.registros || [], d.total || 0);
   } catch (e) {
     if (consulta !== espDoentesConsulta) return;
-    corpo.innerHTML = '<tr><td colspan="6" class="empty-inline">Não foi possível carregar os registros.</td></tr>';
+    corpo.innerHTML = '<tr><td colspan="7" class="empty-inline">Não foi possível carregar os registros.</td></tr>';
     toast(e.message, 'error');
   }
 }
@@ -558,18 +567,29 @@ function renderEspDoentes(rows, total) {
   document.getElementById('esp-doentes-info').textContent = `${fmtNum(total)} animal(is)`;
   document.getElementById('esp-doentes-body').innerHTML = rows.length ? rows.map(r => {
     const ficha = '/esporotricose/doentes/' + Number(r.id_animal_doente);
+    const dataEntrega = r.ultima_entrega ? fmtDate(r.ultima_entrega) : 'Entrega sem data';
+    const entrega = r.id_ultima_entrega
+      ? `<a href="${ficha}#entrega-${Number(r.id_ultima_entrega)}">${dataEntrega}</a>
+         <div class="muted">${fmtNum(r.ultima_entrega_quantidade)} cápsulas · ${escapeHtml(r.ultima_entrega_fonte || 'Fonte não informada')}</div>`
+      : 'Sem entrega registrada';
+    const receita = Number(r.receitas_pendentes) ? 'Pendente' : Number(r.receitas) ? 'Registrada' : 'Sem receita';
     return `<tr>
-      <td data-sort-value="${escapeHtml(r.nome || '')}"><a href="${ficha}"><strong>${escapeHtml(r.nome || 'Sem nome')}</strong></a><div class="muted">${escapeHtml(r.especie || '')}</div></td>
-      <td>${escapeHtml(r.tutor || '—')}</td>
-      <td>${escapeHtml(r.localidade || '—')}</td>
-      <td data-sort-value="${escapeHtml(r.status || '')}"><span class="esporo-tag ${statusDoenteClass(r.status)}">${escapeHtml(r.status || '—')}</span></td>
-      <td data-sort-value="${escapeHtml(r.ultima_entrega || '')}">${r.ultima_entrega ? fmtDate(r.ultima_entrega) : '—'}
+      <td data-sort-value="${escapeHtml(r.nome || '')}"><a href="${ficha}"><strong>${escapeHtml(r.nome || 'Sem nome')}</strong></a>
+        <div class="muted">${escapeHtml(r.especie || '')}${r.data_notificacao ? ' · Notif. ' + fmtDate(r.data_notificacao) : ''}</div></td>
+      <td data-sort-value="${escapeHtml(r.tutor || '')}">${escapeHtml(r.tutor || '—')}${r.telefone ? `<div class="muted">${escapeHtml(r.telefone)}</div>` : ''}</td>
+      <td data-sort-value="${escapeHtml(r.localidade || '')}">${escapeHtml(r.localidade || '—')}${r.endereco ? `<div class="muted">${escapeHtml(r.endereco)}</div>` : ''}</td>
+      <td data-sort-value="${escapeHtml(r.status || '')}"><span class="esporo-tag ${statusDoenteClass(r.status)}">${escapeHtml(r.status || '—')}</span>
+        ${r.bloqueio ? `<div class="muted">Bloqueio · ${escapeHtml(r.bloqueio)}</div>` : ''}</td>
+      <td data-sort-value="${escapeHtml(r.ultima_receita || '')}"><a href="${ficha}#receitas">${receita}</a>
+        ${r.ultima_receita ? `<div class="muted">${fmtDate(r.ultima_receita)}</div>` : ''}</td>
+      <td data-sort-value="${escapeHtml(r.ultima_entrega || '')}">${entrega}
         ${Number(r.entregas_zoomed_pendentes) ? '<div class="muted">Baixa pendente</div>' : ''}</td>
-      <td><div class="esporo-doente-actions"><a class="btn btn-outline btn-sm" href="${ficha}">Abrir ficha</a>
+      <td><div class="esporo-doente-actions"><a class="btn btn-outline btn-sm" href="${ficha}">Abrir</a>
+      ${Number(r.anexos) ? `<a class="btn btn-ghost btn-sm" href="${ficha}#anexos">Anexos (${fmtNum(r.anexos)})</a>` : ''}
       {% if pode_operar %}<button class="btn btn-ghost btn-sm" type="button" data-id="${Number(r.id_animal_doente)}" data-nome="${escapeHtml(r.nome || '')}" data-tutor="${escapeHtml(r.tutor || '')}" onclick="apagarEspDoente(this)">Apagar</button>{% endif %}
       </div></td>
     </tr>`;
-  }).join('') : '<tr><td colspan="6" class="empty-inline">Nenhum animal encontrado para esses filtros.</td></tr>';
+  }).join('') : '<tr><td colspan="7" class="empty-inline">Nenhum animal encontrado para esses filtros.</td></tr>';
   refreshSortableTable('esp-doentes-table');
 }
 
@@ -1093,5 +1113,5 @@ document.addEventListener('DOMContentLoaded', () => {
   openEspTab(id, botao);
 });
 </script>
-<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='js/esporotricose_estoque.js') }}"></script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='js/esporotricose_estoque.js') }}?v={{ APP_VERSION }}"></script>
 {% endblock %}

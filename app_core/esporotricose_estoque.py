@@ -32,7 +32,9 @@ def resumo(target):
         fontes = [dict(row) for row in conn.execute(
             """SELECT a.fonte_medicacao AS fonte, a.quantidade AS abertura, a.corte,
                       COALESCE(i.quantidade, 0) AS entradas,
-                      COALESCE(e.quantidade, 0) AS saidas
+                      COALESCE(e.periodo, 0) AS saidas,
+                      COALESCE(e.historico_zoomed, 0) AS historico_zoomed,
+                      COALESCE(e.historico_vsatt, 0) AS historico_vsatt
                  FROM esporotricose_estoque_abertura a
             LEFT JOIN (
                        SELECT fonte_medicacao, SUM(quantidade) AS quantidade
@@ -40,8 +42,11 @@ def resumo(target):
                      GROUP BY fonte_medicacao
                       ) i ON i.fonte_medicacao=a.fonte_medicacao
             LEFT JOIN (
-                       SELECT fonte_medicacao, SUM(quantidade) AS quantidade
-                         FROM esporotricose_doentes_entregas WHERE estoque_novo=1
+                       SELECT fonte_medicacao,
+                              SUM(CASE WHEN estoque_novo=1 THEN quantidade ELSE 0 END) AS periodo,
+                              SUM(CASE WHEN estoque_novo=0 AND baixa_zoomed='Sim' THEN quantidade ELSE 0 END) AS historico_zoomed,
+                              SUM(CASE WHEN estoque_novo=0 AND baixa_zoomed<>'Sim' THEN quantidade ELSE 0 END) AS historico_vsatt
+                         FROM esporotricose_doentes_entregas
                      GROUP BY fonte_medicacao
                       ) e ON e.fonte_medicacao=a.fonte_medicacao
              ORDER BY a.fonte_medicacao"""
@@ -50,6 +55,7 @@ def resumo(target):
             return {"aberto": False, "fontes": [], "pendentes": []}
         for fonte in fontes:
             fonte["saldo"] = fonte["abertura"] + fonte["entradas"] - fonte["saidas"]
+            fonte["saidas_registradas"] = fonte["saidas"] + fonte["historico_zoomed"] + fonte["historico_vsatt"]
 
         pendentes = [db.serialize_row(row) for row in conn.execute(
             """SELECT e.id_entrega, e.data_entrega AS data, e.fonte_medicacao AS fonte,
@@ -75,11 +81,11 @@ def extrato(target, fonte):
             raise core.ValidationError("O estoque aguarda a abertura conferida.")
         movimentos = [db.serialize_row(row) for row in conn.execute(
             """SELECT data, quantidade, origem AS referencia, 'Entrada' AS tipo,
-                      NULL AS baixa_zoomed, NULL AS id_animal_doente
+                      NULL AS baixa_zoomed, NULL AS id_animal_doente, NULL AS id_entrega
                  FROM esporotricose_estoque_medicacao WHERE fonte_medicacao=? AND tipo='Entrada'
                 UNION ALL
                SELECT e.data_entrega, e.quantidade, d.nome, 'Saída',
-                      e.baixa_zoomed, d.id_animal_doente
+                      e.baixa_zoomed, d.id_animal_doente, e.id_entrega
                  FROM esporotricose_doentes_entregas e
                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
                  JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
@@ -88,12 +94,13 @@ def extrato(target, fonte):
             (fonte, fonte),
         )]
         historico = [db.serialize_row(row) for row in conn.execute(
-            """SELECT e.data_entrega AS data, e.quantidade, d.nome AS animal, d.id_animal_doente
+            """SELECT e.data_entrega AS data, e.quantidade, d.nome AS animal, d.id_animal_doente,
+                      e.id_entrega, e.baixa_zoomed
                  FROM esporotricose_doentes_entregas e
                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
                  JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
                 WHERE e.fonte_medicacao=? AND e.estoque_novo=0
-             ORDER BY e.data_entrega DESC, e.id_entrega DESC""",
+             ORDER BY CASE WHEN e.data_entrega IS NULL THEN 1 ELSE 0 END, e.data_entrega DESC, e.id_entrega DESC""",
             (fonte,),
         )]
         return {"abertura": dict(abertura), "movimentos": movimentos, "historico": historico,

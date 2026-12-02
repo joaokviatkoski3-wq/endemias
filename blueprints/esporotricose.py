@@ -343,6 +343,7 @@ def _filtros_doentes():
     return {chave: request.args.get(chave, "") for chave in (
         "busca", "status", "especie", "localidade", "bloqueio", "pedido_zoomed",
         "baixa_zoomed", "situacao_receita", "d_ini", "d_fim",
+        "entregas", "fonte_entrega", "entrega_ini", "entrega_fim", "anexos",
     )}
 
 
@@ -387,6 +388,10 @@ def download_doentes_csv():
         "primeira_notificacao",
         "ultima_notificacao",
         "ultima_receita",
+        "ultima_entrega",
+        "ultima_entrega_quantidade",
+        "ultima_entrega_fonte",
+        "ultima_entrega_baixa",
         "receitas_pendentes",
         "localidade",
         "quarteirao",
@@ -418,7 +423,7 @@ def download_doentes_csv():
     writer = csv.DictWriter(buffer, fieldnames=campos, delimiter=";", extrasaction="ignore", lineterminator="\n")
     writer.writeheader()
     for row in rows:
-        writer.writerow({campo: campo_csv(row.get(campo), numerico=campo in {'id_animal_doente', 'latitude', 'longitude', 'receitas_pendentes', 'capsulas_receitadas', 'capsulas_entregues', 'capsulas_restantes', 'receita_pendente'}) for campo in campos})
+        writer.writerow({campo: campo_csv(row.get(campo), numerico=campo in {'id_animal_doente', 'latitude', 'longitude', 'receitas_pendentes', 'capsulas_receitadas', 'capsulas_entregues', 'capsulas_restantes', 'receita_pendente', 'ultima_entrega_quantidade'}) for campo in campos})
     return Response(
         buffer.getvalue(),
         content_type="text/csv; charset=utf-8",

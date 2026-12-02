@@ -1702,6 +1702,25 @@ def listar_doentes(target, filtros=None):
                 )"""
             )
             params.extend([termo] * 6)
+        for chave, expressao in (
+            ("entregas", "ultima.id_entrega IS NOT NULL"),
+            ("anexos", "EXISTS (SELECT 1 FROM esporotricose_doentes_anexos a WHERE a.id_animal_doente=d.id_animal_doente)"),
+        ):
+            valor = _text(filtros.get(chave))
+            if valor:
+                if valor not in {"com", "sem"}:
+                    raise ValidationError("Filtro deve ser com ou sem registro.")
+                where.append(expressao if valor == "com" else f"NOT ({expressao})")
+        fonte_entrega = _text(filtros.get("fonte_entrega"))
+        if fonte_entrega:
+            if fonte_entrega not in FONTES_MEDICACAO:
+                raise ValidationError("Fonte da última entrega inválida.")
+            where.append("ultima.fonte_medicacao=?")
+            params.append(fonte_entrega)
+        for chave, operador in (("entrega_ini", ">="), ("entrega_fim", "<=")):
+            if dia := _date(filtros.get(chave)):
+                where.append(f"ultima.data_entrega {operador} ?")
+                params.append(dia)
         sql = """
             SELECT d.*,
                    (SELECT COUNT(*) FROM esporotricose_doentes_receitas r
@@ -1715,27 +1734,12 @@ def listar_doentes(target, filtros=None):
                    (SELECT COUNT(*) FROM esporotricose_doentes_receitas r
                      WHERE r.id_animal_doente=d.id_animal_doente
                        AND COALESCE(r.receita_pendente, 0)=1) AS receitas_pendentes,
-                   (SELECT e.data_entrega
-                      FROM esporotricose_doentes_entregas e
-                      JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
-                     WHERE r.id_animal_doente=d.id_animal_doente
-                     ORDER BY COALESCE(CAST(e.data_entrega AS TEXT), e.criado_em) DESC,
-                              e.id_entrega DESC
-                     LIMIT 1) AS ultima_entrega,
-                   (SELECT e.quantidade
-                      FROM esporotricose_doentes_entregas e
-                      JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
-                     WHERE r.id_animal_doente=d.id_animal_doente
-                     ORDER BY COALESCE(CAST(e.data_entrega AS TEXT), e.criado_em) DESC,
-                              e.id_entrega DESC
-                     LIMIT 1) AS ultima_entrega_quantidade,
-                   (SELECT COALESCE(r.capsulas_por_dia, 1)
-                      FROM esporotricose_doentes_entregas e
-                      JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
-                     WHERE r.id_animal_doente=d.id_animal_doente
-                     ORDER BY COALESCE(CAST(e.data_entrega AS TEXT), e.criado_em) DESC,
-                              e.id_entrega DESC
-                     LIMIT 1) AS ultima_entrega_capsulas_por_dia,
+                   ultima.id_entrega AS id_ultima_entrega,
+                   ultima.data_entrega AS ultima_entrega,
+                   ultima.quantidade AS ultima_entrega_quantidade,
+                   ultima.fonte_medicacao AS ultima_entrega_fonte,
+                   ultima.baixa_zoomed AS ultima_entrega_baixa,
+                   COALESCE(receita_ultima.capsulas_por_dia, 1) AS ultima_entrega_capsulas_por_dia,
                    (SELECT COALESCE(SUM(CASE WHEN COALESCE(r.receita_pendente, 0)=0 THEN r.capsulas_total ELSE 0 END), 0)
                       FROM esporotricose_doentes_receitas r
                      WHERE r.id_animal_doente=d.id_animal_doente) AS capsulas_receitadas,
@@ -1757,6 +1761,17 @@ def listar_doentes(target, filtros=None):
                      WHERE r.id_animal_doente=d.id_animal_doente
                        AND e.baixa_zoomed='Não se aplica') AS entregas_zoomed_dispensadas
               FROM esporotricose_doentes_animais d
+              LEFT JOIN esporotricose_doentes_entregas ultima
+                ON ultima.id_entrega = (
+                    SELECT e.id_entrega
+                      FROM esporotricose_doentes_entregas e
+                      JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
+                     WHERE r.id_animal_doente=d.id_animal_doente
+                     ORDER BY CASE WHEN e.data_entrega IS NULL THEN 1 ELSE 0 END,
+                              e.data_entrega DESC, e.id_entrega DESC
+                     LIMIT 1
+                )
+              LEFT JOIN esporotricose_doentes_receitas receita_ultima ON receita_ultima.id_receita=ultima.id_receita
         """
         if where:
             sql += " WHERE " + " AND ".join(where)
@@ -2023,170 +2038,11 @@ def salvar_observacao_movimento_automatico(target, id_entrega, observacoes):
 
 
 def listar_doentes_csv(target, filtros=None):
-    filtros = filtros or {}
-    ids = None
-    if filtros.get("especie") or filtros.get("situacao_receita"):
-        ids = {row["id_animal_doente"] for row in listar_doentes(target, filtros)["registros"]}
-    conn = db_core.connect(target)
-    try:
-        ensure_schema(conn)
-        where = []
-        params = []
-        for chave, operador in (("d_ini", ">="), ("d_fim", "<=")):
-            if dia := _date(filtros.get(chave)):
-                where.append(f"d.data_notificacao {operador} ?")
-                params.append(dia)
-        busca = _text(filtros.get("busca"))
-        status = _text(filtros.get("status"))
-        localidade = _text(filtros.get("localidade"))
-        bloqueio = _normalizar_bloqueio_doente(filtros.get("bloqueio"))
-        pedido_zoomed = _normalizar_sim_nao(filtros.get("pedido_zoomed"))
-        baixa_zoomed = _text(filtros.get("baixa_zoomed"))
-        if status:
-            where.append("d.status=?")
-            params.append(status)
-        if localidade:
-            where.append("d.localidade=?")
-            params.append(localidade)
-        if bloqueio:
-            where.append("d.bloqueio=?")
-            params.append(bloqueio)
-        if pedido_zoomed:
-            where.append("d.pedido_zoomed=?")
-            params.append(pedido_zoomed)
-        if busca:
-            termo = f"%{busca.lower()}%"
-            where.append(
-                """(
-                    LOWER(COALESCE(d.tutor, '')) LIKE ?
-                    OR LOWER(COALESCE(d.nome, '')) LIKE ?
-                    OR LOWER(COALESCE(d.telefone, '')) LIKE ?
-                    OR LOWER(COALESCE(d.cpf, '')) LIKE ?
-                    OR LOWER(COALESCE(d.endereco, '')) LIKE ?
-                    OR LOWER(COALESCE(d.sinan, '')) LIKE ?
-                )"""
-            )
-            params.extend([termo] * 6)
-        sql = """
-            SELECT d.id_animal_doente,
-                   d.nome AS animal,
-                   d.tutor,
-                   d.telefone,
-                   d.especie,
-                   d.sexo,
-                   d.status,
-                   d.data_notificacao,
-                   d.localidade,
-                   d.quarteirao,
-                   d.endereco,
-                   d.latitude,
-                   d.longitude,
-                   d.sinan,
-                   d.bloqueio,
-                   d.data_bloqueio,
-                   d.pedido_zoomed,
-                   d.observacoes_entomologica,
-                   d.data_notificacao AS primeira_notificacao,
-                   d.data_notificacao AS ultima_notificacao,
-                   MAX(CASE WHEN COALESCE(r.receita_pendente, 0)=0 THEN r.data_receita ELSE NULL END) AS ultima_receita,
-                   COUNT(DISTINCT CASE WHEN COALESCE(r.receita_pendente, 0)=1 THEN r.id_receita END) AS receitas_pendentes,
-                   COUNT(DISTINCT r.id_receita) AS receitas,
-                   (
-                       SELECT COALESCE(SUM(CASE WHEN COALESCE(re.receita_pendente, 0)=0 THEN re.capsulas_total ELSE 0 END), 0)
-                         FROM esporotricose_doentes_receitas re
-                        WHERE re.id_animal_doente=d.id_animal_doente
-                   ) AS capsulas_receitadas,
-                   (
-                       SELECT COALESCE(SUM(e.quantidade), 0)
-                         FROM esporotricose_doentes_entregas e
-                         JOIN esporotricose_doentes_receitas re ON re.id_receita=e.id_receita
-                        WHERE re.id_animal_doente=d.id_animal_doente
-                   ) AS capsulas_entregues,
-                   (
-                       SELECT e.data_entrega
-                         FROM esporotricose_doentes_entregas e
-                         JOIN esporotricose_doentes_receitas re ON re.id_receita=e.id_receita
-                        WHERE re.id_animal_doente=d.id_animal_doente
-                        ORDER BY COALESCE(CAST(e.data_entrega AS TEXT), e.criado_em) DESC,
-                                 e.id_entrega DESC
-                        LIMIT 1
-                   ) AS ultima_entrega,
-                   (
-                       SELECT e.quantidade
-                         FROM esporotricose_doentes_entregas e
-                         JOIN esporotricose_doentes_receitas re ON re.id_receita=e.id_receita
-                        WHERE re.id_animal_doente=d.id_animal_doente
-                        ORDER BY COALESCE(CAST(e.data_entrega AS TEXT), e.criado_em) DESC,
-                                 e.id_entrega DESC
-                        LIMIT 1
-                   ) AS ultima_entrega_quantidade,
-                   (
-                       SELECT COALESCE(re.capsulas_por_dia, 1)
-                         FROM esporotricose_doentes_entregas e
-                         JOIN esporotricose_doentes_receitas re ON re.id_receita=e.id_receita
-                        WHERE re.id_animal_doente=d.id_animal_doente
-                        ORDER BY COALESCE(CAST(e.data_entrega AS TEXT), e.criado_em) DESC,
-                                 e.id_entrega DESC
-                        LIMIT 1
-                   ) AS ultima_entrega_capsulas_por_dia,
-                   (
-                       SELECT COUNT(*)
-                         FROM esporotricose_doentes_entregas e
-                         JOIN esporotricose_doentes_receitas re ON re.id_receita=e.id_receita
-                        WHERE re.id_animal_doente=d.id_animal_doente
-                   ) AS entregas,
-                   (
-                       SELECT COUNT(*)
-                         FROM esporotricose_doentes_entregas e
-                         JOIN esporotricose_doentes_receitas re ON re.id_receita=e.id_receita
-                        WHERE re.id_animal_doente=d.id_animal_doente
-                          AND COALESCE(e.baixa_zoomed, '') NOT IN ('Sim','Não se aplica')
-                   ) AS entregas_zoomed_pendentes,
-                   (SELECT COUNT(*) FROM esporotricose_doentes_entregas e
-                      JOIN esporotricose_doentes_receitas re ON re.id_receita=e.id_receita
-                     WHERE re.id_animal_doente=d.id_animal_doente
-                       AND e.baixa_zoomed='Não se aplica') AS entregas_zoomed_dispensadas,
-                   (
-                       SELECT COUNT(*)
-                         FROM esporotricose_doentes_anexos an
-                        WHERE an.id_animal_doente=d.id_animal_doente
-                   ) AS anexos
-              FROM esporotricose_doentes_animais d
-              LEFT JOIN esporotricose_doentes_receitas r ON r.id_animal_doente=d.id_animal_doente
-        """
-        if where:
-            sql += " WHERE " + " AND ".join(where)
-        sql += " GROUP BY d.id_animal_doente"
-        sql += """
-                   ORDER BY COALESCE(CAST(d.data_notificacao AS TEXT), '') DESC,
-                            d.id_animal_doente DESC"""
-        rows = []
-        for row in conn.execute(sql, params).fetchall():
-            item = db_core.serialize_row(row)
-            if ids is not None and item["id_animal_doente"] not in ids:
-                continue
-            pendentes = int(item.get("entregas_zoomed_pendentes") or 0)
-            _resumir_baixa_doente(item)
-            if baixa_zoomed == "Pendente" and pendentes == 0:
-                continue
-            if baixa_zoomed in ('Sim', BAIXA_ZOOMED_DISPENSADA) and item['baixa_zoomed'] != baixa_zoomed:
-                continue
-            item["especie"] = _especie_doente(item)
-            item["receita_pendente"] = int(item.get("receitas_pendentes") or 0) > 0
-            item["capsulas_restantes"] = max(
-                int(item.get("capsulas_receitadas") or 0) - int(item.get("capsulas_entregues") or 0),
-                0,
-            )
-            item["capsulas_excedentes"] = 0 if item["receita_pendente"] else max(
-                int(item.get("capsulas_entregues") or 0) - int(item.get("capsulas_receitadas") or 0),
-                0,
-            )
-            item["proxima_entrega"] = _proxima_entrega_doente(item)
-            _aplicar_situacao_medicacao(item)
-            rows.append(item)
-        return rows
-    finally:
-        conn.close()
+    # A lista é a referência do recorte. Conserva os aliases usados pelo CSV/QGIS.
+    return [
+        {**item, "animal": item["nome"], "primeira_notificacao": item["data_notificacao"]}
+        for item in listar_doentes(target, filtros)["registros"]
+    ]
 
 
 def obter_doente(target, id_animal_doente):

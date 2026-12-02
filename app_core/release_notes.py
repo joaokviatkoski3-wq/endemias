@@ -4,6 +4,14 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.39.1": {
+        "areas": ("ambiental",),
+        "titulo": "Histórico de entregas da Esporotricose",
+        "mudancas": [
+            "Consulte as entregas anteriores, as saídas do período e o saldo de cada fonte no estoque.",
+            "Veja a última entrega e a situação da receita na lista. Use os filtros de entrega, período, fonte e anexos.",
+        ],
+    },
     "2.39.0": {
         "areas": ("ambiental",),
         "titulo": "Esporotricose em Visitas e Doentes",

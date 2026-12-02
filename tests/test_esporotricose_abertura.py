@@ -105,3 +105,35 @@ class EstoqueAberturaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mudaram"):
             self.abrir()
         self.assertFalse(estoque.resumo(self.target)["aberto"])
+
+    def test_historico_local_aparece_na_ficha_e_extrato_sem_alterar_saldo(self):
+        self.abrir()
+        with closing(db.connect(self.target)) as conn, conn:
+            conn.execute(
+                """INSERT INTO esporotricose_doentes_entregas
+                   (id_entrega, id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao, criado_em)
+                   VALUES (?, ?, 30, '2026-12-01', 'Não se aplica', 'Município', '2026-12-01T11:00:00')""",
+                (self.legada, self.receita),
+            )
+        resumo = self.resumo()
+        self.assertEqual(resumo["Município"]["saldo"], 270)
+        self.assertEqual(resumo["Município"]["saidas"], 0)
+        self.assertEqual(resumo["Município"]["historico_vsatt"], 30)
+        self.assertEqual(resumo["Município"]["saidas_registradas"], 30)
+        self.assertEqual(resumo["SESA"]["historico_zoomed"], 30)
+        self.assertFalse(estoque.resumo(self.target)["pendentes"])
+        extrato = estoque.extrato(self.target, "Município")["historico"][0]
+        self.assertEqual(extrato["id_entrega"], self.legada)
+        self.assertEqual(extrato["id_animal_doente"], self.animal)
+        self.assertEqual(extrato["baixa_zoomed"], "Não se aplica")
+        lista = core.listar_doentes(self.target, {"fonte_entrega": "Município", "entregas": "com"})["registros"]
+        self.assertEqual(lista[0]["id_ultima_entrega"], self.legada)
+        self.assertEqual(lista[0]["ultima_entrega"], "2026-12-01")
+        self.assertEqual(core.listar_doentes(self.target, {"entregas": "sem"})["total"], 0)
+        self.assertFalse(core.listar_doentes_csv(self.target, {"entrega_ini": "2026-12-02"}))
+        self.assertEqual(core.listar_doentes_csv(self.target, {"entrega_fim": "2026-12-01"})[0]["ultima_entrega_fonte"], "Município")
+
+    def test_entrega_sem_data_nao_oculta_a_ultima_data_conhecida(self):
+        lista = core.listar_doentes(self.target)["registros"]
+        self.assertEqual(lista[0]["id_ultima_entrega"], self.historica)
+        self.assertEqual(lista[0]["ultima_entrega"], "2026-12-01")
