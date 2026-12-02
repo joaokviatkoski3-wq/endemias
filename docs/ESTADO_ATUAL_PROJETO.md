@@ -1,6 +1,6 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 01/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 02/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
@@ -110,6 +110,12 @@ regras de trabalho e isolamento de testes.
 - As folhas de bloqueio de dengue, esporotricose e ovitrampa usam nomes de ruas
   sobre seus eixos. No ensaio em A4 com a malha de Tanguá, couberam 16 etiquetas
   sobre o mapa e 11 quarteirões na lista de duas colunas.
+
+## Candidata de Esporotricose
+
+- **2.39.0** reorganiza o módulo e prepara o estoque com abertura física por fonte.
+  A candidata ainda depende da conferência e da abertura no corte da produção.
+  [Procedimento da virada](ESPOROTRICOSE_ABERTURA_ESTOQUE.md)
 
 ## Continuidade por módulo
 

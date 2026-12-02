@@ -1,0 +1,136 @@
+const ESP_ESTOQUE_URL = '/api/esporotricose/doentes/estoque';
+let espExtratoConsulta = 0;
+let espExtratoFonte = null;
+let espEstoqueConsulta = 0;
+
+function estoqueTabela(cabecalho, linhas, vazio) {
+  if (!linhas.length) return `<p class="muted">${vazio}</p>`;
+  return `<div class="table-scroll"><table><thead><tr>${cabecalho.map(titulo => `<th scope="col">${titulo}</th>`).join('')}</tr></thead>
+    <tbody>${linhas.map(linha => `<tr>${linha.map(celula => `<td>${celula}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+function estoqueAnimal(id, nome) {
+  const texto = escapeHtml(nome || 'Abrir ficha');
+  return id ? `<a href="/esporotricose/doentes/${Number(id)}">${texto}</a>` : texto;
+}
+
+async function carregarEspEstoque() {
+  const consulta = ++espEstoqueConsulta;
+  const estado = document.getElementById('est-estado');
+  const operacao = document.getElementById('est-operacao');
+  try {
+    const dados = await apiGet(ESP_ESTOQUE_URL);
+    if (consulta !== espEstoqueConsulta) return;
+    estado.hidden = dados.aberto;
+    estado.textContent = dados.aberto ? '' : 'O estoque aguarda a abertura conferida.';
+    operacao.hidden = !dados.aberto;
+    if (!dados.aberto) return;
+    document.getElementById('est-recorte').textContent =
+      'Cápsulas de itraconazol · desde ' + fmtDate(dados.fontes[0].corte.slice(0, 10));
+    document.getElementById('est-fontes').innerHTML = dados.fontes.map(item => `
+      <article class="chart-card esporo-stock-card">
+        <h3>${escapeHtml(item.fonte)}</h3>
+        <dl>
+          <div><dt>Entradas</dt><dd>${fmtNum(item.entradas)}</dd></div>
+          <div><dt>Saídas</dt><dd>${fmtNum(item.saidas)}</dd></div>
+          <div><dt>Saldo</dt><dd class="${item.saldo < 0 ? 'esporo-stock-negativo' : 'esporo-stock-saldo'}">${fmtNum(item.saldo)}</dd></div>
+        </dl>
+        <button class="btn btn-outline btn-sm" type="button" data-est-fonte="${escapeHtml(item.fonte)}">Ver extrato de ${escapeHtml(item.fonte)}</button>
+      </article>`).join('');
+    const pendentes = document.getElementById('est-pendentes');
+    const podeOperar = pendentes.dataset.operar === 'sim';
+    const colunas = ['Data', 'Animal', 'Fonte', 'Cápsulas'];
+    if (podeOperar) colunas.push('Ação');
+    pendentes.innerHTML = estoqueTabela(colunas, dados.pendentes.map(item => {
+      const linha = [fmtDate(item.data), estoqueAnimal(item.id_animal_doente, item.animal),
+        escapeHtml(item.fonte), fmtNum(item.quantidade)];
+      if (podeOperar) linha.push(`<button type="button" class="btn btn-primary btn-sm" data-est-entrega="${Number(item.id_entrega)}">Confirmar baixa</button>`);
+      return linha;
+    }), 'Nenhuma baixa pendente.');
+  } catch (e) {
+    if (consulta !== espEstoqueConsulta) return;
+    estado.hidden = false;
+    estado.textContent = e.message || 'Não foi possível consultar o estoque.';
+  }
+}
+
+async function mostrarExtratoEstoque(fonte, focar = true) {
+  const consulta = ++espExtratoConsulta;
+  espExtratoFonte = fonte;
+  const painel = document.getElementById('est-extrato');
+  const titulo = document.getElementById('est-extrato-titulo');
+  const conteudo = document.getElementById('est-extrato-conteudo');
+  painel.hidden = false;
+  titulo.textContent = 'Extrato · ' + fonte;
+  conteudo.textContent = 'Carregando extrato…';
+  if (focar) {
+    painel.scrollIntoView({block:'start'});
+    titulo.focus({preventScroll:true});
+  }
+  try {
+    const dados = await apiGet(ESP_ESTOQUE_URL + '/extrato?' + new URLSearchParams({fonte}));
+    if (consulta !== espExtratoConsulta) return;
+    const ref = dados.abertura;
+    conteudo.innerHTML = `<p>Abertura em ${fmtDate(ref.corte.slice(0, 10))} · ${fmtNum(ref.quantidade)} cápsulas · ${escapeHtml(ref.responsavel)}</p>
+      ${estoqueTabela(['Data', 'Movimento', 'Cápsulas', 'Referência', 'Baixa ZooMed'],
+        dados.movimentos.map(item => [fmtDate(item.data), escapeHtml(item.tipo), fmtNum(item.quantidade),
+          estoqueAnimal(item.id_animal_doente, item.referencia),
+          item.baixa_zoomed === 'Sim' ? 'Confirmada' : item.baixa_zoomed ? 'Pendente' : '—']), 'Nenhum movimento desde a abertura.')}
+      <details><summary>Entregas no ZooMed antes da abertura · ${fmtNum(dados.quantidade_historica)} cápsulas</summary>
+        ${estoqueTabela(['Data', 'Animal', 'Cápsulas'], dados.historico.map(item =>
+          [fmtDate(item.data), estoqueAnimal(item.id_animal_doente, item.animal), fmtNum(item.quantidade)]),
+          'Nenhuma entrega histórica nessa fonte.')}
+      </details>`;
+  } catch (e) {
+    if (consulta === espExtratoConsulta) conteudo.textContent = e.message || 'Não foi possível consultar o extrato.';
+  }
+}
+
+function iniciarEstoque() {
+  document.getElementById('est-fontes').addEventListener('click', ev => {
+    const botao = ev.target.closest('[data-est-fonte]');
+    if (botao) mostrarExtratoEstoque(botao.dataset.estFonte);
+  });
+  document.getElementById('est-extrato-fechar').addEventListener('click', () => {
+    espExtratoConsulta++;
+    document.getElementById('est-extrato').hidden = true;
+    Array.from(document.querySelectorAll('[data-est-fonte]')).find(b => b.dataset.estFonte === espExtratoFonte)?.focus();
+    espExtratoFonte = null;
+  });
+  document.getElementById('est-pendentes').addEventListener('click', async ev => {
+    const botao = ev.target.closest('[data-est-entrega]');
+    if (!botao || !confirm('Você já registrou esta entrega no ZooMed?')) return;
+    botao.disabled = true;
+    try {
+      await apiPost(ESP_ESTOQUE_URL + '/entregas/' + botao.dataset.estEntrega + '/confirmar', {});
+      await carregarEspEstoque();
+      if (espExtratoFonte) await mostrarExtratoEstoque(espExtratoFonte, false);
+      toast('Baixa confirmada.');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      botao.disabled = false;
+    }
+  });
+  const form = document.getElementById('est-form');
+  if (!form) return;
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const botao = form.querySelector('[type="submit"]');
+    const payload = Object.fromEntries(new FormData(form));
+    payload.quantidade = Number(payload.quantidade);
+    botao.disabled = true;
+    try {
+      await apiPost(ESP_ESTOQUE_URL, payload);
+      form.reset();
+      document.getElementById('est-entrada').open = false;
+      await carregarEspEstoque();
+      if (espExtratoFonte) await mostrarExtratoEstoque(espExtratoFonte, false);
+      toast('Entrada registrada.');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      botao.disabled = false;
+    }
+  });
+}

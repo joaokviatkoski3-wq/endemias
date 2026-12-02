@@ -371,7 +371,6 @@ def _test_pages(database, target):
                 f"/api/esporotricose/visitas?{query}": b'"registros"',
                 f"/api/esporotricose/animais?{query}": b'"registros"',
                 f"/api/esporotricose/localidades?{query}": b'"registros"',
-                f"/api/esporotricose/dashboard?{query}": b'"evolucao"',
             }
             for route, marker in checks.items():
                 response = client.get(route)

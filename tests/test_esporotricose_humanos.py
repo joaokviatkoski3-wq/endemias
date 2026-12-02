@@ -162,7 +162,7 @@ class EsporotricoseHumanosPermissoesTests(unittest.TestCase):
             sess["uid"] = uid
         return client
 
-    def test_operador_nao_consulta_nem_altera_casos_humanos(self):
+    def test_rotas_de_casos_humanos_foram_desativadas(self):
         client = self._client(1)
         with patch("app_core.auth.render_template", return_value="Sem permissão"):
             for metodo, rota in [
@@ -178,37 +178,13 @@ class EsporotricoseHumanosPermissoesTests(unittest.TestCase):
                 ("GET", "/esporotricose/humanos/anexos/1/download"),
             ]:
                 with self.subTest(rota=rota):
-                    self.assertEqual(client.open(rota, method=metodo, json={}).status_code, 403)
+                    self.assertEqual(client.open(rota, method=metodo, json={}).status_code, 404)
 
-    def test_admin_cria_e_abre_as_telas_do_paciente(self):
+    def test_admin_tambem_nao_tem_acesso_ao_modulo_arquivado(self):
         client = self._client(2)
-        resposta = client.post("/api/esporotricose/humanos", json={
-            "nome": "Paciente administrativo",
-            "status": "Em tratamento",
-            "bloqueio": "Não realizado",
-            "cartao_sus": "0000123",
-            "localidade": "São Venâncio",
-        })
-        self.assertEqual(resposta.status_code, 201)
-        paciente_id = resposta.get_json()["id_paciente"]
-        self.assertEqual(client.get("/esporotricose/humanos").status_code, 200)
-        self.assertEqual(client.get("/esporotricose/humanos/novo").status_code, 200)
-        self.assertEqual(client.get(f"/esporotricose/humanos/{paciente_id}").status_code, 200)
-        self.assertEqual(client.get(f"/esporotricose/humanos/{paciente_id}/editar").status_code, 200)
-        csv_response = client.get(
-            "/esporotricose/humanos/casos.csv?status=Em+tratamento&localidade=S%C3%A3o+Ven%C3%A2ncio&bloqueio=N%C3%A3o+realizado"
-        )
-        self.assertEqual(csv_response.status_code, 200)
-        self.assertIn("text/csv", csv_response.headers["Content-Type"])
-        self.assertIn(
-            "Casos-humanos-esporotricose.csv",
-            csv_response.headers["Content-Disposition"],
-        )
-        csv_text = csv_response.data.decode("utf-8-sig")
-        self.assertIn("latitude;longitude", csv_text.splitlines()[0])
-        self.assertIn("bloqueio", csv_text.splitlines()[0])
-        self.assertIn("Não realizado", csv_text)
-        self.assertIn("Paciente administrativo", csv_text)
+        self.assertEqual(client.get("/esporotricose/humanos").status_code, 404)
+        self.assertEqual(client.get("/esporotricose/humanos/casos.csv").status_code, 404)
+        self.assertEqual(client.post("/api/esporotricose/humanos", json={}).status_code, 404)
 
 
 if __name__ == "__main__":

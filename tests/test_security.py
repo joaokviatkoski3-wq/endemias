@@ -4906,46 +4906,16 @@ class MainApisSmokeTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 200)
         html = resp.data.decode("utf-8")
-        self.assertIn("esporo-tabbar", html)
-        self.assertIn('data-esp-main="visitas"', html)
-        self.assertIn('data-esp-main="doentes"', html)
-        self.assertIn("esp-visitas-tabs", html)
-        self.assertIn("esp-doentes-tabs", html)
-        self.assertIn("esp-tab-visitas", html)
-        self.assertIn("esp-tab-animais", html)
-        self.assertIn("esporo-multi-picker", html)
-        self.assertIn("initMultiPickers", html)
-        self.assertIn("renderEstoqueMovimentoLinha", html)
-        self.assertIn("encontrarEspAnimalDetalhe", html)
-        self.assertIn("encontrarEspAnimalLinha", html)
-        self.assertIn("toggleEspAnimalDetalhes(this.dataset.id, event)", html)
-        self.assertIn("esp-tab-doentes", html)
-        self.assertIn("esp-tab-doentes-resumo", html)
-        self.assertIn("esp-tab-doentes-estoque", html)
-        self.assertIn("Estoque medicação", html)
-        self.assertIn("doe-res-caps-entregues", html)
-        self.assertIn("doe-res-caps-baixa-zoomed", html)
-        self.assertIn("CPF do tutor", html)
-        self.assertIn("Cápsulas", html)
-        self.assertIn("proxima_entrega", html)
-        self.assertIn("rec-capsulas-dia", html)
-        self.assertIn("rec-pendente", html)
-        self.assertIn("Receita pendente", html)
-        self.assertIn("esp-visitas-kpis", html)
-        self.assertIn("doe-kpi-total", html)
-        self.assertIn("doe-kpi-tratamento", html)
-        self.assertIn("doe-status-kpis", html)
-        self.assertIn("renderEspDoentesStatusKpis", html)
-        self.assertIn("gato_doente.svg", html)
-        self.assertIn("Pedir documentos", html)
-        self.assertIn("esp-tab-localidades", html)
-        self.assertIn("esp-tab-dashboard", html)
-        self.assertIn("esp-animal-especie", html)
-        self.assertIn("esp-animal-motivo", html)
-        self.assertIn("imprimirEspAnimais", html)
-        self.assertIn("renderEspAnimalDetalheImpressao", html)
-        self.assertIn("detail-row", html)
-        self.assertIn("prioritarios", html)
+        for marcador in (
+            'data-esp-main="visitas"', 'data-esp-main="doentes"',
+            'class="esporo-pane active" id="esp-tab-visitas"',
+            "esp-tab-animais", "esp-tab-localidades", "esp-tab-doentes-estoque",
+            "Mais filtros", "Baixas pendentes no ZooMed", "esporotricose_estoque.js",
+            "toggleEspAnimalDetalhes(this.dataset.id, event)", "imprimirEspAnimais",
+        ):
+            self.assertIn(marcador, html)
+        for removido in ("esp-tab-dashboard", "esp-tab-imoveis", "esp-tab-doentes-resumo", "esp-tab-doentes-entregas", "Casos humanos"):
+            self.assertNotIn(removido, html)
 
     def test_pagina_recolhimentos_exibe_controles_principais(self):
         client = _client_logado()
@@ -5849,15 +5819,12 @@ class MainApisSmokeTests(unittest.TestCase):
             self.assertIn("localidade", dados["registros"][0])
             self.assertIn("visitas", dados["registros"][0])
 
-    def test_api_esporotricose_dashboard_retorna_series(self):
+    def test_rotas_da_esporotricose_aposentadas(self):
         client = _client_logado()
-        resp = client.get("/api/esporotricose/dashboard")
-
-        self.assertEqual(resp.status_code, 200)
-        self.assertTrue(resp.is_json)
-        dados = resp.get_json()
-        for chave in ("evolucao", "status", "especies", "ambiente", "localidades", "saude"):
-            self.assertIn(chave, dados)
+        for rota in ("/api/esporotricose/dashboard", "/api/esporotricose/imoveis",
+                     "/api/esporotricose/doentes/entregas-controle"):
+            with self.subTest(rota=rota):
+                self.assertEqual(client.get(rota).status_code, 404)
 
     def test_api_esporotricose_doentes_retorna_registros_e_status(self):
         client = _client_logado()
@@ -5890,9 +5857,7 @@ class MainApisSmokeTests(unittest.TestCase):
         resp_estoque = client.get("/api/esporotricose/doentes/estoque")
         self.assertEqual(resp_estoque.status_code, 200)
         estoque = resp_estoque.get_json()
-        self.assertIn("totais", estoque)
-        self.assertIn("movimentos", estoque)
-        self.assertIn("faltantes_tratamento", estoque["totais"])
+        self.assertEqual(estoque, {"aberto": False, "fontes": [], "pendentes": []})
 
     def test_download_esporotricose_doentes_csv(self):
         client = _client_logado()
@@ -5926,13 +5891,12 @@ class MainApisSmokeTests(unittest.TestCase):
             detalhe = client.get(f"/esporotricose/doentes/{id_animal}")
             self.assertEqual(detalhe.status_code, 200)
             html_detalhe = detalhe.data.decode("utf-8")
-            self.assertIn("Dados do paciente", html_detalhe)
+            self.assertIn("Identificação e situação", html_detalhe)
             self.assertIn("Data notificação", html_detalhe)
             self.assertIn("Receitas e entregas", html_detalhe)
             self.assertNotIn('id="rec-data-notificacao"', html_detalhe)
-            self.assertIn("Baixa no ZooMed", html_detalhe)
-            self.assertIn("Não se aplica", html_detalhe)
-            self.assertIn("Entregas municipais desde 08/11/2026", html_detalhe)
+            self.assertIn("Baixa ZooMed", html_detalhe)
+            self.assertNotIn("Entregas municipais desde 08/11/2026", html_detalhe)
             self.assertIn("whatsapp.svg", html_detalhe)
             self.assertIn("excluirReceita", html_detalhe)
             self.assertIn("Editar receita", html_detalhe)

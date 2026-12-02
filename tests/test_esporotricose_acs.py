@@ -90,10 +90,10 @@ class EsporotricoseAcsTests(unittest.TestCase):
             {"codigo": "ACS-053", "nome": "Bruno Lima"},
         ])
         conn = sqlite3.connect(self.db_path)
-        id_imovel = conn.execute("SELECT id_imovel FROM esporotricose_visita_imoveis").fetchone()[0]
-        conn.close()
-        detalhe = esporotricose.detalhe_imovel(self.db_path, id_imovel)
-        self.assertEqual(detalhe["visitas"][0]["acs"], "Ana da Silva, Bruno Lima")
+        try:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM esporotricose_visita_imoveis").fetchone()[0], 0)
+        finally:
+            conn.close()
 
     def test_reimportacao_sem_campo_preserva_acs_e_resposta_negativa_limpa(self):
         self._importar(self._linha())

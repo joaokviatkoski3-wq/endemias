@@ -1,0 +1,33 @@
+<section class="esporo-pane" id="esp-tab-doentes-estoque" data-esp-area="doentes">
+  <p id="est-estado" role="status" class="muted">Carregando estoque…</p>
+  <div id="est-operacao" hidden>
+    <p class="muted" id="est-recorte"></p>
+    <div id="est-fontes" class="esporo-stock-cards" aria-label="Estoque em cápsulas" aria-live="polite"></div>
+    {% if pode_operar %}
+    <details class="chart-card esporo-stock-block" id="est-entrada">
+      <summary>Registrar entrada</summary>
+      <form id="est-form" class="esporo-animal-filters">
+        <div class="f-g"><label for="est-data">Data do recebimento</label><input name="data" id="est-data" type="date" required></div>
+        <div class="f-g"><label for="est-fonte">Fonte</label><select name="fonte" id="est-fonte" required><option value="">Selecione</option><option>Município</option><option>SESA</option></select></div>
+        <div class="f-g"><label for="est-quantidade">Cápsulas</label><input id="est-quantidade" name="quantidade" type="number" min="1" max="2147483647" step="1" required></div>
+        <div class="f-g"><label for="est-referencia">Referência do recebimento</label><input id="est-referencia" name="referencia" required></div>
+        <div class="esporo-filter-actions"><button class="btn btn-primary" type="submit">Salvar entrada</button></div>
+      </form>
+    </details>
+    {% endif %}
+    <section class="chart-card esporo-stock-block" aria-labelledby="est-pendentes-titulo">
+      <div class="chart-hd">
+        <h2 class="chart-title" id="est-pendentes-titulo">Baixas pendentes no ZooMed</h2>
+        <a class="btn btn-outline btn-sm" href="https://zoomed.saude.pr.gov.br/menu_vig_municipal/" target="_blank" rel="noopener">Abrir ZooMed</a>
+      </div>
+      <div id="est-pendentes" data-operar="{{ 'sim' if pode_operar else 'nao' }}" aria-live="polite"></div>
+    </section>
+    <section class="chart-card esporo-stock-block esporo-stock-extrato" id="est-extrato" aria-labelledby="est-extrato-titulo" hidden>
+      <div class="chart-hd">
+        <h2 id="est-extrato-titulo" class="chart-title" tabindex="-1">Extrato</h2>
+        <button class="btn btn-ghost btn-sm" id="est-extrato-fechar" type="button">Fechar extrato</button>
+      </div>
+      <div id="est-extrato-conteudo" aria-live="polite"></div>
+    </section>
+  </div>
+</section>

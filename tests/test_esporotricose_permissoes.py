@@ -52,6 +52,7 @@ class EsporotricosePermissoesTests(unittest.TestCase):
                     (1, "leitor", "Usuário visualizador", "visualizador"),
                     (2, "operador", "Usuário operador", "operador"),
                     (3, "admin", "Usuário administrador", "admin"),
+                    (4, "superadmin", "Usuário superadministrador", "superadmin"),
                 ],
             )
             conn.commit()
@@ -75,9 +76,7 @@ class EsporotricosePermissoesTests(unittest.TestCase):
             ("POST", "/api/esporotricose/animais/animal-1/buscas-ferido"),
             ("POST", "/api/esporotricose/doentes/status"),
             ("POST", "/api/esporotricose/doentes/estoque"),
-            ("PUT", "/api/esporotricose/doentes/estoque/1"),
-            ("DELETE", "/api/esporotricose/doentes/estoque/1"),
-            ("PUT", "/api/esporotricose/doentes/estoque/automatico/1"),
+            ("POST", "/api/esporotricose/doentes/estoque/entregas/1/confirmar"),
             ("POST", "/api/esporotricose/doentes"),
             ("PUT", "/api/esporotricose/doentes/1"),
             ("DELETE", "/api/esporotricose/doentes/1"),
@@ -101,7 +100,6 @@ class EsporotricosePermissoesTests(unittest.TestCase):
         client = self._client_logado(1)
         with (
             patch.object(esporotricose_core, "status_doentes", return_value=[]),
-            patch.object(esporotricose_core, "estoque_medicacao", return_value={"movimentos": []}),
             patch.object(esporotricose_core, "obter_doente", return_value={"id_animal_doente": 1, "anexos": []}),
         ):
             caminhos = [
@@ -136,20 +134,49 @@ class EsporotricosePermissoesTests(unittest.TestCase):
         self.assertEqual(resposta.status_code, 201)
         self.assertEqual(resposta.get_json(), animal)
 
-    def test_admin_gerencia_estoque_e_acessa_casos_humanos(self):
-        client = self._client_logado(3)
+    def test_admin_e_superadmin_gerenciam_estoque_conferido(self):
+        from contextlib import closing
+        from app_core import db
+
+        with closing(db.connect(str(self.db_path))) as conn, conn:
+            esporotricose_core.ensure_schema(conn)
+            conn.executemany(
+                "INSERT INTO esporotricose_estoque_abertura VALUES (?, ?, ?, ?, ?, ?)",
+                [(fonte, qtd, "2026-12-02T10:00:00-03:00", "Teste", "ref", "plano")
+                 for fonte, qtd in (("SESA", 260), ("Município", 270))],
+            )
         url = "/api/esporotricose/doentes/estoque"
-        dados = {"tipo": "Entrada", "quantidade": 10, "fonte_medicacao": "SESA"}
-        criada = client.post(url, json=dados)
-        self.assertEqual(criada.status_code, 201)
-        item = f"{url}/{criada.get_json()['id_movimento']}"
-        editada = client.put(item, json={**dados, "quantidade": 15})
-        self.assertEqual(editada.status_code, 200)
-        self.assertEqual(client.get(url).get_json()["totais"]["saldo_setor"], 15)
-        self.assertEqual(client.delete(item).status_code, 200)
-        self.assertEqual(client.get(url).get_json()["totais"]["saldo_setor"], 0)
-        with patch("blueprints.esporotricose.render_template", return_value="Casos humanos"):
-            self.assertEqual(client.get("/esporotricose/humanos").status_code, 200)
+        for uid in (3, 4):
+            with self.subTest(usuario=uid):
+                client = self._client_logado(uid)
+                criada = client.post(url, json={"data": "2026-12-02", "fonte": "SESA", "quantidade": 10, "referencia": "Recebimento"})
+                self.assertEqual(criada.status_code, 201)
+                self.assertEqual(client.get("/esporotricose/humanos").status_code, 404)
+                extrato = client.get(url + "/extrato?fonte=SESA")
+                self.assertEqual(extrato.status_code, 200)
+                self.assertEqual(extrato.get_json()["abertura"]["quantidade"], 260)
+        totais = {item["fonte"]: item for item in client.get(url).get_json()["fontes"]}
+        self.assertEqual(totais["SESA"]["saldo"], 280)
+        self.assertEqual(totais["Município"]["saldo"], 270)
+
+    def test_lista_e_csv_exibem_o_mesmo_recorte(self):
+        esporotricose_core.salvar_doente(str(self.db_path), {
+            "nome": "Felino no período", "tutor": "Tutor A", "especie": "Gato", "data_notificacao": "2026-12-02",
+        })
+        esporotricose_core.salvar_doente(str(self.db_path), {
+            "nome": "Felino anterior", "tutor": "Tutor B", "especie": "Gato", "data_notificacao": "2026-12-01",
+        })
+        esporotricose_core.salvar_doente(str(self.db_path), {
+            "nome": "Canino no período", "tutor": "Tutor C", "especie": "Cão", "data_notificacao": "2026-12-02",
+        })
+        client = self._client_logado(4)
+        filtro = "?especie=Gato&d_ini=2026-12-02&d_fim=2026-12-02"
+        dados = client.get("/api/esporotricose/doentes" + filtro).get_json()
+        self.assertEqual([linha["nome"] for linha in dados["registros"]], ["Felino no período"])
+        csv = client.get("/esporotricose/doentes/casos.csv" + filtro).data.decode("utf-8-sig")
+        self.assertIn("Felino no período", csv)
+        self.assertNotIn("Canino no período", csv)
+        self.assertNotIn("Felino anterior", csv)
 
     def test_operador_exclui_somente_entrega_e_recebe_404_ao_repetir(self):
         animal = esporotricose_core.salvar_doente(str(self.db_path), {

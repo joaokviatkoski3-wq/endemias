@@ -2,13 +2,11 @@ import csv
 import io
 import mimetypes
 import os
-import shutil
 import sqlite3
 import uuid
 import warnings
 import zipfile
 from pathlib import Path
-from time import monotonic
 
 from flask import Blueprint, Response, abort, current_app, jsonify, redirect, render_template, request, send_file
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -16,14 +14,13 @@ import pymupdf
 from werkzeug.utils import secure_filename
 
 from app_core import auth as auth_core
-from app_core import audit
 from app_core import blueprint_helpers as bh
 from app_core import db as db_core
 from app_core import escopo_agente
 from app_core import esporotricose as esporotricose_core
 from app_core import esporotricose_bloqueio as bloqueio_core
 from app_core import esporotricose_exportacao as exportacao_core
-from app_core import esporotricose_humanos as humanos_core
+from app_core import esporotricose_estoque as estoque_core
 from app_core import geovsatt as geo
 from app_core import geovsatt_bloqueios as bloqueios_geo
 from app_core import utils as utils_core
@@ -121,269 +118,14 @@ def page():
         agentes=bh.catalogo_agentes(_agentes()),
         acs=esporotricose_core.opcoes_acs_visitas(bh.db_target()),
         is_admin=usuario.get("nivel") in {"admin", "superadmin"},
+        pode_operar=usuario.get("nivel") in {"operador", "admin", "superadmin"},
     )
 
 
-def _usuario_nome():
-    usuario = auth_core.usuario_atual(
-        lambda sql, params=(): db_core.query_one(bh.db_target(), sql, params)
-    ) or {}
-    return usuario.get("nome") or "sistema"
-
-
-def _localidades_humanos():
-    conn = db_core.connect(bh.db_target())
-    humanos_core.ensure_schema(conn)
-    try:
-        return [dict(row) for row in conn.execute("SELECT nome FROM localidades ORDER BY nome")]
-    finally:
-        conn.close()
-
-
-@bp.route("/esporotricose/humanos")
-@login_required
-@nivel_min("admin")
-def page_humanos():
-    audit.registrar_evento(
-        bh.get_db, "esporotricose_humanos_consulta", entidade="esporotricose_pacientes_humanos"
-    )
-    return render_template(
-        "esporotricose_humanos.html",
-        status_opcoes=humanos_core.STATUS,
-        bloqueio_opcoes=humanos_core.BLOQUEIO_OPCOES,
-        localidades=_localidades_humanos(),
-    )
-
-
-@bp.route("/esporotricose/humanos/novo")
-@login_required
-@nivel_min("admin")
-def page_humano_novo():
-    return render_template(
-        "esporotricose_humano_form.html",
-        paciente=None,
-        modo="novo",
-        status_opcoes=humanos_core.STATUS,
-        bloqueio_opcoes=humanos_core.BLOQUEIO_OPCOES,
-        localidades=_localidades_humanos(),
-    )
-
-
-@bp.route("/esporotricose/humanos/<int:id_paciente>")
-@login_required
-@nivel_min("admin")
-def page_humano_detalhe(id_paciente):
-    paciente = humanos_core.obter_paciente(bh.db_target(), id_paciente)
-    if not paciente:
-        abort(404)
-    audit.registrar_evento(
-        bh.get_db,
-        "esporotricose_humano_visualizado",
-        entidade="esporotricose_pacientes_humanos",
-        entidade_id=id_paciente,
-    )
-    return render_template(
-        "esporotricose_humano_detalhe.html",
-        paciente=paciente,
-        status_opcoes=humanos_core.STATUS,
-        bloqueio_opcoes=humanos_core.BLOQUEIO_OPCOES,
-        hoje_iso=utils_core.hoje(),
-    )
-
-
-@bp.route("/esporotricose/humanos/<int:id_paciente>/editar")
-@login_required
-@nivel_min("admin")
-def page_humano_editar(id_paciente):
-    paciente = humanos_core.obter_paciente(bh.db_target(), id_paciente)
-    if not paciente:
-        abort(404)
-    return render_template(
-        "esporotricose_humano_form.html",
-        paciente=paciente,
-        modo="editar",
-        status_opcoes=humanos_core.STATUS,
-        bloqueio_opcoes=humanos_core.BLOQUEIO_OPCOES,
-        localidades=_localidades_humanos(),
-    )
-
-
-@bp.route("/api/esporotricose/humanos")
-@login_required
-@nivel_min("admin")
-def api_humanos():
-    return jsonify(humanos_core.listar_pacientes(bh.db_target(), {
-        "busca": request.args.get("busca", ""),
-        "status": request.args.get("status", ""),
-        "localidade": request.args.get("localidade", ""),
-        "bloqueio": request.args.get("bloqueio", ""),
-        "pagina": request.args.get("pagina", 1),
-        "por_pagina": request.args.get("por_pagina", 30),
-    }))
-
-
-@bp.route("/esporotricose/humanos/casos.csv")
-@login_required
-@nivel_min("admin")
-def download_humanos_csv():
-    filtros = {
-        "busca": request.args.get("busca", ""),
-        "status": request.args.get("status", ""),
-        "localidade": request.args.get("localidade", ""),
-        "bloqueio": request.args.get("bloqueio", ""),
-    }
-    campos = [
-        "id_paciente",
-        "nome",
-        "data_nascimento",
-        "cartao_sus",
-        "nome_mae",
-        "telefone",
-        "data_notificacao",
-        "status",
-        "status_detalhe",
-        "bloqueio",
-        "localidade",
-        "quarteirao",
-        "logradouro",
-        "numero",
-        "complemento",
-        "endereco_completo",
-        "latitude",
-        "longitude",
-        "observacoes",
-        "acompanhamentos",
-        "ultimo_acompanhamento",
-        "imoveis_vinculados",
-        "animais_vinculados",
-        "anexos",
-        "criado_em",
-        "atualizado_em",
-    ]
-    rows = humanos_core.listar_pacientes_csv(bh.db_target(), filtros)
-    buffer = io.StringIO()
-    buffer.write("\ufeff")
-    writer = csv.DictWriter(
-        buffer,
-        fieldnames=campos,
-        delimiter=";",
-        extrasaction="ignore",
-        lineterminator="\n",
-    )
-    writer.writeheader()
-    for row in rows:
-        writer.writerow({campo: campo_csv(row.get(campo), numerico=campo in {'id_paciente', 'latitude', 'longitude', 'imoveis_vinculados', 'animais_vinculados'}) for campo in campos})
-    audit.registrar_evento(
-        bh.get_db,
-        "esporotricose_humanos_csv_qgis",
-        entidade="esporotricose_pacientes_humanos",
-        detalhes={
-            "quantidade": len(rows),
-            "status": filtros["status"],
-            "localidade": filtros["localidade"],
-            "bloqueio": filtros["bloqueio"],
-            "com_pesquisa": bool(filtros["busca"]),
-        },
-    )
-    return Response(
-        buffer.getvalue(),
-        content_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": "attachment; filename=Casos-humanos-esporotricose.csv"
-        },
-    )
-
-
-@bp.route("/api/esporotricose/humanos", methods=["POST"])
-@login_required
-@nivel_min("admin")
-def api_criar_humano():
-    try:
-        id_paciente = humanos_core.salvar_paciente(
-            bh.db_target(), request.get_json(silent=True) or {}, _usuario_nome()
-        )
-    except humanos_core.ValidationError as exc:
-        return jsonify({"erro": str(exc)}), 400
-    audit.registrar_evento(
-        bh.get_db,
-        "esporotricose_humano_criado",
-        entidade="esporotricose_pacientes_humanos",
-        entidade_id=id_paciente,
-    )
-    return jsonify(humanos_core.obter_paciente(bh.db_target(), id_paciente)), 201
-
-
-@bp.route("/api/esporotricose/humanos/<int:id_paciente>", methods=["GET", "PUT"])
-@login_required
-@nivel_min("admin")
-def api_humano(id_paciente):
-    if request.method == "PUT":
-        try:
-            dados = dict(request.get_json(silent=True) or {})
-            dados["id_paciente"] = id_paciente
-            humanos_core.salvar_paciente(bh.db_target(), dados, _usuario_nome())
-        except humanos_core.ValidationError as exc:
-            return jsonify({"erro": str(exc)}), 400
-        audit.registrar_evento(
-            bh.get_db,
-            "esporotricose_humano_atualizado",
-            entidade="esporotricose_pacientes_humanos",
-            entidade_id=id_paciente,
-        )
-    paciente = humanos_core.obter_paciente(bh.db_target(), id_paciente)
-    if not paciente:
-        return jsonify({"erro": "Paciente não encontrado."}), 404
-    return jsonify(paciente)
-
-
-@bp.route("/api/esporotricose/humanos/<int:id_paciente>/acompanhamentos", methods=["POST"])
-@login_required
-@nivel_min("admin")
-def api_humano_acompanhamento(id_paciente):
-    try:
-        id_acompanhamento = humanos_core.salvar_acompanhamento(
-            bh.db_target(), id_paciente, request.get_json(silent=True) or {}, _usuario_nome()
-        )
-    except humanos_core.ValidationError as exc:
-        return jsonify({"erro": str(exc)}), 400
-    audit.registrar_evento(
-        bh.get_db,
-        "esporotricose_humano_acompanhamento",
-        entidade="esporotricose_pacientes_humanos",
-        entidade_id=id_paciente,
-        detalhes={"id_acompanhamento": id_acompanhamento},
-    )
-    return jsonify(humanos_core.obter_paciente(bh.db_target(), id_paciente)), 201
-
-
-@bp.route("/api/esporotricose/humanos/<int:id_paciente>/sugestoes-vinculos")
-@login_required
-@nivel_min("admin")
-def api_humano_sugestoes(id_paciente):
-    try:
-        return jsonify(humanos_core.sugestoes_vinculos(bh.db_target(), id_paciente))
-    except humanos_core.ValidationError as exc:
-        return jsonify({"erro": str(exc)}), 404
-
-
-@bp.route("/api/esporotricose/humanos/<int:id_paciente>/vinculos/<tipo>/<int:id_alvo>", methods=["POST", "DELETE"])
-@login_required
-@nivel_min("admin")
-def api_humano_vinculo(id_paciente, tipo, id_alvo):
-    try:
-        humanos_core.alterar_vinculo(
-            bh.db_target(), id_paciente, tipo, id_alvo, _usuario_nome(), request.method == "POST"
-        )
-    except humanos_core.ValidationError as exc:
-        return jsonify({"erro": str(exc)}), 400
-    audit.registrar_evento(
-        bh.get_db,
-        "esporotricose_humano_vinculo" if request.method == "POST" else "esporotricose_humano_desvinculo",
-        entidade="esporotricose_pacientes_humanos",
-        entidade_id=id_paciente,
-        detalhes={"tipo": tipo, "id_alvo": id_alvo},
-    )
-    return jsonify(humanos_core.obter_paciente(bh.db_target(), id_paciente))
+def _usuario_baixa():
+    usuario = bh.usuario_atual() or {}
+    nome = usuario.get("nome") or usuario.get("usuario")
+    return f"{nome} (#{usuario['id_usuario']})"
 
 
 @bp.route("/esporotricose/doentes/novo")
@@ -509,79 +251,6 @@ def download_visitas(formato):
     return resposta
 
 
-@bp.route("/api/esporotricose/imoveis")
-@login_required
-def api_imoveis():
-    filtros = {
-        "d_ini": request.args.get("d_ini", ""),
-        "d_fim": request.args.get("d_fim", ""),
-        "localidade": request.args.get("localidade", ""),
-        "quarteirao": request.args.get("quarteirao", ""),
-        "visita": request.args.get("visita", ""),
-        "agente": request.args.get("agente", ""),
-        "tipo_imovel": request.args.get("tipo_imovel", ""),
-        "busca": request.args.get("busca", ""),
-        "pagina": request.args.get("pagina", ""),
-        "por_pagina": request.args.get("por_pagina", ""),
-    }
-    return jsonify(esporotricose_core.listar_imoveis(bh.db_target(), filtros))
-
-
-@bp.route("/api/esporotricose/imoveis/<int:id_imovel>")
-@login_required
-def api_imovel_detalhe(id_imovel):
-    dados = esporotricose_core.detalhe_imovel(bh.db_target(), id_imovel)
-    if not dados:
-        return jsonify({"erro": "Imóvel acompanhado não encontrado."}), 404
-    return jsonify(dados)
-
-
-@bp.route("/api/esporotricose/imoveis/previa-vinculos")
-@login_required
-@nivel_min("admin")
-def api_imoveis_previa_vinculos():
-    return jsonify(esporotricose_core.previsualizar_vinculos_imoveis(bh.db_target()))
-
-
-@bp.route("/api/esporotricose/imoveis/sugestoes-vinculos")
-@login_required
-@nivel_min("admin")
-def api_imoveis_sugestoes_vinculos():
-    return jsonify(esporotricose_core.sugestoes_vinculo_imoveis(bh.db_target(), request.args.get("limite", 50)))
-
-
-@bp.route("/api/esporotricose/imoveis/vincular-exatos", methods=["POST"])
-@login_required
-@nivel_min("admin")
-def api_imoveis_vincular_exatos():
-    try:
-        resultado = esporotricose_core.vincular_visitas_exatas(bh.db_target())
-    except esporotricose_core.ValidationError as exc:
-        return jsonify({"erro": str(exc)}), 400
-    audit.registrar_evento(
-        bh.get_db, "esporotricose_imoveis_vinculo_exato", entidade="esporotricose_imoveis",
-        detalhes=resultado,
-    )
-    return jsonify({"ok": True, **resultado})
-
-
-@bp.route("/api/esporotricose/imoveis/vincular-manual", methods=["POST"])
-@login_required
-@nivel_min("admin")
-def api_imoveis_vincular_manual():
-    try:
-        resultado = esporotricose_core.vincular_visitas_manual(
-            bh.db_target(), (request.get_json(silent=True) or {}).get("ids_visitas") or []
-        )
-    except esporotricose_core.ValidationError as exc:
-        return jsonify({"erro": str(exc)}), 400
-    audit.registrar_evento(
-        bh.get_db, "esporotricose_imoveis_vinculo_manual", entidade="esporotricose_imoveis",
-        entidade_id=resultado.get("id_imovel"), detalhes={"visitas": resultado.get("vinculadas")},
-    )
-    return jsonify({"ok": True, **resultado})
-
-
 @bp.route("/api/esporotricose/animais")
 @login_required
 def api_animais():
@@ -670,33 +339,20 @@ def api_localidades():
     return jsonify(esporotricose_core.resumo_localidades(bh.db_target(), filtros))
 
 
-@bp.route("/api/esporotricose/dashboard")
-@login_required
-def api_dashboard():
-    filtros = {
-        "d_ini": request.args.get("d_ini", ""),
-        "d_fim": request.args.get("d_fim", ""),
-        "localidade": request.args.get("localidade", ""),
-        "visita": request.args.get("visita", ""),
-        "agente": request.args.get("agente", ""),
-    }
-    return jsonify(esporotricose_core.dashboard(bh.db_target(), filtros))
+def _filtros_doentes():
+    return {chave: request.args.get(chave, "") for chave in (
+        "busca", "status", "especie", "localidade", "bloqueio", "pedido_zoomed",
+        "baixa_zoomed", "situacao_receita", "d_ini", "d_fim",
+    )}
 
 
 @bp.route("/api/esporotricose/doentes")
 @login_required
 def api_doentes():
-    filtros = {
-        "busca": request.args.get("busca", ""),
-        "status": request.args.get("status", ""),
-        "especie": request.args.get("especie", ""),
-        "localidade": request.args.get("localidade", ""),
-        "bloqueio": request.args.get("bloqueio", ""),
-        "pedido_zoomed": request.args.get("pedido_zoomed", ""),
-        "baixa_zoomed": request.args.get("baixa_zoomed", ""),
-        "situacao_receita": request.args.get("situacao_receita", ""),
-    }
-    return jsonify(esporotricose_core.listar_doentes(bh.db_target(), filtros))
+    try:
+        return jsonify(esporotricose_core.listar_doentes(bh.db_target(), _filtros_doentes()))
+    except esporotricose_core.ValidationError as exc:
+        return jsonify({"erro": str(exc)}), 400
 
 
 @bp.route("/esporotricose/doentes/<int:id_animal>/mapa-bloqueio")
@@ -752,7 +408,11 @@ def download_doentes_csv():
         "anexos",
         "observacoes_entomologica",
     ]
-    rows = esporotricose_core.listar_doentes_csv(bh.db_target(), {})
+    filtros = _filtros_doentes()
+    try:
+        rows = esporotricose_core.listar_doentes_csv(bh.db_target(), filtros)
+    except esporotricose_core.ValidationError as exc:
+        abort(400, str(exc))
     buffer = io.StringIO()
     buffer.write("\ufeff")
     writer = csv.DictWriter(buffer, fieldnames=campos, delimiter=";", extrasaction="ignore", lineterminator="\n")
@@ -786,76 +446,41 @@ def api_criar_status_doente():
 @bp.route("/api/esporotricose/doentes/estoque")
 @login_required
 def api_doentes_estoque():
-    return jsonify(esporotricose_core.estoque_medicacao(bh.db_target()))
+    return jsonify(estoque_core.resumo(bh.db_target()))
 
 
-@bp.route("/api/esporotricose/doentes/entregas-controle")
+@bp.route("/api/esporotricose/doentes/estoque/extrato")
 @login_required
-def api_doentes_entregas_controle():
-    filtros = {
-        "inicio": request.args.get("inicio", ""),
-        "fim": request.args.get("fim", ""),
-        "fonte": request.args.get("fonte", ""),
-        "localidade": request.args.get("localidade", ""),
-        "baixa_zoomed": request.args.get("baixa_zoomed", ""),
-        "busca": request.args.get("busca", ""),
-        "pagina": request.args.get("pagina", "1"),
-        **{campo: request.args.get(campo, "") for campo in (
-            "animal", "tutor", "endereco", "capsulas", "receita", "observacoes", "ordem", "direcao",
-        )},
-    }
-    inicio = monotonic()
+def api_extrato_estoque():
     try:
-        return jsonify(esporotricose_core.controle_entregas_medicacao(bh.db_target(), filtros))
+        return jsonify(estoque_core.extrato(bh.db_target(), request.args.get("fonte")))
     except esporotricose_core.ValidationError as exc:
         return jsonify({"erro": str(exc)}), 400
-    finally:
-        duracao = monotonic() - inicio
-        if duracao >= 2:
-            current_app.logger.warning("Consulta de entregas de esporotricose demorou %.2f s", duracao)
 
 
 @bp.route("/api/esporotricose/doentes/estoque", methods=["POST"])
 @login_required
 @nivel_min("operador")
 def api_criar_movimento_estoque():
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify({"erro": "Informe os dados do recebimento."}), 400
     try:
-        id_movimento = esporotricose_core.salvar_estoque_medicacao(bh.db_target(), request.json or {})
+        id_movimento = estoque_core.registrar_entrada(bh.db_target(), dados)
     except esporotricose_core.ValidationError as exc:
         return jsonify({"erro": str(exc)}), 400
-    return jsonify({"ok": True, "id_movimento": id_movimento, **esporotricose_core.estoque_medicacao(bh.db_target())}), 201
+    return jsonify({"ok": True, "id_movimento": id_movimento}), 201
 
 
-@bp.route("/api/esporotricose/doentes/estoque/<int:id_movimento>", methods=["PUT", "DELETE"])
+@bp.route("/api/esporotricose/doentes/estoque/entregas/<int:id_entrega>/confirmar", methods=["POST"])
 @login_required
 @nivel_min("operador")
-def api_doentes_estoque_item(id_movimento):
-    if request.method == "DELETE":
-        try:
-            esporotricose_core.excluir_estoque_medicacao(bh.db_target(), id_movimento)
-        except esporotricose_core.ValidationError as exc:
-            return jsonify({"erro": str(exc)}), 404
-        return jsonify({"ok": True})
+def api_confirmar_baixa(id_entrega):
     try:
-        dados = dict(request.json or {})
-        dados["id_movimento"] = id_movimento
-        esporotricose_core.salvar_estoque_medicacao(bh.db_target(), dados)
+        resultado = estoque_core.confirmar_baixa(bh.db_target(), id_entrega, _usuario_baixa())
     except esporotricose_core.ValidationError as exc:
         return jsonify({"erro": str(exc)}), 400
-    return jsonify({"ok": True, **esporotricose_core.estoque_medicacao(bh.db_target())})
-
-
-@bp.route("/api/esporotricose/doentes/estoque/automatico/<int:id_entrega>", methods=["PUT"])
-@login_required
-@nivel_min("operador")
-def api_doentes_estoque_automatico(id_entrega):
-    try:
-        esporotricose_core.salvar_observacao_movimento_automatico(
-            bh.db_target(), id_entrega, (request.json or {}).get("observacoes"),
-        )
-    except esporotricose_core.ValidationError as exc:
-        return jsonify({"erro": str(exc)}), 404
-    return jsonify({"ok": True, **esporotricose_core.estoque_medicacao(bh.db_target())})
+    return jsonify({"ok": True, **resultado})
 
 
 @bp.route("/api/esporotricose/doentes/<int:id_animal>")
@@ -940,7 +565,9 @@ def api_atualizar_receita_doente(id_receita):
 @nivel_min("operador")
 def api_salvar_entrega_doente(id_receita):
     try:
-        id_entrega = esporotricose_core.salvar_entrega_doente(bh.db_target(), id_receita, request.json or {})
+        id_entrega = esporotricose_core.salvar_entrega_doente(
+            bh.db_target(), id_receita, request.json or {}, exigir_abertura=True,
+        )
     except esporotricose_core.ValidationError as exc:
         return jsonify({"erro": str(exc)}), 400
     return jsonify({"ok": True, "id_entrega": id_entrega}), 201
@@ -1128,100 +755,6 @@ def baixar_todos_anexos_doente(id_animal):
     )
 
 
-@bp.route("/api/esporotricose/humanos/<int:id_paciente>/anexos", methods=["POST"])
-@login_required
-@nivel_min("admin")
-def api_salvar_anexos_humano(id_paciente):
-    if not humanos_core.obter_paciente(bh.db_target(), id_paciente):
-        return jsonify({"erro": "Paciente não encontrado."}), 404
-    arquivos = request.files.getlist("arquivos")
-    if not arquivos:
-        return jsonify({"erro": "Nenhum arquivo enviado."}), 400
-    validados = []
-    for arquivo in arquivos:
-        meta, erro = _validar_upload_anexo(arquivo)
-        if erro:
-            return jsonify({"erro": erro}), 400
-        validados.append((arquivo, meta))
-    destino = _humano_anexos_dir(id_paciente)
-    caminhos = []
-    metadados = []
-    try:
-        for arquivo, meta in validados:
-            anexo = _salvar_upload_anexo(arquivo, meta, destino)
-            caminhos.append(anexo["caminho"])
-            metadados.append({
-                "nome_original": anexo["nome_original"],
-                "nome_arquivo": anexo["nome_arquivo"],
-                "caminho_rel": str(anexo["caminho"].relative_to(_anexos_base_dir())).replace("\\", "/"),
-                "mime_type": anexo["mime_type"],
-                "tamanho": anexo["tamanho"],
-            })
-        ids = humanos_core.salvar_anexos(
-            bh.db_target(), id_paciente, metadados, _usuario_nome()
-        )
-    except AnexoImagemInvalida as exc:
-        _remover_caminhos(caminhos)
-        return jsonify({"erro": str(exc)}), 400
-    except Exception:
-        _remover_caminhos(caminhos)
-        current_app.logger.exception("Erro ao salvar anexo de paciente humano")
-        return jsonify({"erro": "Não foi possível salvar o anexo."}), 500
-    audit.registrar_evento(
-        bh.get_db,
-        "esporotricose_humano_anexo_incluido",
-        entidade="esporotricose_pacientes_humanos",
-        entidade_id=id_paciente,
-        detalhes={"quantidade": len(ids)},
-    )
-    return jsonify(humanos_core.obter_paciente(bh.db_target(), id_paciente)), 201
-
-
-@bp.route("/api/esporotricose/humanos/anexos/<int:id_anexo>", methods=["DELETE"])
-@login_required
-@nivel_min("admin")
-def api_excluir_anexo_humano(id_anexo):
-    try:
-        anexo = humanos_core.excluir_anexo(bh.db_target(), id_anexo)
-    except humanos_core.ValidationError as exc:
-        return jsonify({"erro": str(exc)}), 404
-    _remover_arquivos_anexos([anexo])
-    audit.registrar_evento(
-        bh.get_db,
-        "esporotricose_humano_anexo_excluido",
-        entidade="esporotricose_pacientes_humanos",
-        entidade_id=anexo.get("id_paciente"),
-        detalhes={"id_anexo": id_anexo},
-    )
-    return jsonify({"ok": True})
-
-
-@bp.route("/esporotricose/humanos/anexos/<int:id_anexo>/download")
-@login_required
-@nivel_min("admin")
-def baixar_anexo_humano(id_anexo):
-    anexo = humanos_core.obter_anexo(bh.db_target(), id_anexo)
-    if not anexo:
-        abort(404)
-    caminho = _path_anexo(anexo["caminho_rel"])
-    if not caminho.exists() or not caminho.is_file():
-        abort(404)
-    audit.registrar_evento(
-        bh.get_db,
-        "esporotricose_humano_anexo_baixado",
-        entidade="esporotricose_pacientes_humanos",
-        entidade_id=anexo.get("id_paciente"),
-        detalhes={"id_anexo": id_anexo},
-    )
-    return send_file(
-        caminho,
-        mimetype=anexo.get("mime_type") or None,
-        as_attachment=request.args.get("inline") != "1",
-        download_name=anexo["nome_original"],
-        max_age=0,
-    )
-
-
 def _anexos_base_dir():
     base = Path(current_app.config["ANEXOS_DIR"]).resolve()
     base.mkdir(parents=True, exist_ok=True)
@@ -1230,12 +763,6 @@ def _anexos_base_dir():
 
 def _doente_anexos_dir(id_animal):
     caminho = _anexos_base_dir() / "esporotricose_doentes" / str(id_animal).zfill(6)
-    caminho.mkdir(parents=True, exist_ok=True)
-    return caminho
-
-
-def _humano_anexos_dir(id_paciente):
-    caminho = _anexos_base_dir() / "esporotricose_humanos" / str(id_paciente).zfill(6)
     caminho.mkdir(parents=True, exist_ok=True)
     return caminho
 

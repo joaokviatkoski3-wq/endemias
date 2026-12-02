@@ -1,0 +1,107 @@
+from contextlib import closing
+import tempfile
+import unittest
+from pathlib import Path
+
+from app_core import db
+from app_core import esporotricose as core
+from app_core import esporotricose_estoque as estoque
+from scripts.abrir_estoque_esporotricose import abrir
+from scripts.reconciliar_entregas_zoomed import signatures, snapshot
+
+CORTE = "2026-12-02T10:00:00-03:00"
+
+
+def preparar_cenario(target):
+    with closing(db.connect(target)) as conn:
+        core.ensure_schema(conn)
+    animal = core.salvar_doente(target, {"nome": "Animal de teste", "tutor": "Tutor de teste"})
+    receita = core.salvar_receita_doente(target, animal, {"capsulas_total": 300})
+    entrega = core.salvar_entrega_doente(target, receita, {"quantidade": 30, "data_entrega": "2026-12-01"})
+    antiga = core.salvar_entrega_doente(target, receita, {"quantidade": 120, "fonte_medicacao": "Município"})
+    core.salvar_estoque_medicacao(target, {"tipo": "Entrada", "quantidade": 1800})
+    core.salvar_estoque_medicacao(target, {"tipo": "Sobra", "quantidade": 500})
+    with closing(db.connect(target)) as conn:
+        assinaturas = signatures(snapshot(conn))
+    plano = {
+        "corte": CORTE, "responsavel": "Equipe de teste", "zoomed_sha256": "hash-relatorio",
+        "saldos": {"SESA": 260, "Município": 270}, "assinaturas_vsatt": assinaturas,
+        "totais_zoomed": {"SESA": {"registros": 1, "capsulas": 30}, "Município": {"registros": 0, "capsulas": 0}},
+        "entregas": [{"referencia": "linha-1", "fonte": "SESA", "data": "2026-12-01",
+                      "quantidade": 30, "id_receita": receita, "id_entrega": entrega}],
+    }
+    return animal, receita, entrega, antiga, plano
+
+
+class EstoqueAberturaTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.target = str(Path(tmp.name) / "ensaio.db")
+        self.animal, self.receita, self.historica, self.legada, self.plano = preparar_cenario(self.target)
+
+    def abrir(self):
+        with closing(db.connect(self.target)) as conn, conn:
+            return abrir(conn, self.plano, "hash-do-plano", aplicar=True)
+
+    def resumo(self):
+        return {item["fonte"]: item for item in estoque.resumo(self.target)["fontes"]}
+
+    def entregar(self, fonte="SESA"):
+        return core.salvar_entrega_doente(self.target, self.receita, {
+            "quantidade": 30, "data_entrega": "2026-12-02", "fonte_medicacao": fonte, "baixa_zoomed": "Sim",
+        }, exigir_abertura=True)
+
+    def test_abertura_e_fluxo_30_capsulas(self):
+        self.assertFalse(estoque.resumo(self.target)["aberto"])
+        with self.assertRaisesRegex(core.ValidationError, "abertura"):
+            self.entregar()
+        self.assertEqual(self.abrir()["estado"], "aplicado")
+        for fonte, saldo in (("SESA", 260), ("Município", 270)):
+            item = self.resumo()[fonte]
+            self.assertEqual((item["entradas"], item["saidas"], item["saldo"]), (0, 0, saldo))
+        ficha = core.obter_doente(self.target, self.animal)
+        self.assertEqual([e["id_entrega"] for e in ficha["receitas"][0]["entregas"]], [self.historica])
+        self.assertEqual(estoque.extrato(self.target, "SESA")["quantidade_historica"], 30)
+
+        entrega = self.entregar()
+        self.assertEqual(self.resumo()["SESA"]["saldo"], 230)
+        self.assertEqual(self.resumo()["Município"]["saldo"], 270)
+        self.assertEqual(estoque.resumo(self.target)["pendentes"][0]["id_entrega"], entrega)
+        baixa = estoque.confirmar_baixa(self.target, entrega, "Operador")
+        repetida = estoque.confirmar_baixa(self.target, entrega, "Outro operador")
+        self.assertTrue(baixa["confirmada_agora"])
+        self.assertFalse(repetida["confirmada_agora"])
+        self.assertEqual(repetida["baixa_confirmada_por"], "Operador")
+        self.assertEqual(repetida["baixa_confirmada_em"], baixa["baixa_confirmada_em"])
+        self.assertEqual(estoque.resumo(self.target)["pendentes"], [])
+        self.assertEqual(self.resumo()["SESA"]["saldo"], 230)
+        self.assertEqual(self.abrir()["estado"], "ja_aplicado")
+        self.assertEqual(self.resumo()["SESA"]["saldo"], 230)
+
+    def test_lancamentos_por_fonte_e_protecao_do_historico(self):
+        self.abrir()
+        entrega = self.entregar("Município")
+        self.assertEqual(self.resumo()["Município"]["saldo"], 240)
+        estoque.registrar_entrada(self.target, {"data": "2026-12-02", "fonte": "Município",
+                                                "quantidade": 15, "referencia": "Recebimento de teste"})
+        self.assertEqual(self.resumo()["Município"]["saldo"], 255)
+        core.atualizar_entrega_doente(self.target, entrega, {"quantidade": 20})
+        self.assertEqual(self.resumo()["Município"]["saldo"], 265)
+        core.excluir_entrega_doente(self.target, entrega)
+        self.assertEqual(self.resumo()["Município"]["saldo"], 285)
+        with self.assertRaisesRegex(core.ValidationError, "ZooMed"):
+            core.excluir_entrega_doente(self.target, self.historica)
+        with self.assertRaisesRegex(core.ValidationError, "vinculadas"):
+            core.excluir_receita_doente(self.target, self.receita)
+
+    def test_previa_recusa_movimentacao_e_total_divergente(self):
+        with closing(db.connect(self.target)) as conn, conn:
+            self.assertEqual(abrir(conn, self.plano, "plano")["estado"], "validado")
+            self.plano["totais_zoomed"]["SESA"]["capsulas"] = 31
+            with self.assertRaisesRegex(ValueError, "totais"):
+                abrir(conn, self.plano, "plano")
+        core.salvar_estoque_medicacao(self.target, {"tipo": "Entrada", "quantidade": 1})
+        with self.assertRaisesRegex(ValueError, "mudaram"):
+            self.abrir()
+        self.assertFalse(estoque.resumo(self.target)["aberto"])

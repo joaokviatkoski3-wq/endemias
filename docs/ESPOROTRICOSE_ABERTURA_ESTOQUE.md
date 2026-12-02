@@ -1,0 +1,49 @@
+# Virada do estoque de Esporotricose
+
+A versão 2.39.0 reúne Visitas e Doentes. O estoque calcula o saldo por fonte a partir da abertura física. O histórico do ZooMed fica no extrato e nas receitas correspondentes.
+
+## Referência de 02/12/2026
+
+| Fonte | Contagem física informada | Entregas consultadas | Cápsulas entregues no ZooMed |
+|---|---:|---:|---:|
+| SESA | 260 | 62 | 1.900 |
+| Município | 270 | 29 | 870 |
+
+A referência deve ser atualizada no momento do corte. Uma diferença de 30 cápsulas SESA entre o ZooMed e o estado de baixa registrado no VSATT exige identificação da entrega exata. O estoque legado inclui 120 cápsulas do Município em entregas exclusivamente locais. O relatório municipal do ZooMed é a referência das saídas históricas. Use a contagem física no corte para a abertura.
+
+## Preparação
+
+1. Homologue a candidata com os saldos de teste. Em produção, mantenha a abertura e a atualização na mesma janela operacional.
+2. Pause os lançamentos e preserve um dump externo protegido do PostgreSQL, além do backup de anexos. Valide o catálogo e o acesso controlado às cópias. Registre a contagem por fonte, o responsável e a data e hora do corte com fuso.
+3. Aplique a migração aditiva 0055 conforme o fluxo oficial. Obtenha as assinaturas pós-migração com a consulta abaixo. Guarde o relatório ZooMed atualizado, as correspondências conferidas e o plano fora do repositório. Preserve as referências das linhas e mantenha cada linha legítima repetida como registro independente.
+4. Vincule cada linha ZooMed à receita confirmada e, quando já existir, ao ID da entrega VSATT. Use o número da entrega, a identificação do tutor, a data, a fonte e a quantidade. Quando a correspondência for ambígua, confirme com a equipe pela ficha antes de aplicar. O histórico preserva observações das entregas correspondentes.
+5. Preencha o plano privado com os campos descritos abaixo. Revise a prévia com os totais do ZooMed, a contagem física, as quantidades de registros arquivados e as assinaturas do VSATT.
+
+## Comandos no checkout da candidata
+
+Inventário em consulta somente leitura, após a migração de esquema:
+
+~~~powershell
+python scripts/abrir_estoque_esporotricose.py --database endemias --inventario
+~~~
+
+Prévia e aplicação usam o mesmo plano e o mesmo arquivo de origem. Ajuste os caminhos para os arquivos privados usados na virada.
+
+~~~powershell
+python scripts/abrir_estoque_esporotricose.py --database endemias --plano $plano --origem-zoomed $relatorio
+python scripts/abrir_estoque_esporotricose.py --database endemias --plano $plano --origem-zoomed $relatorio --aplicar --confirmar-banco endemias --backup $dump --pg-restore $pgRestore
+~~~
+
+O plano JSON contém:
+
+- corte em ISO 8601 com fuso e nome do responsável em responsavel.
+- saldos com as chaves Município e SESA e as quantidades físicas inteiras.
+- zoomed_sha256 do relatório, backup_sha256 do dump e assinaturas_vsatt do inventário.
+- totais_zoomed por fonte, com registros e capsulas conforme o relatório do corte.
+- entregas com referencia única da linha, fonte, data ISO, quantidade, id_receita confirmado e id_entrega para o registro existente. Omitir id_entrega somente quando a equipe confirmar que o registro ZooMed precisa ser incluído na receita indicada.
+
+A aplicação valida assinaturas e totais sob bloqueio e grava a abertura e o histórico em uma transação. Entregas ausentes da referência e movimentos manuais antigos saem da base operacional após a verificação do backup. Repetir o plano aplicado retorna ja_aplicado. O relatório original e o plano guardam as correspondências usadas.
+
+## Liberação
+
+Confira os saldos de abertura, entradas e saídas do período em zero, extratos históricos por fonte, fila vazia e amostras de fichas, receitas e anexos. Reative os lançamentos após a conferência. Um lançamento real na receita desconta o saldo e entra na fila. Quando a equipe registrar a entrega no ZooMed, Confirmar baixa no VSATT conclui a pendência e mantém o saldo.

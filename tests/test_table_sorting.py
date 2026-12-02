@@ -25,7 +25,6 @@ class TableSortingTests(unittest.TestCase):
             "esp-visitas-table",
             "esp-animais-table",
             "esp-doentes-table",
-            "doe-res-atencao-table",
             "esp-localidades-table",
         )
 

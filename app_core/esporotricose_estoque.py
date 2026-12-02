@@ -1,0 +1,153 @@
+"""Estoque de itraconazol a partir da abertura física conferida."""
+
+from contextlib import closing
+from datetime import date, datetime, timezone
+
+from app_core import db
+from app_core import esporotricose as core
+
+
+def _abrir_conexao(target):
+    conn = db.connect(target)
+    try:
+        core.ensure_schema(conn)
+    except Exception:
+        conn.close()
+        raise
+    return conn
+
+
+def _fonte(valor):
+    if valor not in core.FONTES_MEDICACAO:
+        raise core.ValidationError("Selecione Município ou SESA.")
+    return valor
+
+
+def resumo(target):
+    with closing(_abrir_conexao(target)) as conn:
+        if conn.backend == "postgresql":
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        else:
+            conn.execute("BEGIN")
+        fontes = [dict(row) for row in conn.execute(
+            """SELECT a.fonte_medicacao AS fonte, a.quantidade AS abertura, a.corte,
+                      COALESCE(i.quantidade, 0) AS entradas,
+                      COALESCE(e.quantidade, 0) AS saidas
+                 FROM esporotricose_estoque_abertura a
+            LEFT JOIN (
+                       SELECT fonte_medicacao, SUM(quantidade) AS quantidade
+                         FROM esporotricose_estoque_medicacao WHERE tipo='Entrada'
+                     GROUP BY fonte_medicacao
+                      ) i ON i.fonte_medicacao=a.fonte_medicacao
+            LEFT JOIN (
+                       SELECT fonte_medicacao, SUM(quantidade) AS quantidade
+                         FROM esporotricose_doentes_entregas WHERE estoque_novo=1
+                     GROUP BY fonte_medicacao
+                      ) e ON e.fonte_medicacao=a.fonte_medicacao
+             ORDER BY a.fonte_medicacao"""
+        )]
+        if len(fontes) != len(core.FONTES_MEDICACAO):
+            return {"aberto": False, "fontes": [], "pendentes": []}
+        for fonte in fontes:
+            fonte["saldo"] = fonte["abertura"] + fonte["entradas"] - fonte["saidas"]
+
+        pendentes = [db.serialize_row(row) for row in conn.execute(
+            """SELECT e.id_entrega, e.data_entrega AS data, e.fonte_medicacao AS fonte,
+                      e.quantidade, d.id_animal_doente, d.nome AS animal
+                 FROM esporotricose_doentes_entregas e
+                 JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
+                 JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
+                WHERE e.estoque_novo=1 AND e.baixa_zoomed='Não'
+             ORDER BY e.data_entrega, e.id_entrega"""
+        )]
+        return {"aberto": True, "fontes": fontes, "pendentes": pendentes}
+
+
+def extrato(target, fonte):
+    fonte = _fonte(fonte)
+    with closing(_abrir_conexao(target)) as conn:
+        abertura = conn.execute(
+            """SELECT quantidade, corte, responsavel
+                 FROM esporotricose_estoque_abertura WHERE fonte_medicacao=?""",
+            (fonte,),
+        ).fetchone()
+        if not abertura or not core.estoque_aberto(conn):
+            raise core.ValidationError("O estoque aguarda a abertura conferida.")
+        movimentos = [db.serialize_row(row) for row in conn.execute(
+            """SELECT data, quantidade, origem AS referencia, 'Entrada' AS tipo,
+                      NULL AS baixa_zoomed, NULL AS id_animal_doente
+                 FROM esporotricose_estoque_medicacao WHERE fonte_medicacao=? AND tipo='Entrada'
+                UNION ALL
+               SELECT e.data_entrega, e.quantidade, d.nome, 'Saída',
+                      e.baixa_zoomed, d.id_animal_doente
+                 FROM esporotricose_doentes_entregas e
+                 JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
+                 JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
+                WHERE e.fonte_medicacao=? AND e.estoque_novo=1
+             ORDER BY data DESC, tipo, referencia""",
+            (fonte, fonte),
+        )]
+        historico = [db.serialize_row(row) for row in conn.execute(
+            """SELECT e.data_entrega AS data, e.quantidade, d.nome AS animal, d.id_animal_doente
+                 FROM esporotricose_doentes_entregas e
+                 JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
+                 JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
+                WHERE e.fonte_medicacao=? AND e.estoque_novo=0
+             ORDER BY e.data_entrega DESC, e.id_entrega DESC""",
+            (fonte,),
+        )]
+        return {"abertura": dict(abertura), "movimentos": movimentos, "historico": historico,
+                "quantidade_historica": sum(item["quantidade"] for item in historico)}
+
+
+def registrar_entrada(target, dados):
+    fonte = _fonte(dados.get("fonte"))
+    referencia = str(dados.get("referencia") or "").strip()
+    quantidade = dados.get("quantidade")
+    if type(quantidade) is not int or not 0 < quantidade <= 2_147_483_647:
+        raise core.ValidationError("Informe uma quantidade inteira e positiva de cápsulas.")
+    if not referencia:
+        raise core.ValidationError("Informe a referência do recebimento.")
+    try:
+        dia = date.fromisoformat(dados.get("data") or "").isoformat()
+    except (ValueError, TypeError) as exc:
+        raise core.ValidationError("Informe a data do recebimento.") from exc
+    agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with closing(_abrir_conexao(target)) as conn, conn:
+        if not core.estoque_aberto(conn):
+            raise core.ValidationError("O estoque aguarda a abertura conferida.")
+        corte = conn.execute(
+            "SELECT corte FROM esporotricose_estoque_abertura WHERE fonte_medicacao=?", (fonte,)
+        ).fetchone()[0]
+        if dia < corte[:10]:
+            raise core.ValidationError("A entrada deve ser do período iniciado na abertura do estoque.")
+        return db.insert_and_get_id(
+            conn,
+            """INSERT INTO esporotricose_estoque_medicacao
+                         (data, tipo, quantidade, origem, fonte_medicacao, criado_em, atualizado_em)
+                 VALUES (?, 'Entrada', ?, ?, ?, ?, ?)""",
+            (dia, quantidade, referencia, fonte, agora, agora),
+            "id_movimento",
+        )
+
+
+def confirmar_baixa(target, id_entrega, usuario):
+    agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with closing(_abrir_conexao(target)) as conn, conn:
+        if not core.estoque_aberto(conn):
+            raise core.ValidationError("O estoque aguarda a abertura conferida.")
+        core._travar_escrita_entrega(conn)
+        atualizado = conn.execute(
+            """UPDATE esporotricose_doentes_entregas
+                  SET baixa_zoomed='Sim', baixa_confirmada_por=?, baixa_confirmada_em=?
+                WHERE id_entrega=? AND estoque_novo=1 AND baixa_zoomed='Não'""",
+            (usuario, agora, id_entrega),
+        )
+        entrega = conn.execute(
+            """SELECT baixa_zoomed, baixa_confirmada_por, baixa_confirmada_em
+                 FROM esporotricose_doentes_entregas WHERE id_entrega=? AND estoque_novo=1""",
+            (id_entrega,),
+        ).fetchone()
+        if entrega is None or entrega["baixa_zoomed"] != "Sim":
+            raise core.ValidationError("Entrega pendente do estoque atual não encontrada.")
+        return {**dict(entrega), "confirmada_agora": atualizado.rowcount == 1}

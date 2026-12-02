@@ -27,6 +27,7 @@ DOENTES_ANEXOS_TABLE = "esporotricose_doentes_anexos"
 DOENTES_ORIGENS_TABLE = "esporotricose_doentes_origens"
 DOENTES_STATUS_TABLE = "esporotricose_doentes_status"
 DOENTES_ESTOQUE_TABLE = "esporotricose_estoque_medicacao"
+ESTOQUE_ABERTURA_TABLE = "esporotricose_estoque_abertura"
 IMOVEIS_TABLE = "esporotricose_imoveis"
 VISITA_IMOVEIS_TABLE = "esporotricose_visita_imoveis"
 TELEFONE_KOBO_COLUNAS = (
@@ -441,6 +442,14 @@ def ensure_schema(conn):
         );
         CREATE INDEX IF NOT EXISTS idx_esporo_estoque_data ON esporotricose_estoque_medicacao(data);
         CREATE INDEX IF NOT EXISTS idx_esporo_estoque_tipo ON esporotricose_estoque_medicacao(tipo);
+        CREATE TABLE IF NOT EXISTS esporotricose_estoque_abertura (
+            fonte_medicacao TEXT PRIMARY KEY CHECK (fonte_medicacao IN ('Município', 'SESA')),
+            quantidade INTEGER NOT NULL CHECK (quantidade >= 0),
+            corte TEXT NOT NULL,
+            responsavel TEXT NOT NULL,
+            referencia_zoomed TEXT NOT NULL,
+            plano_sha256 TEXT NOT NULL
+        );
         """
     )
     _ensure_column(conn, DOENTES_TABLE, "especie", "TEXT")
@@ -452,6 +461,9 @@ def ensure_schema(conn):
     _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "baixa_zoomed", "TEXT NOT NULL DEFAULT 'Sim'")
     _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "fonte_medicacao", "TEXT NOT NULL DEFAULT 'SESA'")
     _ensure_column(conn, DOENTES_ESTOQUE_TABLE, "fonte_medicacao", "TEXT NOT NULL DEFAULT 'SESA'")
+    _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "estoque_novo", "INTEGER NOT NULL DEFAULT 0 CHECK (estoque_novo IN (0,1))")
+    _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "baixa_confirmada_por", "TEXT")
+    _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "baixa_confirmada_em", "TEXT")
     _ensure_column(conn, VISITAS_TABLE, "acs_presente", "INTEGER CHECK(acs_presente IN (0,1))")
     _ensure_column(conn, VISITAS_TABLE, "acs_nome", "TEXT")
     conn.execute(f"UPDATE {DOENTES_ENTREGAS_TABLE} SET fonte_medicacao='SESA' WHERE fonte_medicacao='Zoomed'")
@@ -1275,17 +1287,6 @@ def atualizar_visita(target, id_visita, dados):
                     )
                 else:
                     _inserir_agentes(conn, id_visita, dados["agentes_texto"])
-            mudou_endereco = any(
-                coluna in dados and str(dados[coluna] or "") != str(anterior[coluna] or "")
-                for coluna in ("localidade", "quarteirao", "logradouro", "numero")
-            )
-            if mudou_endereco:
-                vinculo = conn.execute(
-                    f"SELECT origem FROM {VISITA_IMOVEIS_TABLE} WHERE id_visita=?", (id_visita,)
-                ).fetchone()
-                if vinculo and vinculo["origem"] == "automatico":
-                    conn.execute(f"DELETE FROM {VISITA_IMOVEIS_TABLE} WHERE id_visita=?", (id_visita,))
-                    _vincular_visita_exatamente(conn, id_visita)
     finally:
         conn.close()
     return {"ok": True}
@@ -1653,6 +1654,10 @@ def listar_doentes(target, filtros=None):
         ensure_schema(conn)
         where = []
         params = []
+        for chave, operador in (("d_ini", ">="), ("d_fim", "<=")):
+            if dia := _date(filtros.get(chave)):
+                where.append(f"d.data_notificacao {operador} ?")
+                params.append(dia)
         busca = _text(filtros.get("busca"))
         status = _text(filtros.get("status"))
         especie = _text(filtros.get("especie"))
@@ -2019,11 +2024,18 @@ def salvar_observacao_movimento_automatico(target, id_entrega, observacoes):
 
 def listar_doentes_csv(target, filtros=None):
     filtros = filtros or {}
+    ids = None
+    if filtros.get("especie") or filtros.get("situacao_receita"):
+        ids = {row["id_animal_doente"] for row in listar_doentes(target, filtros)["registros"]}
     conn = db_core.connect(target)
     try:
         ensure_schema(conn)
         where = []
         params = []
+        for chave, operador in (("d_ini", ">="), ("d_fim", "<=")):
+            if dia := _date(filtros.get(chave)):
+                where.append(f"d.data_notificacao {operador} ?")
+                params.append(dia)
         busca = _text(filtros.get("busca"))
         status = _text(filtros.get("status"))
         localidade = _text(filtros.get("localidade"))
@@ -2151,6 +2163,8 @@ def listar_doentes_csv(target, filtros=None):
         rows = []
         for row in conn.execute(sql, params).fetchall():
             item = db_core.serialize_row(row)
+            if ids is not None and item["id_animal_doente"] not in ids:
+                continue
             pendentes = int(item.get("entregas_zoomed_pendentes") or 0)
             _resumir_baixa_doente(item)
             if baixa_zoomed == "Pendente" and pendentes == 0:
@@ -2186,6 +2200,7 @@ def obter_doente(target, id_animal_doente):
         if not row:
             return None
         animal = _doente_row(row)
+        animal["estoque_aberto"] = estoque_aberto(conn)
         receitas = []
         for receita in conn.execute(
             """SELECT * FROM esporotricose_doentes_receitas
@@ -2391,10 +2406,44 @@ def atualizar_receita_doente(target, id_receita, dados):
     return id_animal
 
 
-def salvar_entrega_doente(target, id_receita, dados):
+def estoque_aberto(conn):
+    return conn.execute(f"SELECT COUNT(*) FROM {ESTOQUE_ABERTURA_TABLE}").fetchone()[0] == len(FONTES_MEDICACAO)
+
+
+def _travar_escrita_entrega(conn):
+    # Serializa as operações que verificam estoque, receitas e entregas no mesmo banco.
+    if conn.backend == "postgresql":
+        conn.execute(f"LOCK TABLE {DOENTES_ENTREGAS_TABLE} IN SHARE ROW EXCLUSIVE MODE")
+    else:
+        conn.execute("BEGIN IMMEDIATE")
+
+
+def _entrega_preservada(conn, id_receita):
+    return estoque_aberto(conn) and conn.execute(
+        f"SELECT 1 FROM {DOENTES_ENTREGAS_TABLE} WHERE id_receita=? LIMIT 1", (id_receita,)
+    ).fetchone()
+
+
+def _validar_saida_periodo(conn, fonte, data_entrega, quantidade):
+    corte = conn.execute(
+        f"SELECT corte FROM {ESTOQUE_ABERTURA_TABLE} WHERE fonte_medicacao=?", (fonte,)
+    ).fetchone()[0]
+    if not data_entrega or data_entrega < corte[:10]:
+        raise ValidationError("Informe uma data de entrega a partir da abertura do estoque.")
+    if quantidade > 2_147_483_647:
+        raise ValidationError("A quantidade de cápsulas excede o limite permitido.")
+
+
+def _validar_entrega_editavel(conn, entrega):
+    if estoque_aberto(conn) and (not entrega["estoque_novo"] or entrega["baixa_zoomed"] == "Sim"):
+        raise ValidationError("Entrega já conferida no ZooMed. A correção exige conciliação do registro oficial.")
+
+
+def salvar_entrega_doente(target, id_receita, dados, *, exigir_abertura=False):
     conn = db_core.connect(target)
     try:
         ensure_schema(conn)
+        _travar_escrita_entrega(conn)
         receita = conn.execute(
             "SELECT id_animal_doente FROM esporotricose_doentes_receitas WHERE id_receita=?",
             (id_receita,),
@@ -2406,14 +2455,21 @@ def salvar_entrega_doente(target, id_receita, dados):
             raise ValidationError("Informe a quantidade de cápsulas.")
         fonte_medicacao = _fonte_medicacao(dados.get("fonte_medicacao"))
         data_entrega = _date(dados.get('data_entrega'))
-        baixa_zoomed = _baixa_zoomed_entrega(dados.get('baixa_zoomed'), fonte_medicacao, data_entrega)
+        aberto = estoque_aberto(conn)
+        if exigir_abertura and not aberto:
+            raise ValidationError("O estoque aguarda a abertura conferida.")
+        if aberto:
+            if dados.get("fonte_medicacao") not in FONTES_MEDICACAO:
+                raise ValidationError("Selecione a fonte da medicação.")
+            _validar_saida_periodo(conn, fonte_medicacao, data_entrega, quantidade)
+        baixa_zoomed = "Não" if aberto else _baixa_zoomed_entrega(dados.get('baixa_zoomed'), fonte_medicacao, data_entrega)
         agora = datetime.now().isoformat(timespec="seconds")
         id_entrega = db_core.insert_and_get_id(
             conn,
             """INSERT INTO esporotricose_doentes_entregas
-               (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao, observacoes, criado_em)
-               VALUES (?,?,?,?,?,?,?)""",
-            (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao, _text(dados.get("observacoes")), agora),
+               (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao, observacoes, criado_em, estoque_novo)
+               VALUES (?,?,?,?,?,?,?,?)""",
+            (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao, _text(dados.get("observacoes")), agora, int(aberto)),
             "id_entrega",
         )
         conn.execute(
@@ -2430,6 +2486,7 @@ def atualizar_entrega_doente(target, id_entrega, dados):
     conn = db_core.connect(target)
     try:
         ensure_schema(conn)
+        _travar_escrita_entrega(conn)
         row = conn.execute(
             """SELECT e.*, r.id_animal_doente
                  FROM esporotricose_doentes_entregas e
@@ -2439,13 +2496,18 @@ def atualizar_entrega_doente(target, id_entrega, dados):
         ).fetchone()
         if not row:
             raise ValidationError("Entrega não encontrada.")
+        _validar_entrega_editavel(conn, row)
         quantidade = _int(dados.get("quantidade"))
         if not quantidade or quantidade <= 0:
             raise ValidationError("Informe a quantidade de cápsulas.")
         fonte_medicacao = _fonte_medicacao(dados.get("fonte_medicacao", row['fonte_medicacao']))
         data_entrega = _date(dados.get('data_entrega', row['data_entrega']))
         dia_regra = data_entrega or str(row['criado_em'] or '')[:10] or None
-        baixa_zoomed = _baixa_zoomed_entrega(dados.get('baixa_zoomed', row['baixa_zoomed']), fonte_medicacao, dia_regra)
+        if row["estoque_novo"]:
+            _validar_saida_periodo(conn, fonte_medicacao, data_entrega, quantidade)
+        baixa_zoomed = row["baixa_zoomed"] if row["estoque_novo"] else _baixa_zoomed_entrega(
+            dados.get("baixa_zoomed", row["baixa_zoomed"]), fonte_medicacao, dia_regra,
+        )
         conn.execute(
             """UPDATE esporotricose_doentes_entregas
                   SET quantidade=?, data_entrega=?, baixa_zoomed=?, fonte_medicacao=?, observacoes=?
@@ -2472,6 +2534,7 @@ def excluir_doente(target, id_animal_doente):
     conn = db_core.connect(target)
     try:
         ensure_schema(conn)
+        _travar_escrita_entrega(conn)
         animal = conn.execute(
             f"SELECT * FROM {DOENTES_TABLE} WHERE id_animal_doente=?",
             (id_animal_doente,),
@@ -2487,6 +2550,8 @@ def excluir_doente(target, id_animal_doente):
             (id_animal_doente,),
         ).fetchall()
         receita_ids = [row["id_receita"] for row in receitas]
+        if any(_entrega_preservada(conn, receita) for receita in receita_ids):
+            raise ValidationError("O cadastro tem entregas vinculadas. Preserve a ficha e atualize sua situação.")
         if receita_ids:
             placeholders = ",".join("?" for _ in receita_ids)
             conn.execute(
@@ -2521,12 +2586,15 @@ def excluir_receita_doente(target, id_receita):
     conn = db_core.connect(target)
     try:
         ensure_schema(conn)
+        _travar_escrita_entrega(conn)
         row = conn.execute(
             f"SELECT id_animal_doente FROM {DOENTES_RECEITAS_TABLE} WHERE id_receita=?",
             (id_receita,),
         ).fetchone()
         if not row:
             raise ValidationError("Receita não encontrada.")
+        if _entrega_preservada(conn, id_receita):
+            raise ValidationError("A receita tem entregas vinculadas. Preserve a receita no histórico.")
         id_animal_doente = row["id_animal_doente"]
         conn.execute(
             f"DELETE FROM {DOENTES_RECEITAS_TABLE} WHERE id_receita=?",
@@ -2546,8 +2614,9 @@ def excluir_entrega_doente(target, id_entrega):
     conn = db_core.connect(target)
     try:
         ensure_schema(conn)
+        _travar_escrita_entrega(conn)
         entrega = conn.execute(
-            """SELECT e.quantidade, e.fonte_medicacao, r.id_animal_doente
+            """SELECT e.quantidade, e.fonte_medicacao, e.baixa_zoomed, e.estoque_novo, r.id_animal_doente
                  FROM esporotricose_doentes_entregas e
                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
                 WHERE e.id_entrega=?""",
@@ -2555,6 +2624,7 @@ def excluir_entrega_doente(target, id_entrega):
         ).fetchone()
         if not entrega:
             raise ValidationError("Entrega não encontrada.")
+        _validar_entrega_editavel(conn, entrega)
         excluida = conn.execute(
             "DELETE FROM esporotricose_doentes_entregas WHERE id_entrega=?", (id_entrega,)
         )
@@ -3927,10 +3997,7 @@ def _inserir_visita(conn, visita, agora_iso):
             visita.get("arquivo_origem"), visita.get("submission_time"), agora_iso,
         ),
     )
-    inserida = cur.rowcount > 0
-    if inserida:
-        _vincular_visita_exatamente(conn, visita["id_visita"])
-    return inserida
+    return cur.rowcount > 0
 
 
 def _sincronizar_acs_visita(conn, visita):

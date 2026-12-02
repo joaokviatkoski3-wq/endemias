@@ -3,16 +3,6 @@
 {% block page_title %}Esporotricose{% endblock %}
 
 {% block extra_css %}<style>
-.esporo-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
-.esporo-kpi { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); }
-.esporo-kpi-label { font-size:10px; color:var(--text3); font-weight:800; text-transform:uppercase; letter-spacing:.4px; }
-.esporo-kpi-value { font-size:26px; color:var(--brand); font-weight:800; line-height:1.1; margin-top:4px; font-variant-numeric:tabular-nums; }
-.esporo-layout { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(320px,.8fr); gap:14px; }
-.esporo-local-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:8px; }
-.esporo-local-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; background:var(--surface2); border-radius:var(--radius-sm); color:var(--text2); font-size:12px; }
-.esporo-local-item strong { color:var(--text); }
-.esporo-badge { display:inline-flex; align-items:center; justify-content:center; min-width:26px; padding:2px 8px; border-radius:999px; background:var(--brand-xs); color:var(--brand); font-weight:800; font-size:12px; }
-.esporo-badge.warn { background:rgba(245,158,11,.14); color:#b45309; }
 .esporo-animal-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin-bottom:12px; }
 .esporo-tag { display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:800; background:var(--surface2); color:var(--text2); white-space:nowrap; }
 .esporo-tag.good { background:rgba(34,197,94,.13); color:#15803d; }
@@ -42,66 +32,24 @@
 #esp-doentes-tabs { display:none; }
 .esporo-pane { display:none; }
 .esporo-pane.active { display:block; }
-.esporo-doentes-resumo-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-.esporo-doentes-resumo-grid .full { grid-column:1 / -1; }
-.esporo-summary-list { display:grid; gap:8px; }
-.esporo-summary-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface2); }
-.esporo-summary-row strong { color:var(--text); }
-.esporo-capsulas { min-width:150px; }
-.esporo-capsulas strong { color:var(--brand); font-size:14px; }
-.esporo-capsulas .warn { color:#b45309; }
-.esporo-estoque-grid { display:grid; grid-template-columns:minmax(0,1fr) 390px; gap:14px; align-items:start; }
-.esporo-estoque-grid > .chart-card { min-width:0; }
-#esp-tab-doentes-estoque .esporo-doentes-kpis { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
-.esporo-estoque-subtitulo { font-size:15px; margin:20px 0 8px; }
-.esporo-estoque-entregas { margin:20px 0; }
-.esporo-estoque-entregas p { margin:0 0 12px; }
-.esporo-kpi-total { border-top:3px solid var(--brand); }
-.esporo-estoque-form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
-.esporo-estoque-form .wide { grid-column:span 2; }
-.esporo-estoque-form .full { grid-column:1 / -1; }
-.esporo-estoque-table input,.esporo-estoque-table select{min-width:110px;}
-#ent-controle-table .ent-ordenar {
-  display:inline-flex; align-items:center; gap:6px; padding:4px 0;
-  border:0; background:transparent; color:inherit; font:inherit; cursor:pointer;
-}
-#ent-controle-table .ent-ordenar:hover { text-decoration:underline; }
-#ent-controle-table .ent-ordenar:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
-.esporo-estoque-alert { border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px; background:var(--surface2); margin-bottom:8px; }
-.esporo-estoque-alert strong{display:block;color:var(--text);margin-bottom:3px;}
-.esporo-chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-.esporo-chart-grid .full { grid-column:1 / -1; }
-.esporo-mini-filter { margin-bottom:14px; }
 .esporo-filter-actions { display:flex; justify-content:flex-end; align-items:flex-end; }
-.esporo-doentes-layout { display:grid; grid-template-columns:minmax(0,1fr) 390px; gap:14px; align-items:start; }
-.esporo-imoveis-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:14px; }
-.esporo-imovel-panel { position:sticky; top:12px; max-height:calc(100vh - 28px); overflow:auto; }
-.esporo-imovel-visita { padding:10px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface2); }
-.esporo-imovel-visita-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:5px; }
-.esporo-imovel-visita-detalhes { display:grid; gap:3px; color:var(--text2); font-size:12px; }
-.esporo-pagination { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:12px; }
-.esporo-pagination-info { color:var(--text3); font-size:12px; font-weight:700; min-width:112px; text-align:center; }
-#esp-imoveis-body tr.selected-row td { background:var(--brand-xs) !important; }
-.esporo-doentes-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:12px; }
-.esporo-status-kpis-title { font-size:10px; color:var(--text3); font-weight:800; text-transform:uppercase; letter-spacing:.4px; margin:4px 0 8px; }
-.esporo-doentes-status-kpis { margin-top:-4px; }
-.esporo-kpi .esporo-kpi-value.status-tratamento { color:#0369a1; }
-.esporo-kpi .esporo-kpi-value.status-finalizado { color:#0f766e; }
-.esporo-kpi .esporo-kpi-value.status-faleceu { color:#334155; }
-.esporo-kpi .esporo-kpi-value.status-nao-esporo { color:#b91c1c; }
-.esporo-kpi .esporo-kpi-value.status-docs { color:#92400e; }
-.esporo-kpi .esporo-kpi-value.status-medicacao { color:#6d28d9; }
-.esporo-kpi .esporo-kpi-value.status-disponivel { color:#166534; }
-.esporo-kpi .esporo-kpi-value.status-outro { color:#475569; }
-.esporo-doente-actions { display:flex; flex-wrap:wrap; gap:6px; }
-.esporo-doente-panel { position:sticky; top:12px; }
-.esporo-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.esporo-form-grid .full { grid-column:1 / -1; }
-.esporo-receita-card { border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px; background:var(--surface2); margin-top:8px; }
-.esporo-receita-edit { display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
-.esporo-receita-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
-.esporo-entrega-list { display:grid; gap:6px; margin-top:6px; }
-.esporo-entrega { padding:3px 7px; border-radius:999px; background:var(--brand-xs); color:var(--brand); font-size:11px; font-weight:800; }
+.esporo-doente-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.esporo-more-filters { margin-bottom:12px; }
+.esporo-pane .esporo-filter-actions + .table-scroll { margin-top:10px; }
+.esporo-more-filters summary { cursor:pointer; font-weight:700; width:fit-content; }
+.esporo-more-filters .esporo-animal-filters { margin:10px 0 0; }
+.esporo-stock-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:12px; }
+.esporo-stock-card h3 { margin:0; font-size:1rem; }
+.esporo-stock-card dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0; }
+.esporo-stock-card dt { color:var(--text2); font-size:.8rem; }
+.esporo-stock-card dd { margin:3px 0 0; font-size:1.4rem; font-weight:800; font-variant-numeric:tabular-nums; }
+.esporo-stock-saldo { color:var(--brand); }
+.esporo-stock-negativo { color:var(--danger,#b91c1c); }
+.esporo-stock-block { margin-top:12px; }
+.esporo-stock-block summary { cursor:pointer; font-weight:700; }
+.esporo-stock-block form { margin-top:12px; }
+.esporo-stock-block details { margin-top:12px; }
+.esporo-stock-extrato { scroll-margin-top:88px; }
 .esporo-multi-select { display:none; }
 .esporo-multi-picker { position:relative; }
 .esporo-multi-trigger { width:100%; min-height:38px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface2); color:var(--text); font:inherit; font-size:12px; cursor:pointer; }
@@ -126,48 +74,30 @@
 .esporo-busca-item-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; }
 .esporo-busca-item-observacoes { margin-top:5px; color:var(--text2); font-size:12px; white-space:pre-wrap; }
 .esporo-doente-origin-action { display:flex; align-items:center; justify-content:flex-end; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--border); }
-.esporo-anexos { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:10px; margin-top:10px; }
-.esporo-anexo { min-width:0; overflow:hidden; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
-.esporo-anexo-preview { position:relative; display:flex; height:112px; align-items:center; justify-content:center; overflow:hidden; background:var(--surface2); border-bottom:1px solid var(--border); }
-.esporo-anexo-preview img { width:100%; height:100%; object-fit:cover; display:block; }
-.esporo-anexo-fallback { display:none; width:100%; height:100%; place-items:center; color:var(--text3); font-size:13px; font-weight:900; }
-.esporo-anexo-info { padding:8px 9px; }
-.esporo-anexo-nome { overflow:hidden; color:var(--text); font-size:12px; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
-.esporo-anexo-acoes { display:flex; justify-content:space-between; gap:6px; margin-top:7px; }
-@media(max-width:980px) { .esporo-chart-grid,.esporo-doentes-resumo-grid { grid-template-columns:1fr; } .esporo-doentes-resumo-grid .full { grid-column:auto; } }
-@media(max-width:980px) { .esporo-layout { grid-template-columns:1fr; } }
-@media(max-width:1100px) { .esporo-doentes-layout,.esporo-imoveis-actions { grid-template-columns:1fr; } .esporo-doente-panel,.esporo-imovel-panel { position:static; max-height:none; overflow:visible; } }
-@media(max-width:1050px) { .esporo-estoque-grid { grid-template-columns:1fr; } .esporo-estoque-form { grid-template-columns:1fr; } .esporo-estoque-form .wide,.esporo-estoque-form .full{grid-column:auto;} }
 </style>{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <h1><span class="icon"><img src="/static/icons/pets.svg" alt="" class="icon-svg"></span> Esporotricose</h1>
-  <div class="sub">Visitas domiciliares para coleta de dados sobre moradores e animais</div>
 </div>
 
-<div class="esporo-tabbar esporo-main-tabs" aria-label="Areas de esporotricose">
+<div class="esporo-tabbar esporo-main-tabs" aria-label="Áreas da Esporotricose">
   <button class="esporo-tab-btn active" type="button" data-esp-main="visitas" onclick="openEspMain('visitas', this)"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Visitas</button>
   <button class="esporo-tab-btn" type="button" data-esp-main="doentes" onclick="openEspMain('doentes', this)"><img src="/static/icons/gato_doente.svg" alt="" class="icon-svg"> Doentes</button>
-  {% if is_admin %}<a class="esporo-tab-btn" href="/esporotricose/humanos"><img src="/static/icons/usuarios.svg" alt="" class="icon-svg"> Casos humanos</a>{% endif %}
 </div>
 
 <div class="esporo-tabbar esporo-subtabs" id="esp-visitas-tabs" aria-label="Abas de visitas de esporotricose">
-  <button class="esporo-tab-btn active" type="button" onclick="openEspTab('esp-tab-dashboard', this)"><img src="/static/icons/grafico_linha.svg" alt="" class="icon-svg"> Dashboard</button>
-  <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-visitas', this)"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Visitas</button>
-  <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-imoveis', this)"><img src="/static/icons/casas.svg" alt="" class="icon-svg"> Histórico por imóvel</button>
+  <button class="esporo-tab-btn active" type="button" onclick="openEspTab('esp-tab-visitas', this)"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Registros</button>
   <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-animais', this)"><img src="/static/icons/pets.svg" alt="" class="icon-svg"> Animais</button>
   <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-localidades', this)"><img src="/static/icons/mapa.svg" alt="" class="icon-svg"> Localidades</button>
 </div>
 
 <div class="esporo-tabbar esporo-subtabs" id="esp-doentes-tabs" aria-label="Abas de animais doentes">
   <button class="esporo-tab-btn active" type="button" onclick="openEspTab('esp-tab-doentes', this)"><img src="/static/icons/gato_doente.svg" alt="" class="icon-svg"> Lista</button>
-  <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-doentes-resumo', this)"><img src="/static/icons/grafico_barra.svg" alt="" class="icon-svg"> Resumo</button>
-  <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-doentes-entregas', this)"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Entregas por fonte</button>
-  <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-doentes-estoque', this)"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Estoque medicação</button>
+  <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-doentes-estoque', this)"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Estoque</button>
 </div>
 
-<section class="esporo-pane" id="esp-tab-visitas" data-esp-area="visitas">
+<section class="esporo-pane active" id="esp-tab-visitas" data-esp-area="visitas">
   <div class="chart-card">
     <div class="chart-hd">
       <div class="chart-title"><img src="/static/icons/casas.svg" alt="" class="icon-svg"> Imóveis visitados</div>
@@ -184,62 +114,22 @@
       <div class="f-g"><label>Data inicial</label><input type="date" id="vis-d-ini" value="{{ d_ini }}"></div>
       <div class="f-g"><label>Data final</label><input type="date" id="vis-d-fim" value="{{ d_fim }}"></div>
       <div class="f-g"><label>Localidade</label><select id="vis-localidade"><option value="">Todas</option>{% for loc in localidades %}<option value="{{ loc.nome }}">{{ loc.nome }}</option>{% endfor %}</select></div>
+    </div>
+    <details class="esporo-more-filters">
+      <summary>Mais filtros</summary>
+      <div class="esporo-animal-filters">
       <div class="f-g"><label>Agente</label><select id="vis-agente"><option value="">Todos</option>{% for agente in agentes %}<option value="{{ agente.nome }}">{{ agente.nome }}</option>{% endfor %}</select></div>
       <div class="f-g"><label>ACS acompanhante</label><select id="vis-acs" multiple data-multi-picker data-placeholder="Todos os ACS" data-search-placeholder="Buscar ACS">{% for item in acs %}<option value="{{ item.codigo }}">{{ item.nome }}</option>{% endfor %}</select></div>
       <div class="f-g"><label>Situação</label><select id="vis-visita"><option value="">Todas</option><option value="Normal">Normal</option><option value="Fechado">Fechado</option><option value="Recusa">Recusa</option><option value="Recuperado">Recuperado</option></select></div>
+      </div>
+    </details>
       <div class="esporo-filter-actions"><button class="btn btn-primary" type="button" onclick="carregarEspVisitas()"><img src="/static/icons/busca.svg" alt="" class="icon-svg"> Buscar</button></div>
-    </div>
     <div class="table-scroll">
       <table id="esp-visitas-table" data-sortable-table>
         <thead><tr><th data-sort-type="date">Data</th><th data-sort-type="text">Hora</th><th data-sort-type="text">Agentes</th><th data-sort-type="text">Localidade</th><th data-sort-type="text">Q.</th><th data-sort-type="text">Tipo</th><th data-sort-type="text">Endereço</th><th data-sort-type="text">Morador</th><th data-sort-type="text">Telefone</th><th data-sort-type="text">Visita</th><th data-sort-type="number">Animais</th><th data-sort-type="text">Cad. Animal</th><th data-sort-type="text">ACS acompanhante</th><th>Ações</th></tr></thead>
         <tbody id="esp-visitas-body"></tbody>
       </table>
     </div>
-  </div>
-</section>
-
-<section class="esporo-pane" id="esp-tab-imoveis" data-esp-area="visitas">
-  {% if is_admin %}
-  <div class="esporo-imoveis-actions">
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/atualizar.svg" alt="" class="icon-svg"> Vínculos exatos pendentes</div></div>
-      <p class="muted">Usa somente localidade, quarteirão, rua e número completos. Não altera o texto original da visita.</p>
-      <div class="esporo-filter-actions" style="justify-content:flex-start;gap:8px;"><button class="btn btn-outline" type="button" onclick="preverEspImoveis()">Gerar prévia</button><button class="btn btn-primary" type="button" id="esp-imoveis-vincular-exatos" onclick="vincularEspImoveisExatos()" disabled>Vincular correspondências exatas</button></div>
-      <div id="esp-imoveis-previa" class="esporo-summary-list" style="margin-top:12px;"><div class="muted">A prévia não grava dados.</div></div>
-    </div>
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/editar.svg" alt="" class="icon-svg"> Possíveis vínculos</div></div>
-      <p class="muted">Sugestões semelhantes nunca são vinculadas automaticamente. Selecione duas visitas e confirme apenas quando forem o mesmo imóvel.</p>
-      <div id="esp-imoveis-sugestoes" class="esporo-summary-list"><div class="muted">Gere a prévia para ver sugestões.</div></div>
-      <div class="esporo-filter-actions" style="justify-content:flex-start;margin-top:10px;"><button class="btn btn-outline" type="button" id="esp-imoveis-vincular-manual" onclick="vincularEspImoveisManual()" disabled>Vincular visitas selecionadas</button></div>
-    </div>
-  </div>
-  {% endif %}
-  <div class="esporo-doentes-layout">
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/casas.svg" alt="" class="icon-svg"> Imóveis acompanhados</div><span class="table-info" id="esp-imoveis-info"></span></div>
-      <div class="esporo-animal-filters">
-        <div class="f-g"><label>Pesquisar</label><input type="search" id="esp-imoveis-busca" placeholder="Rua, número, morador, situação..."></div>
-        <div class="f-g"><label>Data inicial</label><input type="date" id="esp-imoveis-d-ini"></div>
-        <div class="f-g"><label>Data final</label><input type="date" id="esp-imoveis-d-fim"></div>
-        <div class="f-g"><label>Localidade</label><select id="esp-imoveis-localidade"><option value="">Todas</option>{% for loc in localidades %}<option value="{{ loc.nome }}">{{ loc.nome }}</option>{% endfor %}</select></div>
-        <div class="f-g"><label>Quarteirão</label><input type="text" id="esp-imoveis-quarteirao" inputmode="numeric" placeholder="Ex.: 1405"></div>
-        <div class="f-g"><label>Situação</label><select id="esp-imoveis-visita"><option value="">Todas</option><option value="Normal">Normal</option><option value="Fechado">Fechado</option><option value="Recusa">Recusa</option><option value="Recuperado">Recuperado</option></select></div>
-        <div class="f-g"><label>Agente</label><select id="esp-imoveis-agente"><option value="">Todos</option>{% for agente in agentes %}<option value="{{ agente.nome }}">{{ agente.nome }}</option>{% endfor %}</select></div>
-        <div class="f-g"><label>Tipo do imóvel</label><input type="search" id="esp-imoveis-tipo-imovel" placeholder="Ex.: Residência"></div>
-        <div class="f-g"><label>Por página</label><select id="esp-imoveis-por-pagina"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select></div>
-        <div class="esporo-filter-actions" style="gap:8px;"><button class="btn btn-outline" type="button" onclick="limparFiltrosEspImoveis()">Limpar</button><button class="btn btn-primary" type="button" onclick="carregarEspImoveis(1)"><img src="/static/icons/busca.svg" alt="" class="icon-svg"> Buscar</button></div>
-      </div>
-      <div class="table-scroll"><table id="esp-imoveis-table" data-sortable-table>
-        <thead><tr><th>Localidade</th><th>Q.</th><th>Rua / número</th><th>Visitas</th><th>Animais</th><th>Primeira</th><th>Última</th><th>Última situação</th><th></th></tr></thead>
-        <tbody id="esp-imoveis-body"><tr><td colspan="9" class="empty-inline">Carregue os imóveis acompanhados.</td></tr></tbody>
-      </table></div>
-      <div class="esporo-pagination"><button type="button" class="btn btn-outline btn-sm" id="esp-imoveis-anterior" onclick="mudarPaginaEspImoveis(-1)" disabled>← Anterior</button><span class="esporo-pagination-info" id="esp-imoveis-paginacao">Página 0 de 0</span><button type="button" class="btn btn-outline btn-sm" id="esp-imoveis-proxima" onclick="mudarPaginaEspImoveis(1)" disabled>Próxima →</button></div>
-    </div>
-    <aside class="chart-card esporo-imovel-panel">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Histórico do imóvel</div></div>
-      <div id="esp-imovel-detalhe" class="esporo-summary-list"><div class="muted">Selecione um imóvel para consultar suas visitas, tutores e animais.</div></div>
-    </aside>
   </div>
 </section>
 
@@ -272,6 +162,10 @@
           <option value="Desconhecido">Desconhecido</option>
         </select>
       </div>
+    </div>
+    <details class="esporo-more-filters">
+      <summary>Mais filtros</summary>
+      <div class="esporo-animal-filters">
       <div class="f-g">
         <label>Vacinado</label>
         <select id="esp-animal-vacinado" class="esporo-multi-select" multiple onchange="carregarEspAnimais()">
@@ -322,11 +216,12 @@
           <option value="Ambiente não informado">Ambiente não informado</option>
         </select>
       </div>
+      </div>
+    </details>
       <div class="esporo-filter-actions">
         <button class="btn btn-outline" type="button" onclick="imprimirEspAnimais()"><img src="/static/icons/imprimir.svg" alt="" class="icon-svg"> Imprimir</button>
         <button class="btn btn-primary" type="button" onclick="carregarEspAnimais()"><img src="/static/icons/busca.svg" alt="" class="icon-svg"> Buscar</button>
       </div>
-    </div>
     <div class="table-scroll">
       <table id="esp-animais-table" data-sortable-table>
         <thead>
@@ -342,249 +237,53 @@
 </section>
 
 <section class="esporo-pane" id="esp-tab-doentes" data-esp-area="doentes">
-  <div class="esporo-doentes-kpis">
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Doentes</div><div class="esporo-kpi-value" id="doe-kpi-total">0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Em tratamento</div><div class="esporo-kpi-value" id="doe-kpi-tratamento">0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Medicação disponível</div><div class="esporo-kpi-value" id="doe-kpi-medicacao">0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Receitas</div><div class="esporo-kpi-value" id="doe-kpi-receitas">0</div></div>
-  </div>
-  <div class="esporo-doentes-kpis esporo-doentes-status-kpis" id="doe-status-kpis"></div>
   <div class="chart-card">
-      <div class="chart-hd">
-        <div class="chart-title"><img src="/static/icons/gato_doente.svg" alt="" class="icon-svg"> Animais doentes</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <span class="table-info" id="esp-doentes-info"></span>
-          <a class="btn btn-primary btn-sm" href="/esporotricose/doentes/novo"><img src="/static/icons/mais.svg" alt="" class="icon-svg"> Novo paciente</a>
-        </div>
+    <div class="chart-hd">
+      <h2 class="chart-title">Animais doentes</h2>
+      <div class="esporo-doente-actions">
+        <a class="btn btn-outline btn-sm" id="esp-export-doentes" href="/esporotricose/doentes/casos.csv">Baixar CSV</a>
+        {% if pode_operar %}<a class="btn btn-primary btn-sm" href="/esporotricose/doentes/novo">Novo paciente</a>{% endif %}
       </div>
+    </div>
+    <form id="esp-doentes-filtros">
       <div class="esporo-animal-filters">
-        <div class="f-g"><label>Pesquisa</label><input type="search" id="doe-busca" placeholder="Tutor, animal, CPF, telefone, SINAN..."></div>
-        <div class="f-g"><label>Status</label><select id="doe-status"><option value="">Todos</option></select></div>
-        <div class="f-g"><label>Espécie</label><select id="doe-especie"><option value="">Todas</option><option value="Gato">Gato</option><option value="Cão">Cão</option><option value="Outros">Outros</option></select></div>
-        <div class="f-g"><label>Localidade</label><select id="doe-localidade"><option value="">Todas</option>{% for loc in localidades %}<option value="{{ loc.nome }}">{{ loc.nome }}</option>{% endfor %}</select></div>
-        <div class="f-g"><label>Bloqueio</label><select id="doe-bloqueio-filtro"><option value="">Todos</option><option value="Realizado">Realizado</option><option value="Não realizado">Não realizado</option><option value="Não necessário">Não necessário</option></select></div>
-        <div class="f-g"><label>Pedido Zoomed</label><select id="doe-pedido-zoomed-filtro"><option value="">Todos</option><option value="Sim">Sim</option><option value="Não">Não</option></select></div>
-        <div class="f-g"><label>Situação da receita</label><select id="doe-situacao-receita"><option value="">Todas</option><option value="pendente">Receita pendente</option><option value="regular">Com receita, sem pendência</option><option value="sem_receita">Sem receita cadastrada</option></select></div>
-        <div class="f-g"><label>Baixa ZooMed</label><select id="doe-baixa-zoomed-filtro"><option value="">Todas</option><option value="Pendente">Pendente</option><option value="Sim">Registrada</option><option value="Não se aplica">Não se aplica</option></select></div>
-        <div class="esporo-filter-actions"><button class="btn btn-primary" type="button" onclick="carregarEspDoentes()"><img src="/static/icons/busca.svg" alt="" class="icon-svg"> Buscar</button></div>
+        <div class="f-g"><label for="doe-busca">Pesquisa</label><input type="search" id="doe-busca" placeholder="Tutor, animal, CPF, telefone, SINAN..."></div>
+        <div class="f-g"><label for="doe-status">Status</label><select id="doe-status"><option value="">Todos</option></select></div>
+        <div class="f-g"><label for="doe-localidade">Localidade</label><select id="doe-localidade"><option value="">Todas</option>{% for loc in localidades %}<option value="{{ loc.nome }}">{{ loc.nome }}</option>{% endfor %}</select></div>
       </div>
-      <div class="table-scroll">
-        <table id="esp-doentes-table" data-sortable-table>
-          <thead><tr><th data-sort-type="text">Animal</th><th data-sort-type="date">Data</th><th data-sort-type="text">Espécie</th><th data-sort-type="text">Tutor</th><th data-sort-type="text">Endereço</th><th data-sort-type="text">Status</th><th data-sort-type="number" data-sort-label="cápsulas entregues">Cápsulas</th><th data-sort-type="date" data-sort-label="data exibida no tratamento">Tratamento</th><th data-sort-type="text">Bloqueio</th><th data-sort-type="text">Pedido Zoomed</th><th data-sort-type="number" data-sort-label="baixas pendentes no Zoomed">Baixa Zoomed</th><th>Ações</th></tr></thead>
-          <tbody id="esp-doentes-body"></tbody>
-        </table>
+      <details id="esp-filtros-adicionais" class="esporo-more-filters">
+        <summary>Mais filtros</summary>
+        <div class="esporo-animal-filters">
+          <div class="f-g"><label for="doe-d-ini">Notificação a partir de</label><input type="date" id="doe-d-ini"></div>
+          <div class="f-g"><label for="doe-d-fim">Notificação até</label><input type="date" id="doe-d-fim"></div>
+          <div class="f-g"><label for="doe-especie">Espécie</label><select id="doe-especie"><option value="">Todas</option><option value="Gato">Gato</option><option value="Cão">Cão</option><option value="Outros">Outros</option></select></div>
+          <div class="f-g"><label for="doe-bloqueio-filtro">Bloqueio</label><select id="doe-bloqueio-filtro"><option value="">Todos</option><option value="Realizado">Realizado</option><option value="Não realizado">Não realizado</option><option value="Não necessário">Não necessário</option></select></div>
+          <div class="f-g"><label for="doe-pedido-zoomed-filtro">Pedido ZooMed</label><select id="doe-pedido-zoomed-filtro"><option value="">Todos</option><option value="Sim">Sim</option><option value="Não">Não</option></select></div>
+          <div class="f-g"><label for="doe-situacao-receita">Situação da receita</label><select id="doe-situacao-receita"><option value="">Todas</option><option value="pendente">Receita pendente</option><option value="regular">Com receita, sem pendência</option><option value="sem_receita">Sem receita cadastrada</option></select></div>
+          <div class="f-g"><label for="doe-baixa-zoomed-filtro">Baixa ZooMed</label><select id="doe-baixa-zoomed-filtro"><option value="">Todas</option><option value="Pendente">Pendente</option><option value="Sim">Registrada</option></select></div>
+        </div>
+      </details>
+      <div class="esporo-doente-actions">
+        <button class="btn btn-primary" type="submit">Buscar</button>
+        <button class="btn btn-ghost" type="reset">Limpar filtros</button>
       </div>
-
-    <template id="esp-doente-form-antigo">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/editar.svg" alt="" class="icon-svg"> Cadastro</div></div>
-      <form id="esp-doente-form" onsubmit="salvarEspDoente(event)">
-        <input type="hidden" id="doe-id">
-        <div class="esporo-form-grid">
-          <div class="f-g"><label>Animal</label><input id="doe-nome" required></div>
-          <div class="f-g"><label>Espécie</label><select id="doe-form-especie"><option value="Gato">Gato</option><option value="Cão">Cão</option><option value="Outros">Outros</option></select></div>
-          <div class="f-g"><label>Sexo</label><select id="doe-sexo"><option value="">-</option><option>Macho</option><option>Fêmea</option></select></div>
-          <div class="f-g"><label>Data notificação</label><input type="date" id="doe-data-notificacao" required></div>
-          <div class="f-g full"><label>Tutor</label><input id="doe-tutor" required></div>
-          <div class="f-g"><label>Telefone</label><input id="doe-telefone"></div>
-          <div class="f-g"><label>CPF do tutor</label><input id="doe-cpf"></div>
-          <div class="f-g"><label>SINAN</label><input id="doe-sinan"></div>
-          <div class="f-g"><label>Localidade</label><input id="doe-form-localidade" list="doe-localidades-list"></div>
-          <div class="f-g"><label>Quarteirão</label><input id="doe-quarteirao"></div>
-          <div class="f-g full"><label>Endereço</label><input id="doe-endereco"></div>
-          <div class="f-g"><label>Latitude</label><input id="doe-latitude"></div>
-          <div class="f-g"><label>Longitude</label><input id="doe-longitude"></div>
-          <div class="f-g"><label>Status</label><input id="doe-form-status" list="doe-status-list"></div>
-          <div class="f-g"><label>Bloqueio</label><select id="doe-bloqueio"><option value="">-</option><option value="Realizado">Realizado</option><option value="Não realizado">Não realizado</option><option value="Não necessário">Não necessário</option></select></div>
-          <div class="f-g"><label>Data bloqueio</label><input type="date" id="doe-data-bloqueio"></div>
-          <div class="f-g"><label>Pedido ZooMed</label><input id="doe-pedido-zoomed"></div>
-          <div class="f-g full"><label>Observações entomológicas</label><textarea id="doe-observacoes" rows="2"></textarea></div>
-        </div>
-        <datalist id="doe-localidades-list">{% for loc in localidades %}<option value="{{ loc.nome }}"></option>{% endfor %}</datalist>
-        <datalist id="doe-status-list"></datalist>
-        <div class="esporo-doente-actions" style="margin-top:10px;">
-          <button class="btn btn-primary" type="submit"><img src="/static/icons/salvar.svg" alt="" class="icon-svg"> Salvar</button>
-          <button class="btn btn-ghost" type="button" onclick="novoEspDoente()">Limpar</button>
-          <a class="btn btn-outline" id="doe-wa-doc" target="_blank" rel="noopener"><img src="/static/icons/whatsapp.svg" alt="" class="icon-svg"> Pedir documentos</a>
-          <a class="btn btn-outline" id="doe-wa-ret" target="_blank" rel="noopener"><img src="/static/icons/whatsapp.svg" alt="" class="icon-svg"> Avisar retirada</a>
-        </div>
-      </form>
-
-      <div id="esp-doente-extra" style="display:none;margin-top:14px;">
-        <div class="detalhe-bloco">
-          <div class="detalhe-subtitulo">Nova receita</div>
-          <div class="esporo-form-grid">
-            <div class="f-g"><label>Início sintomas</label><input type="date" id="rec-inicio-sintomas"></div>
-            <div class="f-g"><label>Receita</label><input type="date" id="rec-data-receita"></div>
-            <div class="f-g"><label>VA + Veterinário</label><input type="date" id="rec-visita-vet"></div>
-            <div class="f-g"><label>Cápsulas</label><input type="number" id="rec-capsulas"></div>
-            <div class="f-g"><label>Posologia</label><input id="rec-posologia" value="1 cápsula/dia"></div>
-            <div class="f-g"><label>Cápsulas/dia</label><input type="number" min="0.1" step="0.1" id="rec-capsulas-dia" value="1"></div>
-            <div class="f-g"><label>Receita pendente</label><label class="check-inline"><input type="checkbox" id="rec-pendente"> Aguardando receita</label></div>
-            <div class="f-g full"><label>Observações</label><textarea id="rec-observacoes" rows="2"></textarea></div>
-          </div>
-          <button class="btn btn-primary" type="button" onclick="salvarEspReceita()" style="margin-top:8px;">Adicionar receita</button>
-          <div id="esp-receitas-list"></div>
-        </div>
-        <div class="detalhe-bloco">
-          <div class="detalhe-subtitulo">Anexos</div>
-          <input type="file" id="doe-anexos" multiple>
-          <button class="btn btn-outline" type="button" onclick="enviarEspAnexos()">Enviar anexos</button>
-          <div class="esporo-anexos" id="esp-anexos-list"></div>
-        </div>
-      </div>
-    </template>
-  </div>
-</section>
-
-<section class="esporo-pane" id="esp-tab-doentes-resumo" data-esp-area="doentes">
-  <div class="esporo-doentes-kpis">
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Doentes</div><div class="esporo-kpi-value" id="doe-res-total">0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Cápsulas entregues</div><div class="esporo-kpi-value" id="doe-res-caps-entregues">0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Cápsulas baixa Zoomed</div><div class="esporo-kpi-value" id="doe-res-caps-baixa-zoomed">0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Cápsulas faltantes</div><div class="esporo-kpi-value" id="doe-res-caps-faltam">0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Entregas</div><div class="esporo-kpi-value" id="doe-res-entregas">0</div></div>
-  </div>
-  <div class="esporo-doentes-resumo-grid">
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/grafico_barra.svg" alt="" class="icon-svg"> Status dos doentes</div></div>
-      <div class="chart-wrap h260"><canvas id="esp-ch-doentes-status"></canvas></div>
-    </div>
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/pets.svg" alt="" class="icon-svg"> Espécies</div></div>
-      <div class="chart-wrap h260"><canvas id="esp-ch-doentes-especies"></canvas></div>
-    </div>
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/mapa.svg" alt="" class="icon-svg"> Por localidade</div></div>
-      <div class="esporo-summary-list" id="doe-res-localidades"></div>
-    </div>
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Tratamento e entregas</div></div>
-      <div class="esporo-summary-list" id="doe-res-tratamento"></div>
-    </div>
-    <div class="chart-card full">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Atenção rápida</div></div>
-      <div class="table-scroll">
-        <table id="doe-res-atencao-table" data-sortable-table>
-          <thead><tr><th data-sort-type="text">Animal</th><th data-sort-type="text">Tutor</th><th data-sort-type="text">Status</th><th data-sort-type="number" data-sort-label="cápsulas entregues">Cápsulas</th><th data-sort-type="date">Última receita</th><th data-sort-type="number" data-sort-label="baixas pendentes no Zoomed">Zoomed</th></tr></thead>
-          <tbody id="doe-res-atencao"></tbody>
-        </table>
-      </div>
+    </form>
+    <p class="table-info" id="esp-doentes-info" aria-live="polite"></p>
+    <div class="table-scroll">
+      <table id="esp-doentes-table" data-sortable-table>
+        <thead><tr><th data-sort-type="text">Animal</th><th data-sort-type="text">Tutor</th><th data-sort-type="text">Localidade</th><th data-sort-type="text">Situação</th><th data-sort-type="date">Última entrega</th><th>Ações</th></tr></thead>
+        <tbody id="esp-doentes-body"></tbody>
+      </table>
     </div>
   </div>
 </section>
 
-<section class="esporo-pane" id="esp-tab-doentes-entregas" data-esp-area="doentes">
-  <div class="chart-card">
-    <div class="chart-hd"><div class="chart-title"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Itraconazol entregue aos animais</div><span class="table-info" id="ent-controle-info"></span></div>
-    <p class="muted">Cada linha é uma entrega cadastrada na receita do animal. Um mesmo animal pode ter recebido medicamentos das duas fontes. A baixa Zoomed é registrada para ambas.</p>
-    <div class="esporo-animal-filters">
-      <div class="f-g"><label>Data inicial da entrega</label><input type="date" id="ent-controle-inicio"></div>
-      <div class="f-g"><label>Data final da entrega</label><input type="date" id="ent-controle-fim"></div>
-      <div class="f-g"><label>Fonte</label><select id="ent-controle-fonte"><option value="">SESA e Município</option><option value="SESA">SESA</option><option value="Município">Município</option></select></div>
-      <div class="f-g"><label>Localidade</label><select id="ent-controle-localidade"><option value="">Todas</option>{% for loc in localidades %}<option value="{{ loc.nome }}">{{ loc.nome }}</option>{% endfor %}</select></div>
-      <div class="f-g"><label>Baixa ZooMed</label><select id="ent-controle-baixa"><option value="">Todas</option><option value="Sim">Feita</option><option value="Não">Pendente</option><option value="Não se aplica">Não se aplica</option></select></div>
-      <div class="f-g"><label>Animal, tutor, endereço ou SINAN</label><input id="ent-controle-busca" placeholder="Pesquisar"></div>
-      {% for campo, rotulo, dica in [
-        ('animal', 'Animal', 'Nome, espécie ou status'), ('tutor', 'Tutor', 'Nome do tutor'),
-        ('endereco', 'Endereço / quarteirão', 'Rua ou número do quarteirão'),
-        ('capsulas', 'Cápsulas', 'Quantidade exata'), ('receita', 'Receita', 'Número ou data AAAA-MM-DD'),
-        ('observacoes', 'Observações', 'Trecho da observação')
-      ] %}
-      <div class="f-g"><label for="ent-controle-{{ campo }}">{{ rotulo }}</label><input id="ent-controle-{{ campo }}" placeholder="{{ dica }}"{% if campo == 'capsulas' %} inputmode="numeric"{% endif %}></div>
-      {% endfor %}
-      <div class="esporo-filter-actions"><button class="btn btn-primary" type="button" onclick="carregarControleEntregas(1)"><img src="/static/icons/atualizar.svg" alt="" class="icon-svg"> Atualizar</button></div>
-    </div>
-  </div>
-  <div class="esporo-doentes-kpis" style="margin-top:14px;">
-    <div class="esporo-kpi"><div class="esporo-kpi-label">SESA · animais / entregas</div><div class="esporo-kpi-value" id="ent-kpi-sesa-contagem">0 / 0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">SESA · cápsulas</div><div class="esporo-kpi-value" id="ent-kpi-sesa-capsulas">0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Município · animais / entregas</div><div class="esporo-kpi-value" id="ent-kpi-municipio-contagem">0 / 0</div></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Município · cápsulas</div><div class="esporo-kpi-value" id="ent-kpi-municipio-capsulas">0</div></div>
-  </div>
-  <div class="chart-card" style="margin-top:14px;">
-    <div class="chart-hd"><div class="chart-title">Histórico de entregas</div><span class="table-info" id="ent-controle-sem-data"></span></div>
-    <div class="table-scroll"><table id="ent-controle-table">
-      <thead><tr>
-        {% for campo, rotulo in [('data', 'Data'), ('animal', 'Animal'), ('tutor', 'Tutor'), ('localidade', 'Localidade / endereço'), ('fonte', 'Fonte'), ('capsulas', 'Cápsulas'), ('baixa_zoomed', 'Baixa Zoomed'), ('receita', 'Receita'), ('observacoes', 'Observações')] %}
-        <th scope="col"{% if campo == 'data' %} aria-sort="descending"{% endif %}><button class="ent-ordenar" type="button" data-ordem="{{ campo }}" onclick="ordenarControleEntregas(this.dataset.ordem)">{{ rotulo }} <span aria-hidden="true">{{ '↓' if campo == 'data' else '↕' }}</span></button></th>
-        {% endfor %}
-      </tr></thead>
-      <tbody id="ent-controle-body"><tr><td colspan="9" class="empty-inline">Abra a aba para consultar as entregas.</td></tr></tbody>
-    </table></div>
-    <div class="esporo-filter-actions" style="margin-top:12px;">
-      <button class="btn btn-outline btn-sm" type="button" id="ent-controle-anterior" onclick="carregarControleEntregas(espEntregasPagina-1)">Anterior</button>
-      <span class="table-info" id="ent-controle-pagina"></span>
-      <button class="btn btn-outline btn-sm" type="button" id="ent-controle-proximo" onclick="carregarControleEntregas(espEntregasPagina+1)">Próximo</button>
-    </div>
-  </div>
-</section>
-
-<section class="esporo-pane" id="esp-tab-doentes-estoque" data-esp-area="doentes">
-  <div class="esporo-doentes-kpis">
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Estoque calculado no setor</div><div class="esporo-kpi-value" id="est-kpi-saldo">0</div><small>Conferir com a contagem física</small></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">A entregar · em tratamento</div><div class="esporo-kpi-value" id="est-kpi-necessidade">0</div><small>Somente prescrições quantificadas de casos ativos</small></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Saldo após atender os ativos</div><div class="esporo-kpi-value" id="est-kpi-reserva">0</div><small>Desconta as cápsulas ainda não entregues</small></div>
-    <div class="esporo-kpi"><div class="esporo-kpi-label">Sobras retornadas</div><div class="esporo-kpi-value" id="est-kpi-sobras">0</div></div>
-  </div>
-  <div id="est-cobertura" class="chart-card" role="status" style="padding:16px;margin-bottom:16px;"></div>
-  <section class="esporo-estoque-entregas" aria-labelledby="est-entregas-titulo">
-    <h2 id="est-entregas-titulo" class="esporo-estoque-subtitulo">Cápsulas entregues · histórico completo</h2>
-    <p class="muted">As entregas abaixo já saíram do estoque do setor. Os valores são atualizados pelos registros de cada entrega.</p>
-    <h3 class="esporo-estoque-subtitulo">Município</h3>
-    <div class="esporo-doentes-kpis">
-      <div class="esporo-kpi"><div class="esporo-kpi-label">Município · registradas no ZooMed</div><div class="esporo-kpi-value" id="est-kpi-municipio-zoomed">0</div><small>Cápsulas municipais com baixa registrada no ZooMed</small></div>
-      <div class="esporo-kpi"><div class="esporo-kpi-label">Município · somente no VSATT</div><div class="esporo-kpi-value" id="est-kpi-municipio-vsatt">0</div><small>Entregas municipais dispensadas do ZooMed desde 08/11/2026. Já descontadas do estoque.</small></div>
-      <div class="esporo-kpi esporo-kpi-total"><div class="esporo-kpi-label">Total entregue pelo Município</div><div class="esporo-kpi-value" id="est-kpi-municipio-total">0</div><small id="est-municipio-composicao"></small></div>
-    </div>
-    <h3 class="esporo-estoque-subtitulo">SESA e totais gerais</h3>
-    <div class="esporo-doentes-kpis">
-      <div class="esporo-kpi"><div class="esporo-kpi-label">Total entregue pela SESA</div><div class="esporo-kpi-value" id="est-kpi-sesa-entregues">0</div><small id="est-sesa-composicao"></small></div>
-      <div class="esporo-kpi"><div class="esporo-kpi-label">Total registrado no ZooMed</div><div class="esporo-kpi-value" id="est-kpi-zoomed-total">0</div><small id="est-zoomed-composicao"></small></div>
-      <div class="esporo-kpi esporo-kpi-total"><div class="esporo-kpi-label">Total geral entregue · VSATT</div><div class="esporo-kpi-value" id="est-kpi-entregues">0</div><small id="est-geral-composicao"></small></div>
-    </div>
-    <p class="muted" id="est-entregas-pendencias" role="status"></p>
-    <p class="muted">O total municipal inclui as entregas somente no VSATT. Os valores do ZooMed consideram as baixas informadas neste sistema.</p>
-  </section>
-  <div class="esporo-estoque-grid">
-    <div class="chart-card">
-      <div class="chart-hd">
-        <div class="chart-title"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Movimentos de estoque</div>
-        <span class="table-info" id="est-info"></span>
-      </div>
-      <div class="esporo-estoque-form">
-        <input type="hidden" id="est-id">
-        <div class="f-g"><label>Data</label><input type="date" id="est-data"></div>
-        <div class="f-g"><label>Tipo</label><select id="est-tipo"><option>Entrada</option><option>Saída</option><option>Sobra</option><option>Ajuste</option></select></div>
-        <div class="f-g"><label>Fonte do itraconazol</label><select id="est-fonte"><option>SESA</option><option>Município</option></select></div>
-        <div class="f-g"><label>Cápsulas</label><input type="number" id="est-quantidade" step="1"></div>
-        <div class="f-g wide"><label>Descrição</label><input id="est-descricao" placeholder="Compra, remessa, devolução, ajuste..."></div>
-        <div class="f-g"><label>Referência / procedência</label><input id="est-origem" placeholder="Setor, tutor, animal..."></div>
-        <div class="f-g full"><label>Observações</label><textarea id="est-observacoes" rows="2"></textarea></div>
-        <div class="esporo-filter-actions full">
-          <button class="btn btn-outline" type="button" onclick="limparEstoqueForm()">Limpar</button>
-          <button class="btn btn-primary" type="button" onclick="salvarEstoqueMovimento()"><img src="/static/icons/salvar.svg" alt="" class="icon-svg"> Salvar movimento</button>
-        </div>
-      </div>
-      <div class="table-scroll">
-        <table class="esporo-estoque-table">
-          <thead><tr><th>Data</th><th>Tipo</th><th>Fonte</th><th>Cápsulas</th><th>Descrição</th><th>Referência</th><th>Observações</th><th>Ações</th></tr></thead>
-          <tbody id="est-movimentos-body"></tbody>
-        </table>
-      </div>
-    </div>
-    <aside class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/grafico_barra.svg" alt="" class="icon-svg"> Leitura do estoque</div></div>
-      <div id="est-resumo-list" class="esporo-summary-list"></div>
-      <div class="detalhe-subtitulo" style="margin-top:14px;">Possíveis sobras para conferir</div>
-      <div id="est-candidatos-sobra" class="esporo-summary-list"></div>
-    </aside>
-  </div>
-</section>
+{% include "esporotricose_estoque.html" %}
 
 <section class="esporo-pane" id="esp-tab-localidades" data-esp-area="visitas">
   <div class="chart-card">
     <div class="chart-hd">
-      <div class="chart-title"><img src="/static/icons/mapa.svg" alt="" class="icon-svg"> Resumo por localidade</div>
+      <div class="chart-title"><img src="/static/icons/mapa.svg" alt="" class="icon-svg"> Visitas por localidade</div>
       <span class="table-info" id="esp-localidades-info"></span>
     </div>
     <div class="esporo-animal-filters">
@@ -608,82 +307,17 @@
   </div>
 </section>
 
-<section class="esporo-pane active" id="esp-tab-dashboard" data-esp-area="visitas">
-  <div class="filter-card esporo-mini-filter">
-    <div class="filter-body open">
-      <div class="filter-grid">
-        <div class="f-g"><label>Data inicial</label><input type="date" id="dash-d-ini" value="{{ d_ini }}"></div>
-        <div class="f-g"><label>Data final</label><input type="date" id="dash-d-fim" value="{{ d_fim }}"></div>
-        <div class="f-g"><label>Localidade</label><select id="dash-localidade"><option value="">Todas</option>{% for loc in localidades %}<option value="{{ loc.nome }}">{{ loc.nome }}</option>{% endfor %}</select></div>
-        <div class="f-g"><label>Agente</label><select id="dash-agente"><option value="">Todos</option>{% for agente in agentes %}<option value="{{ agente.nome }}">{{ agente.nome }}</option>{% endfor %}</select></div>
-        <div class="esporo-filter-actions"><button class="btn btn-primary" type="button" onclick="carregarEspDashboard()"><img src="/static/icons/atualizar.svg" alt="" class="icon-svg"> Atualizar</button></div>
-      </div>
-    </div>
-  </div>
-<div class="esporo-grid" id="esp-visitas-kpis">
-  <div class="esporo-kpi"><div class="esporo-kpi-label">Visitas</div><div class="esporo-kpi-value" id="esp-visitas">0</div></div>
-  <div class="esporo-kpi"><div class="esporo-kpi-label">Animais</div><div class="esporo-kpi-value" id="esp-animais">0</div></div>
-  <div class="esporo-kpi"><div class="esporo-kpi-label">Cães</div><div class="esporo-kpi-value" id="esp-caes">0</div></div>
-  <div class="esporo-kpi"><div class="esporo-kpi-label">Gatos</div><div class="esporo-kpi-value" id="esp-gatos">0</div></div>
-  <div class="esporo-kpi"><div class="esporo-kpi-label">Com feridas</div><div class="esporo-kpi-value" id="esp-feridas">0</div></div>
-  <div class="esporo-kpi"><div class="esporo-kpi-label">Fechadas</div><div class="esporo-kpi-value" id="esp-fechadas">0</div></div>
-</div>
-  <div class="chart-card" style="margin-bottom:16px;">
-    <div class="chart-hd"><div class="chart-title"><img src="/static/icons/mapa.svg" alt="" class="icon-svg"> Por localidade</div></div>
-    <div class="esporo-local-list" id="esp-localidades" aria-live="polite"><div class="muted">Carregando localidades…</div></div>
-  </div>
-  <div class="esporo-chart-grid">
-    <div class="chart-card full">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/calendario.svg" alt="" class="icon-svg"> Evolução mensal das visitas</div></div>
-      <div class="chart-wrap h280"><canvas id="esp-ch-evolucao"></canvas></div>
-    </div>
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/porta.svg" alt="" class="icon-svg"> Situação das visitas</div></div>
-      <div class="chart-wrap h260"><canvas id="esp-ch-status"></canvas></div>
-    </div>
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/pets.svg" alt="" class="icon-svg"> Espécies cadastradas</div></div>
-      <div class="chart-wrap h260"><canvas id="esp-ch-especies"></canvas></div>
-    </div>
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/check.svg" alt="" class="icon-svg"> Saúde e manejo</div></div>
-      <div class="chart-wrap h300"><canvas id="esp-ch-saude"></canvas></div>
-    </div>
-    <div class="chart-card">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/casa.svg" alt="" class="icon-svg"> Ambiente dos animais</div></div>
-      <div class="chart-wrap h300"><canvas id="esp-ch-ambiente"></canvas></div>
-    </div>
-    <div class="chart-card full">
-      <div class="chart-hd"><div class="chart-title"><img src="/static/icons/mapa.svg" alt="" class="icon-svg"> Visitas e animais por localidade</div></div>
-      <div class="chart-wrap h340"><canvas id="esp-ch-localidades"></canvas></div>
-    </div>
-  </div>
-</section>
 {% endblock %}
 
 {% block extra_js %}<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 let espAnimaisCarregados = false;
 let espVisitasCarregadas = false;
-let espImoveisCarregados = false;
-let espImoveisPagina = 1;
 let espDoentesCarregados = false;
 let espLocalidadesCarregadas = false;
-let espDashboardCarregado = false;
-let espEstoqueCarregado = false;
-let espEntregasPagina = 1;
-let espDoenteAtual = null;
-let espDoentesRows = [];
-let espDoentesTotais = {};
-let espDoentesStatusNomes = [];
-let espEstoqueDados = null;
 let espAnimaisRowsById = new Map();
 let espVisitasRowsById = new Map();
 const ESP_AGENTES = {{ agentes|tojson }};
 
-function setEspText(id, value) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = fmtNum(value || 0);
-}
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -807,13 +441,11 @@ function openEspMain(area, btn) {
   if (btn) btn.classList.add('active');
   document.getElementById('esp-visitas-tabs').style.display = area === 'visitas' ? 'flex' : 'none';
   document.getElementById('esp-doentes-tabs').style.display = area === 'doentes' ? 'flex' : 'none';
-  const visitasKpis = document.getElementById('esp-visitas-kpis');
-  if (visitasKpis) visitasKpis.style.display = area === 'visitas' ? 'grid' : 'none';
   document.querySelectorAll('.esporo-pane').forEach(p => p.classList.remove('active'));
   const tabs = area === 'visitas' ? document.getElementById('esp-visitas-tabs') : document.getElementById('esp-doentes-tabs');
   const activeBtn = tabs.querySelector('.esporo-tab-btn.active') || tabs.querySelector('.esporo-tab-btn');
   const match = activeBtn?.getAttribute('onclick')?.match(/'(esp-tab-[^']+)'/);
-  openEspTab(match ? match[1] : (area === 'visitas' ? 'esp-tab-dashboard' : 'esp-tab-doentes'), activeBtn);
+  openEspTab(match ? match[1] : (area === 'visitas' ? 'esp-tab-visitas' : 'esp-tab-doentes'), activeBtn);
 }
 function openEspTab(id, btn) {
   const pane = document.getElementById(id);
@@ -823,45 +455,21 @@ function openEspTab(id, btn) {
   tabbar.querySelectorAll('.esporo-tab-btn').forEach(b => b.classList.remove('active'));
   pane.classList.add('active');
   if (btn) btn.classList.add('active');
+  const abas = {'esp-tab-visitas':'visitas', 'esp-tab-animais':'animais', 'esp-tab-localidades':'localidades',
+                'esp-tab-doentes':'doentes', 'esp-tab-doentes-estoque':'estoque'};
+  tabbar.querySelectorAll('.esporo-tab-btn').forEach(botao => {
+    botao.setAttribute('aria-pressed', String(botao.classList.contains('active')));
+  });
+  document.querySelectorAll('[data-esp-main]').forEach(botao => {
+    botao.setAttribute('aria-pressed', String(botao.dataset.espMain === area));
+  });
+  history.replaceState(null, '', '#' + abas[id]);
   if (id === 'esp-tab-visitas' && !espVisitasCarregadas) carregarEspVisitas();
-  if (id === 'esp-tab-imoveis' && !espImoveisCarregados) carregarEspImoveis();
   if (id === 'esp-tab-animais' && !espAnimaisCarregados) carregarEspAnimais();
   if (id === 'esp-tab-doentes' && !espDoentesCarregados) carregarEspDoentes();
-  if (id === 'esp-tab-doentes-resumo') carregarEspDoentesResumo();
-  if (id === 'esp-tab-doentes-entregas') carregarControleEntregas(espEntregasPagina);
   if (id === 'esp-tab-doentes-estoque') carregarEspEstoque();
   if (id === 'esp-tab-localidades' && !espLocalidadesCarregadas) carregarEspLocalidadesDetalhe();
-  if (id === 'esp-tab-dashboard' && !espDashboardCarregado) carregarEspDashboard();
 }
-function renderEspLocalidades(rows, filtros) {
-  const el = document.getElementById('esp-localidades');
-  el.innerHTML = rows.length ? rows.map(r => {
-    const localidade = r.localidade && r.localidade !== '-' ? r.localidade : '';
-    const label = escapeHtml(localidade || 'Sem localidade');
-    const nome = localidade ? `<button type="button" class="btn btn-ghost btn-sm" data-localidade="${label}">${label}</button>` : `<strong>${label}</strong>`;
-    return `<div class="esporo-local-item">
-      <div>${nome}<div class="muted">${fmtNum(r.visitas)} visita(s) · ${fmtNum(r.animais)} animal(is)</div></div>
-      <span class="esporo-tag">${fmtNum(r.fechadas)} fechada(s)</span>
-    </div>`;
-  }).join('') : '<div class="empty-inline">Nenhuma localidade encontrada para estes filtros.</div>';
-  el.querySelectorAll('[data-localidade]').forEach(button => button.addEventListener('click', () => {
-    const localidade = document.getElementById('vis-localidade');
-    if (![...localidade.options].some(option => option.value === button.dataset.localidade)) {
-      localidade.add(new Option(button.dataset.localidade, button.dataset.localidade));
-    }
-    localidade.value = button.dataset.localidade;
-    for (const chave of ['d_ini', 'd_fim', 'visita', 'agente']) {
-      document.getElementById('vis-' + chave.replace('_', '-')).value = filtros.get(chave) || '';
-    }
-    document.getElementById('vis-busca').value = '';
-    const acs = document.getElementById('vis-acs');
-    for (const opcao of acs.options) opcao.selected = false;
-    acs.dispatchEvent(new Event('change', {bubbles: true}));
-    espVisitasCarregadas = false;
-    openEspTab('esp-tab-visitas', document.querySelector('#esp-visitas-tabs [onclick*="esp-tab-visitas"]'));
-  }));
-}
-
 async function carregarEspAnimais() {
   try {
     document.getElementById('esp-animais-body').innerHTML = '<tr><td colspan="15"><div class="loading-box"><div class="spinner"></div></div></td></tr>';
@@ -888,620 +496,83 @@ async function carregarEspVisitas() {
   }
 }
 
-function espImoveisParams(pagina = espImoveisPagina) {
-  const p = new URLSearchParams();
-  const campos = [
-    ['busca', 'esp-imoveis-busca'], ['d_ini', 'esp-imoveis-d-ini'], ['d_fim', 'esp-imoveis-d-fim'],
-    ['localidade', 'esp-imoveis-localidade'], ['quarteirao', 'esp-imoveis-quarteirao'],
-    ['visita', 'esp-imoveis-visita'], ['agente', 'esp-imoveis-agente'], ['tipo_imovel', 'esp-imoveis-tipo-imovel'],
-    ['por_pagina', 'esp-imoveis-por-pagina'],
-  ];
-  campos.forEach(([nome, id]) => {
-    const el = document.getElementById(id);
-    const valor = el?.value?.trim?.() ?? el?.value ?? '';
-    if (valor) p.set(nome, valor);
+const ESP_DOENTES_FILTROS = {
+  busca:'doe-busca', status:'doe-status', localidade:'doe-localidade', especie:'doe-especie',
+  bloqueio:'doe-bloqueio-filtro', pedido_zoomed:'doe-pedido-zoomed-filtro',
+  baixa_zoomed:'doe-baixa-zoomed-filtro', situacao_receita:'doe-situacao-receita',
+  d_ini:'doe-d-ini', d_fim:'doe-d-fim'
+};
+let espFiltroStatusInicial = '';
+let espStatusCarregado = false;
+let espDoentesConsulta = 0;
+
+function iniciarFiltrosDoentes() {
+  const form = document.getElementById('esp-doentes-filtros');
+  let filtros = new URLSearchParams();
+  try { filtros = new URLSearchParams(sessionStorage.getItem('esporotricose-filtros')); } catch {}
+  espFiltroStatusInicial = filtros.get('status') || '';
+  for (const [chave, id] of Object.entries(ESP_DOENTES_FILTROS)) {
+    if (filtros.has(chave) && chave !== 'status') document.getElementById(id).value = filtros.get(chave);
+  }
+  const adicionais = document.getElementById('esp-filtros-adicionais');
+  adicionais.open = Array.from(adicionais.querySelectorAll('input,select')).some(el => el.value);
+  form.addEventListener('submit', ev => { ev.preventDefault(); carregarEspDoentes(); });
+  form.addEventListener('reset', () => {
+    espFiltroStatusInicial = '';
+    setTimeout(carregarEspDoentes, 0);
   });
-  p.set('pagina', String(pagina));
-  return p;
-}
-function limparFiltrosEspImoveis() {
-  ['esp-imoveis-busca', 'esp-imoveis-d-ini', 'esp-imoveis-d-fim', 'esp-imoveis-localidade', 'esp-imoveis-quarteirao', 'esp-imoveis-visita', 'esp-imoveis-agente', 'esp-imoveis-tipo-imovel'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.value = '';
-  });
-  document.getElementById('esp-imoveis-por-pagina').value = '50';
-  carregarEspImoveis(1);
-}
-function mudarPaginaEspImoveis(delta) {
-  carregarEspImoveis(Math.max(1, espImoveisPagina + delta));
-}
-async function carregarEspImoveis(pagina = espImoveisPagina) {
-  try {
-    document.getElementById('esp-imoveis-body').innerHTML = '<tr><td colspan="9"><div class="loading-box"><div class="spinner"></div></div></td></tr>';
-    const d = await apiGet('/api/esporotricose/imoveis?' + espImoveisParams(pagina).toString());
-    espImoveisCarregados = true;
-    espImoveisPagina = Number(d.pagina || 1);
-    const rows = d.registros || [];
-    document.getElementById('esp-imoveis-info').textContent = `${fmtNum(d.total || 0)} imóvel(is) · ${fmtNum(rows.length)} exibido(s)`;
-    document.getElementById('esp-imoveis-body').innerHTML = rows.length ? rows.map(r => `
-      <tr data-esp-imovel-id="${Number(r.id_imovel)}">
-        <td>${escapeHtml(r.localidade || '-')}</td><td>${escapeHtml(r.quarteirao || '-')}</td>
-        <td>${escapeHtml([r.logradouro, r.numero].filter(Boolean).join(', ') || '-')}</td>
-        <td><strong>${fmtNum(r.visitas)}</strong></td><td>${fmtNum(r.animais)}</td>
-        <td>${fmtDate(r.primeira_visita) || '-'}</td><td>${fmtDate(r.ultima_visita) || '-'}</td>
-        <td><span class="esporo-tag">${escapeHtml(r.ultima_situacao || 'Não informada')}</span></td>
-        <td><button class="btn btn-outline btn-sm" type="button" onclick="abrirEspImovel(${Number(r.id_imovel)})">Histórico</button></td>
-      </tr>`).join('') : '<tr><td colspan="9" class="empty-inline">Nenhum imóvel acompanhado encontrado.</td></tr>';
-    const paginas = Number(d.paginas || 1);
-    document.getElementById('esp-imoveis-paginacao').textContent = `Página ${espImoveisPagina} de ${paginas}`;
-    document.getElementById('esp-imoveis-anterior').disabled = espImoveisPagina <= 1;
-    document.getElementById('esp-imoveis-proxima').disabled = espImoveisPagina >= paginas;
-    refreshSortableTable('esp-imoveis-table');
-  } catch (e) { toast(e.message, 'error'); }
 }
 
-async function abrirEspImovel(idImovel) {
-  try {
-    const d = await apiGet(`/api/esporotricose/imoveis/${idImovel}`);
-    const i = d.imovel || {};
-    const visitas = d.visitas || [];
-    const tutores = d.tutores || [];
-    const animais = d.animais || [];
-    const referencia = visitas[0] || {};
-    document.querySelectorAll('[data-esp-imovel-id]').forEach(row => row.classList.remove('selected-row'));
-    document.querySelector(`[data-esp-imovel-id="${Number(idImovel)}"]`)?.classList.add('selected-row');
-    document.getElementById('esp-imovel-detalhe').innerHTML = `
-      <div><strong>${escapeHtml(i.localidade || '-')} · Q. ${escapeHtml(i.quarteirao || '-')}</strong><div class="muted">${escapeHtml([referencia.logradouro, referencia.numero].filter(Boolean).join(', ') || 'Endereço original não disponível')}</div></div>
-      <div><strong>${fmtNum(visitas.length)} visita(s)</strong></div>
-      <div><strong>Visitas</strong>${visitas.length ? visitas.map(v => `<div class="esporo-imovel-visita"><div class="esporo-imovel-visita-head"><strong>${escapeHtml(fmtDate(v.data) || '-')} ${v.hora_inicio ? '· ' + escapeHtml(v.hora_inicio) : ''}</strong><span class="esporo-tag">${escapeHtml(v.visita || 'Situação não informada')}</span></div><div class="esporo-imovel-visita-detalhes"><div><strong>Equipe:</strong> ${escapeHtml(v.agentes || v.agentes_texto || 'Não informada')}</div><div><strong>ACS acompanhante:</strong> ${escapeHtml(v.acs || (v.acs_presente === 0 ? 'Não' : '-'))}</div><div><strong>Tipo do imóvel:</strong> ${escapeHtml(v.tipo_imovel || 'Não informado')}</div><div><strong>Morador:</strong> ${escapeHtml(v.morador || 'Não informado')}${v.telefone ? ' · ' + escapeHtml(v.telefone) : ''}</div><div><strong>Animais nesta visita:</strong> ${fmtNum(v.total_animais)}</div>${v.observacoes ? `<div><strong>Observações:</strong> ${escapeHtml(v.observacoes)}</div>` : ''}</div></div>`).join('') : '<div class="muted">Nenhuma visita.</div>'}</div>
-      <div><strong>Tutores registrados</strong>${tutores.length ? tutores.map(t => `<div class="muted">${escapeHtml(t.morador || '-')} ${t.telefone ? '· ' + escapeHtml(t.telefone) : ''}</div>`).join('') : '<div class="muted">Não informado.</div>'}</div>
-      <div><strong>Animais registrados</strong>${animais.length ? animais.map(a => `<div class="muted">${escapeHtml(a.nome || 'Sem nome')} · ${escapeHtml(a.especie || '-')} · ${escapeHtml(fmtDate(a.data) || '-')}</div>`).join('') : '<div class="muted">Nenhum animal registrado.</div>'}</div>`;
-  } catch (e) { toast(e.message, 'error'); }
-}
-
-async function preverEspImoveis() {
-  try {
-    const [previa, sugestoes] = await Promise.all([
-      apiGet('/api/esporotricose/imoveis/previa-vinculos'),
-      apiGet('/api/esporotricose/imoveis/sugestoes-vinculos')
-    ]);
-    const grupos = previa.amostra || [];
-    document.getElementById('esp-imoveis-previa').innerHTML = `
-      <div class="esporo-summary-row"><span>Visitas sem vínculo</span><strong>${fmtNum(previa.pendentes)}</strong></div>
-      <div class="esporo-summary-row"><span>Com endereço completo</span><strong>${fmtNum(previa.aptas)}</strong></div>
-      <div class="esporo-summary-row"><span>Sem dados suficientes</span><strong>${fmtNum(previa.sem_endereco)}</strong></div>
-      <div class="esporo-summary-row"><span>Endereços com histórico</span><strong>${fmtNum(previa.grupos_com_historico)}</strong></div>
-      ${grupos.length ? `<div class="muted">Exemplos: ${grupos.map(g => `${escapeHtml(g.logradouro || '-')} ${escapeHtml(g.numero || '')} (${fmtNum(g.visitas.length)} visitas)`).join('; ')}</div>` : ''}`;
-    document.getElementById('esp-imoveis-vincular-exatos').disabled = !previa.aptas;
-    const registros = sugestoes.registros || [];
-    document.getElementById('esp-imoveis-sugestoes').innerHTML = registros.length ? registros.map((s, indice) => {
-      const [a, b] = s.visitas || [];
-      return `<label class="esporo-summary-row" style="align-items:flex-start;cursor:pointer;"><input type="checkbox" class="esp-imovel-visita-sugestao" value="${escapeHtml(a.id_visita)}"><input type="checkbox" class="esp-imovel-visita-sugestao" value="${escapeHtml(b.id_visita)}"><span><strong>${fmtNum(s.pontuacao)}% semelhante</strong><br><span class="muted">${escapeHtml([a.logradouro,a.numero].filter(Boolean).join(', '))} · ${escapeHtml(fmtDate(a.data) || '-')}<br>${escapeHtml([b.logradouro,b.numero].filter(Boolean).join(', '))} · ${escapeHtml(fmtDate(b.data) || '-')}</span></span></label>`;
-    }).join('') : '<div class="muted">Nenhuma sugestão semelhante pendente.</div>';
-    document.getElementById('esp-imoveis-vincular-manual').disabled = !registros.length;
-  } catch (e) { toast(e.message, 'error'); }
-}
-
-async function vincularEspImoveisExatos() {
-  if (!confirm('Criar vínculos para todas as visitas pendentes com endereço completo? Visitas sem dados suficientes permanecerão sem vínculo.')) return;
-  try {
-    const d = await apiPost('/api/esporotricose/imoveis/vincular-exatos', {});
-    toast(`${fmtNum(d.vinculadas)} visita(s) vinculada(s) por endereço exato.`, 'success');
-    espImoveisCarregados = false;
-    await Promise.all([carregarEspImoveis(), preverEspImoveis()]);
-  } catch (e) { toast(e.message, 'error'); }
-}
-
-async function vincularEspImoveisManual() {
-  const ids = Array.from(document.querySelectorAll('.esp-imovel-visita-sugestao:checked')).map(el => el.value);
-  if (ids.length < 2) { toast('Selecione ao menos duas visitas que pertençam ao mesmo imóvel.', 'error'); return; }
-  if (!confirm(`Vincular ${ids.length} visita(s) ao mesmo imóvel? Esta decisão será registrada como manual.`)) return;
-  try {
-    const d = await apiPost('/api/esporotricose/imoveis/vincular-manual', {ids_visitas: ids});
-    toast(`${fmtNum(d.vinculadas)} visita(s) vinculada(s) manualmente.`, 'success');
-    espImoveisCarregados = false;
-    await Promise.all([carregarEspImoveis(), preverEspImoveis()]);
-  } catch (e) { toast(e.message, 'error'); }
-}
 async function carregarEspDoentes() {
+  const consulta = ++espDoentesConsulta;
+  const corpo = document.getElementById('esp-doentes-body');
+  corpo.innerHTML = '<tr><td colspan="6"><div class="loading-box"><div class="spinner"></div></div></td></tr>';
   try {
-    const filtros = {
-      busca: document.getElementById('doe-busca')?.value || '',
-      status: document.getElementById('doe-status')?.value || '',
-      especie: document.getElementById('doe-especie')?.value || '',
-      localidade: document.getElementById('doe-localidade')?.value || '',
-      bloqueio: document.getElementById('doe-bloqueio-filtro')?.value || '',
-      pedido_zoomed: document.getElementById('doe-pedido-zoomed-filtro')?.value || '',
-      baixa_zoomed: document.getElementById('doe-baixa-zoomed-filtro')?.value || '',
-      situacao_receita: document.getElementById('doe-situacao-receita')?.value || '',
-    };
-    await carregarEspDoentesStatus(filtros.status);
-    document.getElementById('esp-doentes-body').innerHTML = '<tr><td colspan="11"><div class="loading-box"><div class="spinner"></div></div></td></tr>';
-    const p = new URLSearchParams();
-    Object.entries(filtros).forEach(([k, v]) => { if (v) p.set(k, v); });
-    const d = await apiGet('/api/esporotricose/doentes?' + p.toString());
-    espDoentesCarregados = true;
-    espDoentesRows = d.registros || [];
-    espDoentesTotais = d.totais || {};
-    renderEspDoentes(espDoentesRows, d.total || 0);
-    if (document.getElementById('esp-tab-doentes-resumo')?.classList.contains('active')) {
-      renderEspDoentesResumo(espDoentesRows, d.total || 0, espDoentesTotais);
+    if (!espStatusCarregado) {
+      const d = await apiGet('/api/esporotricose/doentes/status');
+      if (consulta !== espDoentesConsulta) return;
+      const select = document.getElementById('doe-status');
+      for (const item of d.registros || []) select.add(new Option(item.nome, item.nome));
+      select.value = espFiltroStatusInicial;
+      espStatusCarregado = true;
     }
+    const params = new URLSearchParams();
+    for (const [chave, id] of Object.entries(ESP_DOENTES_FILTROS)) {
+      const valor = document.getElementById(id).value.trim();
+      if (valor) params.set(chave, valor);
+    }
+    try { sessionStorage.setItem('esporotricose-filtros', params.toString()); } catch {}
+    const d = await apiGet('/api/esporotricose/doentes?' + params);
+    if (consulta !== espDoentesConsulta) return;
+    document.getElementById('esp-export-doentes').href = '/esporotricose/doentes/casos.csv?' + params;
+    espDoentesCarregados = true;
+    renderEspDoentes(d.registros || [], d.total || 0);
   } catch (e) {
+    if (consulta !== espDoentesConsulta) return;
+    corpo.innerHTML = '<tr><td colspan="6" class="empty-inline">Não foi possível carregar os registros.</td></tr>';
     toast(e.message, 'error');
   }
 }
-async function carregarEspDoentesStatus(statusSelecionado = '') {
-  const d = await apiGet('/api/esporotricose/doentes/status');
-  espDoentesStatusNomes = (d.registros || []).map(s => s.nome);
-  const opts = espDoentesStatusNomes.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-  document.getElementById('doe-status').innerHTML = '<option value="">Todos</option>' + opts;
-  document.getElementById('doe-status').value = statusSelecionado;
-  const statusList = document.getElementById('doe-status-list');
-  if (statusList) statusList.innerHTML = opts;
-}
-let entOrdem = 'data';
-let entDirecao = 'desc';
-let entConsulta;
-function ordenarControleEntregas(campo) {
-  entDirecao = entOrdem === campo && entDirecao === 'asc' ? 'desc' : 'asc';
-  entOrdem = campo;
-  carregarControleEntregas(1);
-}
-async function carregarControleEntregas(pagina=1) {
-  entConsulta?.abort();
-  const consulta = new AbortController();
-  entConsulta = consulta;
-  const p = new URLSearchParams();
-  const campos = [
-    ['inicio', 'ent-controle-inicio'], ['fim', 'ent-controle-fim'],
-    ['fonte', 'ent-controle-fonte'], ['localidade', 'ent-controle-localidade'],
-    ['baixa_zoomed', 'ent-controle-baixa'], ['busca', 'ent-controle-busca'],
-    ...['animal', 'tutor', 'endereco', 'capsulas', 'receita', 'observacoes'].map(campo => [campo, 'ent-controle-' + campo]),
-  ];
-  campos.forEach(([nome, id]) => {
-    const valor = document.getElementById(id)?.value?.trim();
-    if (valor) p.set(nome, valor);
-  });
-  p.set('pagina', String(Math.max(1, Number(pagina) || 1)));
-  p.set('ordem', entOrdem);
-  p.set('direcao', entDirecao);
-  const url = '/api/esporotricose/doentes/entregas-controle?' + p.toString();
-  try {
-    let resposta = await fetch(url, {signal: consulta.signal});
-    if ([502, 503, 504].includes(resposta.status)) {
-      await new Promise(resolve => setTimeout(resolve, 800));
-      resposta = await fetch(url, {signal: consulta.signal});
-    }
-    if (!resposta.ok) {
-      const erro = await resposta.json().catch(() => ({}));
-      throw new Error(erro.erro || `HTTP ${resposta.status}`);
-    }
-    const d = await resposta.json();
-    if (consulta.signal.aborted) return;
-    espEntregasPagina = Number(d.pagina) || 1;
-    const sesa = d.por_fonte?.SESA || {};
-    const municipio = d.por_fonte?.['Município'] || {};
-    document.getElementById('ent-kpi-sesa-contagem').textContent = `${fmtNum(sesa.animais || 0)} / ${fmtNum(sesa.entregas || 0)}`;
-    document.getElementById('ent-kpi-sesa-capsulas').textContent = fmtNum(sesa.capsulas || 0);
-    document.getElementById('ent-kpi-municipio-contagem').textContent = `${fmtNum(municipio.animais || 0)} / ${fmtNum(municipio.entregas || 0)}`;
-    document.getElementById('ent-kpi-municipio-capsulas').textContent = fmtNum(municipio.capsulas || 0);
-    document.getElementById('ent-controle-info').textContent = `${fmtNum(d.total || 0)} entrega(s) no filtro`;
-    const semData = Number(sesa.sem_data || 0) + Number(municipio.sem_data || 0);
-    document.getElementById('ent-controle-sem-data').textContent = semData ? `${fmtNum(semData)} entrega(s) sem data informada` : '';
-    document.getElementById('ent-controle-body').innerHTML = (d.registros || []).length ? d.registros.map(e => `
-      <tr>
-        <td data-sort-value="${escapeHtml(e.data_entrega || '')}">${fmtDate(e.data_entrega) || 'Sem data'}</td>
-        <td><a href="/esporotricose/doentes/${Number(e.id_animal_doente)}">${escapeHtml(e.animal || '-')}</a><div class="muted">${escapeHtml(e.especie || '')} · ${escapeHtml(e.status || '')}</div></td>
-        <td>${escapeHtml(e.tutor || '-')}</td>
-        <td>${escapeHtml(e.localidade || '-')} ${e.quarteirao ? '· Q. ' + escapeHtml(e.quarteirao) : ''}<div class="muted">${escapeHtml(e.endereco || '-')}</div></td>
-        <td>${escapeHtml(e.fonte_medicacao || '-')}</td>
-        <td data-sort-value="${Number(e.quantidade || 0)}">${fmtNum(e.quantidade || 0)}</td>
-        <td>${escapeHtml(e.baixa_zoomed || 'Não')}</td>
-        <td>${fmtDate(e.data_receita) || '-'}<div class="muted">#${Number(e.id_receita)}</div></td>
-        <td>${escapeHtml(e.observacoes_entrega || '-')}</td>
-      </tr>`).join('') : '<tr><td colspan="9" class="empty-inline">Nenhuma entrega encontrada para estes filtros.</td></tr>';
-    const paginas = Math.max(1, Math.ceil(Number(d.total || 0) / Number(d.por_pagina || 50)));
-    document.getElementById('ent-controle-pagina').textContent = `Página ${espEntregasPagina} de ${paginas}`;
-    document.getElementById('ent-controle-anterior').disabled = espEntregasPagina <= 1;
-    document.getElementById('ent-controle-proximo').disabled = espEntregasPagina >= paginas;
-    document.querySelectorAll('#ent-controle-table [data-ordem]').forEach(botao => {
-      const selecionado = botao.dataset.ordem === entOrdem;
-      const cabecalho = botao.closest('th');
-      if (selecionado) cabecalho.setAttribute('aria-sort', entDirecao === 'asc' ? 'ascending' : 'descending');
-      else cabecalho.removeAttribute('aria-sort');
-      botao.querySelector('span').textContent = selecionado ? (entDirecao === 'asc' ? '↑' : '↓') : '↕';
-    });
-  } catch (e) {
-    if (consulta.signal.aborted) return;
-    const mensagem = /^HTTP 50[234]$/.test(e.message)
-      ? 'O servidor demorou a responder. Clique em Atualizar para tentar novamente.'
-      : 'Não foi possível carregar as entregas: ' + e.message;
-    toast(mensagem, 'error');
-  }
-}
+
 function renderEspDoentes(rows, total) {
   document.getElementById('esp-doentes-info').textContent = `${fmtNum(total)} animal(is)`;
-  const emTratamento = rows.filter(r => String(r.status || '').trim().toLowerCase() === 'em tratamento').length;
-  const medicacao = rows.filter(r => String(r.status || '').trim().toLowerCase() === 'medicação disponível').length;
-  const receitas = rows.reduce((acc, r) => acc + Number(r.receitas || 0), 0);
-  setEspText('doe-kpi-total', total);
-  setEspText('doe-kpi-tratamento', emTratamento);
-  setEspText('doe-kpi-medicacao', medicacao);
-  setEspText('doe-kpi-receitas', receitas);
-  renderEspDoentesStatusKpis(rows);
-  document.getElementById('esp-doentes-body').innerHTML = rows.length ? rows.map(r => `
-    <tr>
-      <td data-sort-value="${escapeHtml(r.nome || '')}"><strong>${escapeHtml(r.nome || '-')}</strong><div class="muted">${escapeHtml(r.localidade || '-')} ${r.quarteirao ? '· Q ' + escapeHtml(r.quarteirao) : ''}</div></td>
-      <td data-sort-value="${escapeHtml(r.data_notificacao || '')}">${fmtDate(r.data_notificacao) || '-'}</td>
-      <td data-sort-value="${escapeHtml(r.especie || '')}"><span class="esporo-tag">${escapeHtml(r.especie || '-')}</span></td>
-      <td data-sort-value="${escapeHtml(r.tutor || '')}">${escapeHtml(r.tutor || '-')}<div class="muted">${escapeHtml(r.telefone || '')}</div><div class="muted">${r.cpf ? 'CPF ' + escapeHtml(r.cpf) : ''}</div></td>
-      <td data-sort-value="${escapeHtml(r.endereco || '')}">${escapeHtml(r.endereco || '-')}<div class="muted">${escapeHtml(r.sinan ? 'SINAN ' + r.sinan : '')}</div></td>
-      <td data-sort-value="${escapeHtml(r.status || '')}"><span class="esporo-tag ${statusDoenteClass(r.status)}">${escapeHtml(r.status || '-')}</span></td>
-      <td class="esporo-capsulas" data-sort-value="${Number(r.capsulas_entregues || 0)}">${capsulasDoenteHtml(r)}</td>
-      <td data-sort-value="${escapeHtml(r.receita_pendente ? (r.ultima_entrega || '') : (r.ultima_receita || ''))}">${tratamentoDoenteHtml(r)}</td>
-      <td data-sort-value="${escapeHtml(r.bloqueio || '')}">${escapeHtml(r.bloqueio || '-')}</td>
-      <td data-sort-value="${escapeHtml(r.pedido_zoomed || '')}">${zoomedBadge(r.pedido_zoomed)}</td>
-      <td data-sort-value="${Number(r.entregas_zoomed_pendentes || 0)}">${zoomedBaixaBadge(r)}</td>
-      <td>
-        <div class="esporo-doente-actions">
-          <a class="btn btn-sm" href="/esporotricose/doentes/${Number(r.id_animal_doente)}">Abrir</a>
-          <a class="btn btn-outline btn-sm" href="/esporotricose/doentes/${Number(r.id_animal_doente)}/mapa-bloqueio" target="_blank" rel="noopener">Gerar mapa</a>
-          ${Number(r.anexos || 0) > 0 ? `<a class="btn btn-outline btn-sm" href="/esporotricose/doentes/${Number(r.id_animal_doente)}#anexos" title="Abrir os ${Number(r.anexos)} anexo(s) deste animal">Anexos (${Number(r.anexos)})</a>` : ''}
-          <button class="btn btn-ghost btn-sm" type="button" data-id="${Number(r.id_animal_doente)}" data-nome="${escapeHtml(r.nome || '')}" data-tutor="${escapeHtml(r.tutor || '')}" onclick="apagarEspDoente(this)">Apagar</button>
-        </div>
-      </td>
-    </tr>
-  `).join('') : '<tr><td colspan="12" class="empty-inline">Nenhum animal doente cadastrado.</td></tr>';
+  document.getElementById('esp-doentes-body').innerHTML = rows.length ? rows.map(r => {
+    const ficha = '/esporotricose/doentes/' + Number(r.id_animal_doente);
+    return `<tr>
+      <td data-sort-value="${escapeHtml(r.nome || '')}"><a href="${ficha}"><strong>${escapeHtml(r.nome || 'Sem nome')}</strong></a><div class="muted">${escapeHtml(r.especie || '')}</div></td>
+      <td>${escapeHtml(r.tutor || '—')}</td>
+      <td>${escapeHtml(r.localidade || '—')}</td>
+      <td data-sort-value="${escapeHtml(r.status || '')}"><span class="esporo-tag ${statusDoenteClass(r.status)}">${escapeHtml(r.status || '—')}</span></td>
+      <td data-sort-value="${escapeHtml(r.ultima_entrega || '')}">${r.ultima_entrega ? fmtDate(r.ultima_entrega) : '—'}
+        ${Number(r.entregas_zoomed_pendentes) ? '<div class="muted">Baixa pendente</div>' : ''}</td>
+      <td><div class="esporo-doente-actions"><a class="btn btn-outline btn-sm" href="${ficha}">Abrir ficha</a>
+      {% if pode_operar %}<button class="btn btn-ghost btn-sm" type="button" data-id="${Number(r.id_animal_doente)}" data-nome="${escapeHtml(r.nome || '')}" data-tutor="${escapeHtml(r.tutor || '')}" onclick="apagarEspDoente(this)">Apagar</button>{% endif %}
+      </div></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="6" class="empty-inline">Nenhum animal encontrado para esses filtros.</td></tr>';
   refreshSortableTable('esp-doentes-table');
 }
-function renderEspDoentesStatusKpis(rows) {
-  const container = document.getElementById('doe-status-kpis');
-  if (!container) return;
-  // Status que ja tem card proprio fixo (nao duplicar aqui).
-  const fixos = new Set(['Em tratamento', 'Medicação disponível']);
-  // Conta exata por status (mesma regra dos cards fixos) e separa sem status.
-  const mapa = new Map();
-  let semStatus = 0;
-  rows.forEach(r => {
-    const st = String(r.status || '').trim();
-    if (!st) { semStatus += 1; return; }
-    mapa.set(st, (mapa.get(st) || 0) + 1);
-  });
-  // Usa a lista canonica de status (ordenada no backend) e preenche zero onde nao ha.
-  const cards = [];
-  const vistos = new Set();
-  espDoentesStatusNomes.forEach(nome => {
-    if (fixos.has(nome)) return;
-    vistos.add(nome);
-    cards.push({ nome, total: mapa.get(nome) || 0 });
-  });
-  // Qualquer status presente nos dados mas fora da lista canonica tambem aparece.
-  mapa.forEach((total, nome) => {
-    if (!fixos.has(nome) && !vistos.has(nome)) cards.push({ nome, total });
-  });
-  // Registros sem status informado: mantem a soma igual ao total.
-  if (semStatus > 0) cards.push({ nome: 'Sem status', total: semStatus });
-  if (!cards.length) {
-    container.innerHTML = '';
-    return;
-  }
-  cards.sort((a, b) => b.total - a.total || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
-  container.innerHTML = [
-    '<div class="esporo-status-kpis-title" style="grid-column:1/-1;">Status</div>',
-    ...cards.map(s => `
-      <div class="esporo-kpi">
-        <div class="esporo-kpi-label" title="${escapeHtml(s.nome)}">${escapeHtml(s.nome)}</div>
-        <div class="esporo-kpi-value ${statusDoenteClass(s.nome)}">${fmtNum(s.total)}</div>
-      </div>
-    `),
-  ].join('');
-}
-function capsulasDoenteHtml(r) {
-  const entregue = `<strong>${fmtNum(r.capsulas_entregues || 0)}</strong> entregues`;
-  if (r.situacao_medicacao === 'encerrado') return `${entregue}<div class="muted">Caso encerrado · sem entrega pendente</div><div class="muted">Prescritas no histórico: ${fmtNum(r.capsulas_receitadas || 0)}</div>`;
-  if (r.situacao_medicacao === 'revisar') return `${entregue}<div class="muted warn">Situação a revisar · fora da necessidade ativa</div>`;
-  if (r.receita_pendente) {
-    return `${entregue}<div class="muted warn">Receita pendente</div>${r.proxima_entrega ? `<div class="muted">Próxima estimada: ${fmtDate(r.proxima_entrega)}</div>` : '<div class="muted">Sem total prescrito</div>'}`;
-  }
-  return `${entregue}<div class="muted">${fmtNum(r.capsulas_restantes || 0)} faltam de ${fmtNum(r.capsulas_receitadas || 0)}</div>${r.proxima_entrega ? `<div class="muted">Próxima: ${fmtDate(r.proxima_entrega)}</div>` : ''}${Number(r.capsulas_excedentes || 0) > 0 ? `<div class="muted warn">${fmtNum(r.capsulas_excedentes)} excedentes</div>` : ''}`;
-}
-function tratamentoDoenteHtml(r) {
-  if (r.situacao_medicacao === 'encerrado') return `${fmtNum(r.receitas || 0)} receita(s) no histórico<div class="muted">Tratamento encerrado</div>`;
-  if (r.situacao_medicacao === 'revisar') return `${fmtNum(r.receitas || 0)} receita(s) no histórico<div class="muted warn">Confirmar situação do tratamento</div>`;
-  if (r.receita_pendente) {
-    return `${fmtNum(r.receitas || 0)} receita(s)<div class="muted warn">Receita pendente</div><div class="muted">Última entrega: ${fmtDate(r.ultima_entrega) || '-'}</div>`;
-  }
-  if (!Number(r.receitas || 0)) {
-    return '<span class="muted">Sem receita cadastrada</span>';
-  }
-  return `${fmtNum(r.receitas || 0)} receita(s)<div class="muted">Última: ${fmtDate(r.ultima_receita) || '-'}</div><div class="muted">Entregue: ${fmtNum(r.capsulas_entregues || 0)} cápsula(s)</div>`;
-}
-async function carregarEspDoentesResumo() {
-  if (!espDoentesCarregados) {
-    await carregarEspDoentes();
-    return;
-  }
-  renderEspDoentesResumo(espDoentesRows, espDoentesRows.length, espDoentesTotais);
-}
-function agruparDoentes(rows, campo, vazio='Não informado') {
-  const mapa = new Map();
-  rows.forEach(r => {
-    const nome = r[campo] || vazio;
-    mapa.set(nome, (mapa.get(nome) || 0) + 1);
-  });
-  return [...mapa.entries()]
-    .map(([nome, total]) => ({nome, total}))
-    .sort((a, b) => b.total - a.total || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
-}
-function resumoRow(label, valor, detalhe='') {
-  return `<div class="esporo-summary-row"><span>${escapeHtml(label)}${detalhe ? `<div class="muted">${escapeHtml(detalhe)}</div>` : ''}</span><strong>${fmtNum(valor)}</strong></div>`;
-}
-function doenteEmTratamento(status) {
-  const s = String(status || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  return ['em tratamento', 'ativo', 'em andamento'].includes(s);
-}
-function renderEspDoentesResumo(rows, total, totais={}) {
-  const rowsTratamento = rows.filter(r => doenteEmTratamento(r.status));
-  const capsEntregues = rows.reduce((acc, r) => acc + Number(r.capsulas_entregues || 0), 0);
-  const capsFaltam = rowsTratamento.reduce((acc, r) => acc + Number(r.capsulas_restantes || 0), 0);
-  const capsReceitadas = rows.reduce((acc, r) => acc + Number(r.capsulas_receitadas || 0), 0);
-  const entregas = rows.reduce((acc, r) => acc + Number(r.entregas || 0), 0);
-  const pendentesZoomed = rows.filter(r => Number(r.entregas_zoomed_pendentes || 0) > 0).length;
-  const pendentesReceita = rows.filter(r => r.receita_pendente).length;
-  const semReceita = rows.filter(r => Number(r.receitas || 0) === 0).length;
-  const semEntrega = rows.filter(r => Number(r.entregas || 0) === 0).length;
-  setEspText('doe-res-total', total);
-  setEspText('doe-res-caps-entregues', capsEntregues);
-  setEspText('doe-res-caps-baixa-zoomed', totais.capsulas_baixa_zoomed || 0);
-  setEspText('doe-res-caps-faltam', capsFaltam);
-  setEspText('doe-res-entregas', entregas);
 
-  const status = agruparDoentes(rows, 'status');
-  mkChart('esp-ch-doentes-status', {
-    type: 'doughnut',
-    data: { labels: status.map(r => r.nome), datasets:[{ data:status.map(r => r.total), backgroundColor:PAL, borderColor:'var(--surface)', borderWidth:2 }] },
-    options: { cutout:'58%', plugins:{ legend:{ position:'right', labels:{font:{size:11}} } } }
-  });
-  const especies = agruparDoentes(rows, 'especie');
-  mkChart('esp-ch-doentes-especies', {
-    type: 'pie',
-    data: { labels: especies.map(r => r.nome), datasets:[{ data:especies.map(r => r.total), backgroundColor:PAL2, borderColor:'var(--surface)', borderWidth:2 }] },
-    options: { plugins:{ legend:{ position:'right', labels:{font:{size:11}} } } }
-  });
-
-  const localidades = agruparDoentes(rows, 'localidade').slice(0, 10);
-  document.getElementById('doe-res-localidades').innerHTML = localidades.length
-    ? localidades.map(r => resumoRow(r.nome, r.total)).join('')
-    : '<div class="empty-inline">Nenhuma localidade para exibir.</div>';
-  document.getElementById('doe-res-tratamento').innerHTML = [
-    resumoRow('Cápsulas receitadas', capsReceitadas),
-    resumoRow('Cápsulas entregues', capsEntregues),
-    resumoRow('Cápsulas faltantes', capsFaltam, 'somente animais em tratamento'),
-    resumoRow('Receitas pendentes', pendentesReceita),
-    resumoRow('Animais sem receita', semReceita),
-    resumoRow('Animais sem entrega', semEntrega),
-    resumoRow('Com baixa Zoomed pendente', pendentesZoomed),
-  ].join('');
-  const atencao = rows
-    .filter(r => r.receita_pendente || (doenteEmTratamento(r.status) && Number(r.capsulas_restantes || 0) > 0) || Number(r.entregas_zoomed_pendentes || 0) > 0 || Number(r.receitas || 0) === 0)
-    .slice(0, 20);
-  document.getElementById('doe-res-atencao').innerHTML = atencao.length ? atencao.map(r => `
-    <tr>
-      <td data-sort-value="${escapeHtml(r.nome || '')}"><strong>${escapeHtml(r.nome || '-')}</strong><div class="muted">${escapeHtml(r.especie || '-')}</div></td>
-      <td data-sort-value="${escapeHtml(r.tutor || '')}">${escapeHtml(r.tutor || '-')}<div class="muted">${r.cpf ? 'CPF ' + escapeHtml(r.cpf) : escapeHtml(r.telefone || '')}</div></td>
-      <td data-sort-value="${escapeHtml(r.status || '')}"><span class="esporo-tag ${statusDoenteClass(r.status)}">${escapeHtml(r.status || '-')}</span></td>
-      <td data-sort-value="${Number(r.capsulas_entregues || 0)}">${capsulasDoenteHtml(r)}</td>
-      <td data-sort-value="${escapeHtml(r.ultima_receita || '')}">${r.receita_pendente ? '<span class="muted warn">Receita pendente</span>' : (fmtDate(r.ultima_receita) || '-')}</td>
-      <td data-sort-value="${Number(r.entregas_zoomed_pendentes || 0)}">${zoomedBaixaBadge(r)}</td>
-    </tr>
-  `).join('') : '<tr><td colspan="6" class="empty-inline">Nenhuma pendência rápida encontrada.</td></tr>';
-  refreshSortableTable('doe-res-atencao-table');
-}
-async function carregarEspEstoque() {
-  try {
-    espEstoqueDados = await apiGet('/api/esporotricose/doentes/estoque');
-    espEstoqueCarregado = true;
-    renderEspEstoque(espEstoqueDados);
-  } catch (e) {
-    toast(e.message, 'error');
-  }
-}
-function renderEspEstoque(d) {
-  const t = d.totais || {};
-  const movimentosManuais = (d.movimentos || []).map(m => ({...m, automatico:false}));
-  const movimentosAuto = (d.movimentos_automaticos || []).map(m => ({...m, automatico:true}));
-  const movimentos = movimentosManuais.concat(movimentosAuto).sort((a, b) => {
-    const ad = a.data || a.criado_em || '';
-    const bd = b.data || b.criado_em || '';
-    return bd.localeCompare(ad) || Number(b.id_movimento || b.id_entrega || 0) - Number(a.id_movimento || a.id_entrega || 0);
-  });
-  setEspText('est-kpi-saldo', t.saldo_setor);
-  setEspText('est-kpi-necessidade', t.faltantes_tratamento);
-  setEspText('est-kpi-reserva', t.saldo_apos_reserva);
-  setEspText('est-kpi-sobras', t.sobras_lancadas);
-  setEspText('est-kpi-entregues', t.saidas_entregas);
-  const municipioZooMed = Number(t.entregues_baixa_zoomed_por_fonte?.['Município'] || 0);
-  const municipioVSATT = Number(t.entregues_baixa_dispensada_por_fonte?.['Município'] || 0);
-  const municipioPendente = Number(t.entregues_baixa_pendente_por_fonte?.['Município'] || 0);
-  const municipioTotal = Number(t.entregues_por_fonte?.['Município'] || 0);
-  const sesaTotal = Number(t.entregues_por_fonte?.SESA || 0);
-  const sesaZooMed = Number(t.entregues_baixa_zoomed_por_fonte?.SESA || 0);
-  setEspText('est-kpi-municipio-zoomed', municipioZooMed);
-  setEspText('est-kpi-municipio-vsatt', municipioVSATT);
-  setEspText('est-kpi-municipio-total', municipioTotal);
-  setEspText('est-kpi-sesa-entregues', sesaTotal);
-  setEspText('est-kpi-zoomed-total', t.entregues_baixa_zoomed);
-  document.getElementById('est-municipio-composicao').textContent = `${fmtNum(municipioZooMed)} no ZooMed + ${fmtNum(municipioVSATT)} somente no VSATT${municipioPendente ? ` + ${fmtNum(municipioPendente)} com baixa pendente` : ''} = ${fmtNum(municipioTotal)} cápsulas`;
-  document.getElementById('est-sesa-composicao').textContent = `${fmtNum(sesaZooMed)} com baixa no ZooMed · ${fmtNum(t.entregues_baixa_pendente_por_fonte?.SESA || 0)} pendentes`;
-  document.getElementById('est-zoomed-composicao').textContent = `Município: ${fmtNum(municipioZooMed)} + SESA: ${fmtNum(sesaZooMed)}`;
-  document.getElementById('est-geral-composicao').textContent = `Município: ${fmtNum(municipioTotal)} + SESA: ${fmtNum(sesaTotal)}. Inclui as municipais somente no VSATT.`;
-  document.getElementById('est-entregas-pendencias').textContent = `Baixas ainda pendentes no ZooMed: ${fmtNum(t.entregues_baixa_pendente || 0)} cápsulas. As entregas dispensadas não entram nessa pendência.`;
-  const deficit = Math.max(Number(t.deficit_tratamento || 0), 0);
-  const incertos = Number(t.tratamento_sem_quantificar || 0);
-  const cobertura = document.getElementById('est-cobertura');
-  cobertura.style.borderLeft = `5px solid ${deficit ? '#b91c1c' : (incertos ? '#b45309' : 'var(--brand)')}`;
-  cobertura.innerHTML = `<strong>${deficit ? `Faltam ${fmtNum(deficit)} cápsulas para as prescrições conhecidas dos animais em tratamento.` : (incertos ? 'O estoque cobre a necessidade quantificada, mas há tratamentos sem quantidade definida.' : 'O estoque calculado cobre as entregas pendentes dos animais em tratamento.')}</strong>
-    <div class="muted">${fmtNum(t.em_tratamento || 0)} animal(is) em tratamento. ${fmtNum(incertos)} sem receita ou com receita pendente: necessidade ainda não quantificada.</div>
-    <div class="muted">Aguardando documentos ou medicação: ${fmtNum(t.aguardando || 0)} animal(is), ${fmtNum(t.faltantes_aguardando || 0)} cápsula(s) quantificadas, separadas dos ativos. Situação a revisar: ${fmtNum(t.status_a_revisar || 0)}.</div>
-    <div class="muted">Compara registros de estoque e prescrições ainda não entregues; não estima tratamentos futuros. Confirme o saldo com a contagem física. Sobras com tutores só entram após devolução registrada.</div>`;
-  cobertura.querySelector('strong').style.color = deficit ? '#b91c1c' : (incertos ? '#b45309' : 'var(--brand)');
-  document.getElementById('est-kpi-reserva').style.color = Number(t.saldo_apos_reserva || 0) < 0 ? '#b91c1c' : 'var(--brand)';
-  document.getElementById('est-info').textContent = `${fmtNum(movimentos.length)} movimento(s)`;
-  document.getElementById('est-resumo-list').innerHTML = [
-    resumoRow('Entradas SESA', t.entradas_sesa),
-    resumoRow('Entradas Município', t.entradas_municipio),
-    resumoRow('Saldo SESA', t.saldos_por_fonte?.SESA),
-    resumoRow('Saldo Município', t.saldos_por_fonte?.['Município']),
-    resumoRow('Sobras retornadas', t.sobras_retornadas),
-    resumoRow('Ajustes de inventário', t.ajustes_estoque),
-    resumoRow('Total disponível lançado', t.entradas_setor),
-    resumoRow('Saídas do setor', t.saidas_setor),
-    resumoRow('Saídas automáticas por entregas', t.saidas_entregas),
-    resumoRow('Saídas manuais', t.saidas_manuais),
-    resumoRow('Saldo calculado', t.saldo_historico_com_entregas),
-    resumoRow('Receitadas nos registros', t.receitadas),
-    resumoRow('Entregues nos registros', t.entregues),
-    resumoRow('Faltantes em tratamento', t.faltantes_tratamento),
-    resumoRow('Necessidade quantificada aguardando início', t.faltantes_aguardando),
-    resumoRow('Entregues a casos encerrados', t.sobra_potencial_encerrados, 'não representa sobra física; confirmar e registrar a devolução real'),
-  ].join('');
-  const candidatos = d.candidatos_sobra || [];
-  document.getElementById('est-candidatos-sobra').innerHTML = candidatos.length ? candidatos.slice(0, 12).map(item => `
-    <div class="esporo-estoque-alert">
-      <strong>${escapeHtml(item.nome || '-')}</strong>
-      <div class="muted">${escapeHtml(item.tutor || '-')} · ${escapeHtml(item.status || '-')}</div>
-      <div>${fmtNum(item.capsulas_entregues || 0)} cápsula(s) entregues${item.ultima_entrega ? ` · última entrega ${fmtDate(item.ultima_entrega)}` : ''}</div>
-    </div>
-  `).join('') : '<div class="empty-inline">Nenhum caso encerrado com entrega registrada.</div>';
-  document.getElementById('est-movimentos-body').innerHTML = movimentos.length ? movimentos.map(m => renderEstoqueMovimentoLinha(m, d.tipos || ['Entrada','Saída','Sobra','Ajuste'])).join('') : '<tr><td colspan="8" class="empty-inline">Nenhum movimento de estoque cadastrado.</td></tr>';
-}
-function renderEstoqueMovimentoLinha(m, tipos) {
-  if (m.automatico) {
-    return `
-      <tr data-est-auto-id="${Number(m.id_entrega)}" data-editando="0">
-        <td>${fmtDate(m.data) || '-'}</td>
-        <td><span class="esporo-tag bad">${escapeHtml(m.tipo || 'Saída automática')}</span></td>
-        <td>${escapeHtml(m.fonte_medicacao || 'SESA')}</td>
-        <td><strong>${fmtNum(m.quantidade || 0)}</strong></td>
-        <td>${escapeHtml(m.descricao || '-')}</td>
-        <td>${escapeHtml(m.origem || '-')}</td>
-        <td><span class="est-auto-read">${escapeHtml(m.observacoes || '-')}</span><input class="est-auto-edit" id="est-auto-obs-${m.id_entrega}" value="${escapeHtml(m.observacoes || '')}" aria-label="Observação da saída automática" style="display:none;"></td>
-        <td><div class="esporo-doente-actions"><button class="btn btn-sm btn-outline est-auto-read" type="button" onclick="editarObservacaoEstoqueAutomatico(${Number(m.id_entrega)})">Editar observação</button><button class="btn btn-sm btn-primary est-auto-edit" style="display:none;" type="button" onclick="salvarObservacaoEstoqueAutomatico(${Number(m.id_entrega)})">Salvar</button><button class="btn btn-sm btn-ghost est-auto-edit" style="display:none;" type="button" onclick="cancelarObservacaoEstoqueAutomatico(${Number(m.id_entrega)})">Cancelar</button></div></td>
-      </tr>`;
-  }
-  return `
-    <tr data-est-id="${Number(m.id_movimento)}" data-editando="0">
-      <td><span class="est-read">${fmtDate(m.data) || '-'}</span><input class="est-edit" type="date" id="est-row-data-${m.id_movimento}" value="${escapeHtml(m.data || '')}" style="display:none;"></td>
-      <td><span class="est-read">${escapeHtml(m.tipo || '-')}</span><select class="est-edit" id="est-row-tipo-${m.id_movimento}" style="display:none;">
-        ${tipos.map(tipo => `<option value="${escapeHtml(tipo)}" ${m.tipo === tipo ? 'selected' : ''}>${escapeHtml(tipo)}</option>`).join('')}
-      </select></td>
-      <td><span class="est-read">${escapeHtml(m.fonte_medicacao || 'SESA')}</span><select class="est-edit" id="est-row-fonte-${m.id_movimento}" style="display:none;"><option value="SESA" ${m.fonte_medicacao !== 'Município' ? 'selected' : ''}>SESA</option><option value="Município" ${m.fonte_medicacao === 'Município' ? 'selected' : ''}>Município</option></select></td>
-      <td><span class="est-read"><strong>${fmtNum(m.quantidade || 0)}</strong></span><input class="est-edit" type="number" step="1" id="est-row-qtd-${m.id_movimento}" value="${escapeHtml(m.quantidade ?? '')}" style="display:none;"></td>
-      <td><span class="est-read">${escapeHtml(m.descricao || '-')}</span><input class="est-edit" id="est-row-desc-${m.id_movimento}" value="${escapeHtml(m.descricao || '')}" style="display:none;"></td>
-      <td><span class="est-read">${escapeHtml(m.origem || '-')}</span><input class="est-edit" id="est-row-origem-${m.id_movimento}" value="${escapeHtml(m.origem || '')}" style="display:none;"></td>
-      <td><span class="est-read">${escapeHtml(m.observacoes || '-')}</span><input class="est-edit" id="est-row-obs-${m.id_movimento}" value="${escapeHtml(m.observacoes || '')}" style="display:none;"></td>
-      <td><div class="esporo-doente-actions"><button class="btn btn-sm btn-outline est-read" type="button" onclick="editarEstoqueLinha(${Number(m.id_movimento)})">Editar</button><button class="btn btn-sm btn-primary est-edit" style="display:none;" type="button" onclick="salvarEstoqueLinha(${Number(m.id_movimento)})">Salvar</button><button class="btn btn-sm btn-ghost est-edit" style="display:none;" type="button" onclick="cancelarEstoqueLinha(${Number(m.id_movimento)})">Cancelar</button><button class="btn btn-sm btn-ghost" type="button" onclick="excluirEstoqueMovimento(${Number(m.id_movimento)})">Excluir</button></div></td>
-    </tr>`;
-}
-function setEstoqueLinhaEditando(id, editando) {
-  const tr = document.querySelector(`tr[data-est-id="${id}"]`);
-  if (!tr) return;
-  tr.dataset.editando = editando ? '1' : '0';
-  tr.querySelectorAll('.est-read').forEach(el => el.style.display = editando ? 'none' : '');
-  tr.querySelectorAll('.est-edit').forEach(el => el.style.display = editando ? '' : 'none');
-}
-function editarEstoqueLinha(id) {
-  setEstoqueLinhaEditando(id, true);
-}
-function cancelarEstoqueLinha(id) {
-  renderEspEstoque(espEstoqueDados || {movimentos: [], totais: {}});
-}
-function setObservacaoEstoqueAutomaticoEditando(id, editando) {
-  const tr = document.querySelector(`tr[data-est-auto-id="${id}"]`);
-  if (!tr) return;
-  tr.dataset.editando = editando ? '1' : '0';
-  tr.querySelectorAll('.est-auto-read').forEach(el => el.style.display = editando ? 'none' : '');
-  tr.querySelectorAll('.est-auto-edit').forEach(el => el.style.display = editando ? '' : 'none');
-  if (editando) tr.querySelector(`#est-auto-obs-${id}`)?.focus();
-}
-function editarObservacaoEstoqueAutomatico(id) {
-  setObservacaoEstoqueAutomaticoEditando(id, true);
-}
-function cancelarObservacaoEstoqueAutomatico(id) {
-  renderEspEstoque(espEstoqueDados || {movimentos: [], totais: {}});
-}
-function limparEstoqueForm() {
-  ['est-id','est-data','est-quantidade','est-descricao','est-origem','est-observacoes'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  document.getElementById('est-tipo').value = 'Entrada';
-  document.getElementById('est-fonte').value = 'SESA';
-}
-function estoquePayload(prefix) {
-  return {
-    data: document.getElementById(`${prefix}-data`).value,
-    tipo: document.getElementById(`${prefix}-tipo`).value,
-    fonte_medicacao: document.getElementById(`${prefix}-fonte`).value,
-    quantidade: document.getElementById(`${prefix}-quantidade`)?.value ?? document.getElementById(`${prefix}-qtd`)?.value,
-    descricao: document.getElementById(`${prefix}-descricao`)?.value ?? document.getElementById(`${prefix}-desc`)?.value,
-    origem: document.getElementById(`${prefix}-origem`).value,
-    observacoes: document.getElementById(`${prefix}-observacoes`)?.value ?? document.getElementById(`${prefix}-obs`)?.value,
-  };
-}
-async function salvarEstoqueMovimento() {
-  try {
-    const payload = estoquePayload('est');
-    const id = document.getElementById('est-id').value;
-    const url = id ? `/api/esporotricose/doentes/estoque/${id}` : '/api/esporotricose/doentes/estoque';
-    const resp = await fetch(url, {method: id ? 'PUT' : 'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()}, body:JSON.stringify(payload)});
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.erro || 'Erro ao salvar movimento.');
-    limparEstoqueForm();
-    await carregarEspEstoque();
-    toast('Movimento de estoque salvo.', 'success');
-  } catch(e) { toast(e.message, 'error'); }
-}
-async function salvarEstoqueLinha(id) {
-  try {
-    const payload = {
-      data: document.getElementById(`est-row-data-${id}`).value,
-      tipo: document.getElementById(`est-row-tipo-${id}`).value,
-      fonte_medicacao: document.getElementById(`est-row-fonte-${id}`).value,
-      quantidade: document.getElementById(`est-row-qtd-${id}`).value,
-      descricao: document.getElementById(`est-row-desc-${id}`).value,
-      origem: document.getElementById(`est-row-origem-${id}`).value,
-      observacoes: document.getElementById(`est-row-obs-${id}`).value,
-    };
-    const resp = await fetch(`/api/esporotricose/doentes/estoque/${id}`, {method:'PUT', headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()}, body:JSON.stringify(payload)});
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.erro || 'Erro ao atualizar movimento.');
-    await carregarEspEstoque();
-    toast('Movimento atualizado.', 'success');
-  } catch(e) { toast(e.message, 'error'); }
-}
-async function salvarObservacaoEstoqueAutomatico(id) {
-  try {
-    const observacoes = document.getElementById(`est-auto-obs-${id}`).value;
-    const resp = await fetch(`/api/esporotricose/doentes/estoque/automatico/${id}`, {
-      method:'PUT',
-      headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
-      body:JSON.stringify({observacoes}),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.erro || 'Erro ao atualizar observação.');
-    await carregarEspEstoque();
-    toast('Observação atualizada.', 'success');
-  } catch(e) { toast(e.message, 'error'); }
-}
-async function excluirEstoqueMovimento(id) {
-  if (!confirm('Excluir este movimento de estoque?')) return;
-  const resp = await fetch(`/api/esporotricose/doentes/estoque/${id}`, {method:'DELETE', headers:{'X-CSRFToken':getCsrf()}});
-  if (!resp.ok) {
-    const data = await resp.json().catch(() => ({}));
-    toast(data.erro || 'Erro ao excluir movimento.', 'error');
-    return;
-  }
-  await carregarEspEstoque();
-  toast('Movimento excluído.', 'success');
-}
 async function apagarEspDoente(btn) {
   const id = Number(btn?.dataset?.id || 0);
   const nome = btn?.dataset?.nome || '';
@@ -1546,311 +617,6 @@ function statusDoenteClass(status) {
   if (s.includes('disponivel')) return 'status-disponivel';
   if (s.includes('tratamento')) return 'status-tratamento';
   return 'status-outro';
-}
-function zoomedBadge(valor) {
-  const v = String(valor || '').toLowerCase();
-  const sim = v === 'sim';
-  const label = valor || '-';
-  return `<span class="zoomed-badge ${sim ? 'sim' : 'nao'}">${escapeHtml(label)}</span>`;
-}
-function zoomedBaixaBadge(registro) {
-  const label = registro.baixa_zoomed || 'Sem entregas';
-  const classe = label === 'Sim' ? 'sim' : label === 'Pendente' ? 'pendente' : '';
-  return `<span class="zoomed-badge ${classe}">${escapeHtml(label)}</span>`;
-}
-function novoEspDoente() {
-  espDoenteAtual = null;
-  document.getElementById('esp-doente-form').reset();
-  document.getElementById('doe-id').value = '';
-  const agora = new Date();
-  agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
-  document.getElementById('doe-data-notificacao').value = agora.toISOString().slice(0, 10);
-  document.getElementById('esp-doente-extra').style.display = 'none';
-  document.getElementById('doe-wa-doc').removeAttribute('href');
-  document.getElementById('doe-wa-ret').removeAttribute('href');
-}
-async function abrirEspDoente(id) {
-  try {
-    const d = await apiGet(`/api/esporotricose/doentes/${id}`);
-    espDoenteAtual = d;
-    preencherEspDoente(d);
-  } catch (e) {
-    toast(e.message, 'error');
-  }
-}
-function preencherEspDoente(d) {
-  const set = (id, v) => document.getElementById(id).value = v || '';
-  set('doe-id', d.id_animal_doente);
-  set('doe-nome', d.nome);
-  set('doe-form-especie', d.especie || 'Gato');
-  set('doe-sexo', d.sexo);
-  set('doe-data-notificacao', d.data_notificacao);
-  set('doe-tutor', d.tutor);
-  set('doe-telefone', d.telefone);
-  set('doe-cpf', d.cpf);
-  set('doe-sinan', d.sinan);
-  set('doe-form-localidade', d.localidade);
-  set('doe-quarteirao', d.quarteirao);
-  set('doe-endereco', d.endereco);
-  set('doe-latitude', d.latitude);
-  set('doe-longitude', d.longitude);
-  set('doe-form-status', d.status);
-  set('doe-bloqueio', d.bloqueio);
-  set('doe-data-bloqueio', d.data_bloqueio);
-  set('doe-pedido-zoomed', d.pedido_zoomed);
-  set('doe-observacoes', d.observacoes_entomologica);
-  document.getElementById('doe-wa-doc').href = d.whatsapp_documentos || '#';
-  document.getElementById('doe-wa-ret').href = d.whatsapp_retirada || '#';
-  document.getElementById('esp-doente-extra').style.display = 'block';
-  renderEspReceitas(d.receitas || []);
-  renderEspAnexos(d.anexos || []);
-}
-function dadosEspDoenteForm() {
-  return {
-    nome: document.getElementById('doe-nome').value,
-    especie: document.getElementById('doe-form-especie').value,
-    sexo: document.getElementById('doe-sexo').value,
-    data_notificacao: document.getElementById('doe-data-notificacao').value,
-    tutor: document.getElementById('doe-tutor').value,
-    telefone: document.getElementById('doe-telefone').value,
-    cpf: document.getElementById('doe-cpf').value,
-    sinan: document.getElementById('doe-sinan').value,
-    localidade: document.getElementById('doe-form-localidade').value,
-    quarteirao: document.getElementById('doe-quarteirao').value,
-    endereco: document.getElementById('doe-endereco').value,
-    latitude: document.getElementById('doe-latitude').value,
-    longitude: document.getElementById('doe-longitude').value,
-    status: document.getElementById('doe-form-status').value,
-    bloqueio: document.getElementById('doe-bloqueio').value,
-    data_bloqueio: document.getElementById('doe-data-bloqueio').value,
-    pedido_zoomed: document.getElementById('doe-pedido-zoomed').value,
-    observacoes_entomologica: document.getElementById('doe-observacoes').value,
-  };
-}
-async function salvarEspDoente(ev) {
-  ev.preventDefault();
-  try {
-    const id = document.getElementById('doe-id').value;
-    const url = id ? `/api/esporotricose/doentes/${id}` : '/api/esporotricose/doentes';
-    const method = id ? 'PUT' : 'POST';
-    const r = await fetch(url, {
-      method,
-      headers: {'Content-Type':'application/json', 'X-CSRFToken': getCsrf()},
-      body: JSON.stringify(dadosEspDoenteForm())
-    });
-    if (!r.ok) throw new Error((await r.json()).erro || `HTTP ${r.status}`);
-    const d = await r.json();
-    preencherEspDoente(d);
-    await carregarEspDoentes();
-    toast('Animal salvo.', 'success');
-  } catch(e) {
-    toast(e.message, 'error');
-  }
-}
-function renderEspReceitas(rows) {
-  document.getElementById('esp-receitas-list').innerHTML = rows.length ? rows.map(r => `
-    <div class="esporo-receita-card">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">
-        <strong>${r.receita_pendente ? 'Receita pendente' : `Receita ${fmtDate(r.data_receita) || '-'}`}</strong>
-        <div class="esporo-receita-actions">
-          <button class="btn btn-outline btn-sm" type="button" onclick="toggleEspReceitaEdit(${r.id_receita})">
-            <img src="/static/icons/editar.svg" alt="" class="icon-svg"> Editar
-          </button>
-          <button class="btn btn-outline btn-sm" type="button" onclick="excluirEspReceita(${r.id_receita}, ${Number((r.entregas || []).length)})">
-            <img src="/static/icons/lixeira.svg" alt="" class="icon-svg"> Apagar
-          </button>
-        </div>
-      </div>
-      <div class="muted">Sintomas ${fmtDate(r.inicio_sintomas)} · prazo ${r.prazo_receita_dias ?? '-'} dia(s)</div>
-      <div>${capsulasReceitaHtml(r)}</div>
-      <div class="muted">${escapeHtml(r.entregas_observacao || '')}${r.saldo_observacao ? ` &middot; ${escapeHtml(r.saldo_observacao)}` : ''}</div>
-      <div>Posologia: ${escapeHtml(r.posologia || '-')} &middot; ${fmtNum(r.capsulas_por_dia || 1)} c&aacute;psula(s)/dia</div>
-      <div class="esporo-entrega-list">${(r.entregas || []).map(e => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;"><span class="esporo-entrega">${fmtDate(e.data_entrega)} &middot; ${fmtNum(e.quantidade)}</span><select id="ent-fonte-edit-${e.id_entrega}" aria-label="Fonte da entrega de ${fmtDate(e.data_entrega)}"><option value="SESA" ${e.fonte_medicacao !== 'Município' ? 'selected' : ''}>SESA</option><option value="Município" ${e.fonte_medicacao === 'Município' ? 'selected' : ''}>Município</option></select><button class="btn btn-outline btn-sm" type="button" onclick="atualizarEspEntregaFonte(${Number(e.id_entrega)})">Salvar fonte</button><button class="btn btn-outline btn-sm" type="button" onclick="excluirEspEntrega(${Number(e.id_entrega)}, this)" aria-label="Apagar entrega de ${fmtNum(e.quantidade)} cápsulas">Apagar entrega</button></div>`).join('') || '<span class="muted">Sem entregas</span>'}</div>
-      <div class="esporo-receita-edit" id="rec-edit-box-${r.id_receita}">
-        <input type="hidden" id="rec-edit-status-${r.id_receita}" value="${escapeHtml(r.status || '')}">
-        <div class="esporo-form-grid">
-          <div class="f-g"><label>Inicio sintomas</label><input type="date" id="rec-edit-sintomas-${r.id_receita}" value="${escapeHtml(r.inicio_sintomas || '')}"></div>
-          <div class="f-g"><label>Receita</label><input type="date" id="rec-edit-receita-${r.id_receita}" value="${escapeHtml(r.data_receita || '')}"></div>
-          <div class="f-g"><label>VA + veterinario</label><input type="date" id="rec-edit-vet-${r.id_receita}" value="${escapeHtml(r.visita_va_veterinario || '')}"></div>
-          <div class="f-g"><label>Capsulas</label><input type="number" min="0" id="rec-edit-capsulas-${r.id_receita}" value="${escapeHtml(r.capsulas_total ?? '')}"></div>
-          <div class="f-g"><label>Posologia</label><input id="rec-edit-posologia-${r.id_receita}" value="${escapeHtml(r.posologia || '')}"></div>
-          <div class="f-g"><label>Cápsulas/dia</label><input type="number" min="0.1" step="0.1" id="rec-edit-capsulas-dia-${r.id_receita}" value="${escapeHtml(r.capsulas_por_dia || 1)}"></div>
-          <div class="f-g"><label>Receita pendente</label><label class="check-inline"><input type="checkbox" id="rec-edit-pendente-${r.id_receita}" ${r.receita_pendente ? 'checked' : ''}> Aguardando receita</label></div>
-          <div class="f-g full"><label>Observacoes</label><textarea id="rec-edit-observacoes-${r.id_receita}" rows="2">${escapeHtml(r.observacoes || '')}</textarea></div>
-        </div>
-        <div class="esporo-receita-actions" style="margin-top:8px;">
-          <button class="btn btn-primary btn-sm" type="button" onclick="salvarEspReceitaEdit(${r.id_receita})">Salvar edicao</button>
-          <button class="btn btn-outline btn-sm" type="button" onclick="toggleEspReceitaEdit(${r.id_receita}, false)">Cancelar</button>
-        </div>
-      </div>
-      <div class="esporo-form-grid" style="margin-top:8px;">
-        <div class="f-g"><label>Data entrega</label><input type="date" id="ent-data-${r.id_receita}"></div>
-        <div class="f-g"><label>Cápsulas desta entrega</label><input type="number" min="1" max="30" step="1" placeholder="30" id="ent-qtd-${r.id_receita}"></div>
-        <div class="f-g"><label>Fonte do itraconazol</label><select id="ent-fonte-${r.id_receita}"><option>SESA</option><option>Município</option></select></div><p class="muted">Entregas municipais desde 08/11/2026 não exigem baixa no ZooMed.</p>
-      </div>
-      <button class="btn btn-outline" type="button" onclick="salvarEspEntrega(${r.id_receita})">Adicionar entrega</button>
-    </div>
-  `).join('') : '<div class="empty-inline">Nenhuma receita cadastrada.</div>';
-}
-function capsulasReceitaHtml(r) {
-  if (r.receita_pendente) {
-    return `<strong>${fmtNum(r.capsulas_entregues || 0)}</strong> cápsula(s) entregue(s) &middot; <span class="muted warn">Receita pendente</span>`;
-  }
-  return `C&aacute;psulas: <strong>${escapeHtml(r.capsulas_total ?? '-')}</strong> &middot; Entregues: <strong>${fmtNum(r.capsulas_entregues || 0)}</strong> &middot; Faltam: <strong>${fmtNum(r.capsulas_restantes || 0)}</strong>${Number(r.capsulas_excedentes || 0) > 0 ? ` &middot; Excedente: <strong>${fmtNum(r.capsulas_excedentes)}</strong>` : ''}`;
-}
-function toggleEspReceitaEdit(idReceita, force) {
-  const box = document.getElementById(`rec-edit-box-${idReceita}`);
-  if (!box) return;
-  const abrir = force === undefined ? box.style.display === 'none' || !box.style.display : !!force;
-  box.style.display = abrir ? 'block' : 'none';
-}
-async function salvarEspReceita() {
-  const id = document.getElementById('doe-id').value;
-  if (!id) return toast('Salve o animal antes da receita.', 'error');
-  const payload = {
-    inicio_sintomas: document.getElementById('rec-inicio-sintomas').value,
-    data_receita: document.getElementById('rec-data-receita').value,
-    visita_va_veterinario: document.getElementById('rec-visita-vet').value,
-    capsulas_total: document.getElementById('rec-capsulas').value,
-    posologia: document.getElementById('rec-posologia').value,
-    capsulas_por_dia: document.getElementById('rec-capsulas-dia').value,
-    receita_pendente: document.getElementById('rec-pendente').checked,
-    status: document.getElementById('doe-form-status').value,
-    observacoes: document.getElementById('rec-observacoes').value,
-  };
-  try {
-    await apiPost(`/api/esporotricose/doentes/${id}/receitas`, payload);
-    await abrirEspDoente(id);
-    await carregarEspDoentes();
-    toast('Receita adicionada.', 'success');
-  } catch(e) { toast(e.message, 'error'); }
-}
-async function salvarEspReceitaEdit(idReceita) {
-  const id = document.getElementById('doe-id').value;
-  const payload = {
-    inicio_sintomas: document.getElementById(`rec-edit-sintomas-${idReceita}`).value,
-    data_receita: document.getElementById(`rec-edit-receita-${idReceita}`).value,
-    visita_va_veterinario: document.getElementById(`rec-edit-vet-${idReceita}`).value,
-    capsulas_total: document.getElementById(`rec-edit-capsulas-${idReceita}`).value,
-    posologia: document.getElementById(`rec-edit-posologia-${idReceita}`).value,
-    capsulas_por_dia: document.getElementById(`rec-edit-capsulas-dia-${idReceita}`).value,
-    receita_pendente: document.getElementById(`rec-edit-pendente-${idReceita}`).checked,
-    status: document.getElementById(`rec-edit-status-${idReceita}`).value || document.getElementById('doe-form-status').value,
-    observacoes: document.getElementById(`rec-edit-observacoes-${idReceita}`).value,
-  };
-  try {
-    const r = await fetch(`/api/esporotricose/doentes/receitas/${idReceita}`, {
-      method: 'PUT',
-      headers: {'Content-Type':'application/json', 'X-CSRFToken': getCsrf()},
-      body: JSON.stringify(payload)
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.erro || 'Erro ao editar receita.');
-    await abrirEspDoente(id);
-    await carregarEspDoentes();
-    toast('Receita atualizada.', 'success');
-  } catch(e) { toast(e.message, 'error'); }
-}
-async function salvarEspEntrega(idReceita) {
-  const qtdEl = document.getElementById(`ent-qtd-${idReceita}`);
-  const qtd = Number(qtdEl.value || 0);
-  if (qtd > 30 && !confirm('O padrão é no máximo 30 cápsulas por entrega. Confirma lançar uma exceção com quantidade maior?')) return;
-  try {
-    await apiPost(`/api/esporotricose/doentes/receitas/${idReceita}/entregas`, {
-      data_entrega: document.getElementById(`ent-data-${idReceita}`).value,
-      quantidade: qtdEl.value,
-      fonte_medicacao: document.getElementById(`ent-fonte-${idReceita}`).value,
-    });
-    await abrirEspDoente(document.getElementById('doe-id').value);
-    await carregarEspDoentes();
-  } catch(e) { toast(e.message, 'error'); }
-}
-async function atualizarEspEntregaFonte(idEntrega) {
-  try {
-    const entrega = (espDoenteAtual?.receitas || []).flatMap(r => r.entregas || []).find(e => Number(e.id_entrega) === idEntrega);
-    if (!entrega) throw new Error('Entrega não encontrada. Atualize a página.');
-    const resp = await fetch(`/api/esporotricose/doentes/entregas/${idEntrega}`, {
-      method: 'PUT', headers: {'Content-Type':'application/json', 'X-CSRFToken':getCsrf()},
-      body: JSON.stringify({quantidade: entrega.quantidade, data_entrega: entrega.data_entrega,
-        baixa_zoomed: entrega.baixa_zoomed, observacoes: entrega.observacoes,
-        fonte_medicacao: document.getElementById(`ent-fonte-edit-${idEntrega}`).value}),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.erro || 'Erro ao atualizar fonte da entrega.');
-    await abrirEspDoente(document.getElementById('doe-id').value);
-    await carregarEspDoentes();
-    toast('Fonte da entrega atualizada.', 'success');
-  } catch(e) { toast(e.message, 'error'); }
-}
-async function excluirEspEntrega(idEntrega, botao) {
-  const entrega = (espDoenteAtual?.receitas || []).flatMap(r => r.entregas || [])
-    .find(e => Number(e.id_entrega) === Number(idEntrega));
-  if (!entrega) return toast('Entrega não encontrada. Atualize a página.', 'error');
-  const avisoZoomed = entrega.baixa_zoomed === 'Sim' ? '\nSe houve lançamento na plataforma ZooMed, corrija-o separadamente.' : '';
-  if (!confirm(`Apagar a entrega de ${fmtNum(entrega.quantidade)} cápsula(s) de ${fmtDate(entrega.data_entrega) || '-'} (${entrega.fonte_medicacao || 'SESA'})?\n\nA receita será mantida e a saída automática será retirada do estoque.${avisoZoomed}\nEsta ação não pode ser desfeita.`)) return;
-  botao.disabled = true;
-  try {
-    const resp = await fetch(`/api/esporotricose/doentes/entregas/${idEntrega}`, {
-      method: 'DELETE', headers: {'X-CSRFToken':getCsrf()}
-    });
-    const resultado = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(resultado.erro || 'Erro ao apagar entrega.');
-    await abrirEspDoente(document.getElementById('doe-id').value);
-    await carregarEspDoentes();
-    toast(`Saída de ${fmtNum(resultado.quantidade_restaurada)} cápsula(s) removida do estoque ${resultado.fonte_medicacao}.`, 'success');
-  } catch(e) { toast(e.message, 'error'); }
-  finally { if (botao.isConnected) botao.disabled = false; }
-}
-async function excluirEspReceita(idReceita, totalEntregas) {
-  const entregasTexto = totalEntregas === 1 ? '1 entrega cadastrada' : `${totalEntregas} entregas cadastradas`;
-  if (!confirm(`Apagar esta receita?\n\nIsso tambem apagará ${entregasTexto} vinculada(s) a ela.`)) return;
-  if (!confirm('Confirma definitivamente apagar esta receita? Esta acao nao podera ser desfeita.')) return;
-  try {
-    const r = await fetch(`/api/esporotricose/doentes/receitas/${idReceita}`, {
-      method: 'DELETE',
-      headers: {'X-CSRFToken': getCsrf()}
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.erro || 'Erro ao apagar receita.');
-    await abrirEspDoente(document.getElementById('doe-id').value);
-    await carregarEspDoentes();
-    toast('Receita apagada.', 'success');
-  } catch(e) { toast(e.message, 'error'); }
-}
-function renderEspAnexos(rows) {
-  document.getElementById('esp-anexos-list').innerHTML = rows.length ? rows.map(a => `
-    <div class="esporo-anexo">
-      <a class="esporo-anexo-preview" href="${a.url_visualizar}" target="_blank" rel="noopener" title="Abrir anexo">
-        <img src="${a.url_miniatura}" alt="${escapeHtml(a.nome_original)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
-        <span class="esporo-anexo-fallback">PDF</span>
-      </a>
-      <div class="esporo-anexo-info">
-        <div class="esporo-anexo-nome" title="${escapeHtml(a.nome_original)}">${escapeHtml(a.nome_original)}</div>
-        <div class="esporo-anexo-acoes">
-          <a class="btn btn-sm" href="${a.url_visualizar}" target="_blank" rel="noopener">Abrir</a>
-          <button class="btn btn-sm" type="button" onclick="excluirEspAnexo(${a.id_anexo})">Excluir</button>
-        </div>
-      </div>
-    </div>
-  `).join('') : '<div class="empty-inline">Nenhum anexo.</div>';
-}
-async function enviarEspAnexos() {
-  const id = document.getElementById('doe-id').value;
-  const input = document.getElementById('doe-anexos');
-  if (!id || !input.files.length) return;
-  const fd = new FormData();
-  [...input.files].forEach(f => fd.append('arquivos', f));
-  try {
-    await apiPost(`/api/esporotricose/doentes/${id}/anexos`, fd, false);
-    input.value = '';
-    await abrirEspDoente(id);
-  } catch(e) { toast(e.message, 'error'); }
-}
-async function excluirEspAnexo(idAnexo) {
-  if (!confirm('Excluir anexo?')) return;
-  const r = await fetch(`/api/esporotricose/doentes/anexos/${idAnexo}`, {method:'DELETE', headers:{'X-CSRFToken':getCsrf()}});
-  if (!r.ok) return toast('Erro ao excluir anexo.', 'error');
-  await abrirEspDoente(document.getElementById('doe-id').value);
 }
 async function imprimirEspAnimais() {
   try {
@@ -1953,22 +719,6 @@ async function carregarEspLocalidadesDetalhe() {
     const d = await apiGet('/api/esporotricose/localidades?' + espParams('loc').toString());
     espLocalidadesCarregadas = true;
     renderEspLocalidadesDetalhe(d.registros || []);
-  } catch (e) {
-    toast(e.message, 'error');
-  }
-}
-async function carregarEspDashboard() {
-  try {
-    const filtros = espParams('dash');
-    const d = await apiGet('/api/esporotricose/dashboard?' + filtros);
-    espDashboardCarregado = true;
-    const localidades = d.localidades || [];
-    for (const [kpi, campo] of [['visitas','visitas'], ['animais','animais'], ['caes','caes'],
-                               ['gatos','gatos'], ['feridas','com_feridas'], ['fechadas','fechadas']]) {
-      setEspText('esp-' + kpi, localidades.reduce((total, item) => total + Number(item[campo] || 0), 0));
-    }
-    renderEspLocalidades(localidades, filtros);
-    renderEspDashboard(d);
   } catch (e) {
     toast(e.message, 'error');
   }
@@ -2137,7 +887,7 @@ function renderEspLocalidadesDetalhe(rows) {
   document.getElementById('esp-localidades-info').textContent = `${fmtNum(rows.length)} localidade(s)`;
   document.getElementById('esp-localidades-body').innerHTML = rows.length ? rows.map(r => `
     <tr>
-      <td data-sort-value="${escapeHtml(r.localidade || '')}"><strong>${escapeHtml(r.localidade || '-')}</strong></td>
+      <td data-sort-value="${escapeHtml(r.localidade || '')}">${r.localidade && r.localidade !== '-' ? `<button class="btn btn-ghost btn-sm" type="button" data-esporo-localidade="${escapeHtml(r.localidade)}">${escapeHtml(r.localidade)}</button>` : 'Sem localidade'}</td>
       <td data-sort-value="${Number(r.visitas || 0)}">${fmtNum(r.visitas)}</td>
       <td data-sort-value="${Number(r.animais || 0)}">${fmtNum(r.animais)}</td>
       <td data-sort-value="${Number(r.caes || 0)}">${fmtNum(r.caes)}</td>
@@ -2149,72 +899,6 @@ function renderEspLocalidadesDetalhe(rows) {
   `).join('') : '<tr><td colspan="8" class="empty-inline">Sem localidade no período.</td></tr>';
   refreshSortableTable('esp-localidades-table');
 }
-function renderEspDashboard(d) {
-  const ev = d.evolucao || [];
-  mkChart('esp-ch-evolucao', {
-    type: 'line',
-    data: {
-      labels: ev.map(r => fmtMes(r.mes)),
-      datasets: [{ label:'Visitas', data: ev.map(r => r.visitas), borderColor:PAL[0], backgroundColor:PAL[0] + '22', fill:true, tension:.35, pointRadius:3 }]
-    },
-    options: { scales:eixos() }
-  });
-
-  const status = d.status || [];
-  mkChart('esp-ch-status', {
-    type: 'doughnut',
-    data: { labels: status.map(r => r.nome), datasets:[{ data:status.map(r => r.total), backgroundColor:['#22c55e','#f59e0b','#ef4444','#3b82f6','#94a3b8'], borderColor:'var(--surface)', borderWidth:2 }] },
-    options: { cutout:'58%', plugins:{ legend:{ position:'right', labels:{font:{size:11}} } } }
-  });
-
-  const especies = d.especies || [];
-  mkChart('esp-ch-especies', {
-    type: 'pie',
-    data: { labels: especies.map(r => r.nome), datasets:[{ data:especies.map(r => r.total), backgroundColor:PAL, borderColor:'var(--surface)', borderWidth:2 }] },
-    options: { plugins:{ legend:{ position:'right', labels:{font:{size:11}} } } }
-  });
-
-  const saude = d.saude || [];
-  mkChart('esp-ch-saude', {
-    type: 'bar',
-    data: {
-      labels: saude.map(r => r.grupo),
-      datasets: [
-        { label:'Sim', data:saude.map(r => r.sim), backgroundColor:'#22c55e', borderRadius:4 },
-        { label:'Não', data:saude.map(r => r.nao), backgroundColor:'#ef4444', borderRadius:4 },
-        { label:'Desconhecido', data:saude.map(r => r.desconhecido), backgroundColor:'#f59e0b', borderRadius:4 },
-      ]
-    },
-    options: { scales:eixos({x:{grid:{display:false}}}) }
-  });
-
-  const ambiente = d.ambiente || [];
-  mkChart('esp-ch-ambiente', {
-    type: 'bar',
-    data: { labels: ambiente.map(r => r.nome), datasets:[{ label:'Animais', data:ambiente.map(r => r.total), backgroundColor:PAL[5] + 'cc', borderRadius:4 }] },
-    options: { indexAxis:'y', plugins:{ legend:{display:false} }, scales:eixos({y:{grid:{display:false}}}) }
-  });
-
-  const loc = d.localidades || [];
-  mkChart('esp-ch-localidades', {
-    type: 'bar',
-    data: {
-      labels: loc.map(r => r.localidade && r.localidade !== '-' ? r.localidade : 'Sem localidade'),
-      datasets: [
-        { label:'Visitas', data:loc.map(r => r.visitas), backgroundColor:PAL[0] + 'cc', borderRadius:4 },
-        { label:'Animais', data:loc.map(r => r.animais), backgroundColor:PAL[1] + 'cc', borderRadius:4 },
-      ]
-    },
-    options: { scales:eixos({x:{grid:{display:false}}}) }
-  });
-}
-function fmtMes(mes) {
-  if (!mes || !mes.includes('-')) return mes || '-';
-  const [ano, mesNum] = mes.split('-');
-  return `${mesNum}/${ano}`;
-}
-
-
 function editarVisita(id) {
   const tr = document.querySelector(`tr[data-id="${id}"]`);
   const original = espVisitasRowsById.get(String(id));
@@ -2378,19 +1062,36 @@ async function salvarAnimal(id) {
 
 document.addEventListener('DOMContentLoaded', () => {
   initMultiPickers();
-  if (window.location.hash === '#doentes') {
-    const btn = document.querySelector('[data-esp-main="doentes"]');
-    if (btn) openEspMain('doentes', btn);
-  } else if (window.location.hash === '#animais') {
-    const visitasBtn = document.querySelector('[data-esp-main="visitas"]');
-    if (visitasBtn) openEspMain('visitas', visitasBtn);
-    const animaisBtn = Array.from(document.querySelectorAll('#esp-visitas-tabs .esporo-tab-btn'))
-      .find(btn => (btn.getAttribute('onclick') || '').includes("esp-tab-animais"));
-    if (animaisBtn) openEspTab('esp-tab-animais', animaisBtn);
-  } else if (window.location.hash === '#visitas') {
+  iniciarFiltrosDoentes();
+  iniciarEstoque();
+  document.getElementById('esp-localidades-body').addEventListener('click', ev => {
+    const selecionado = ev.target.closest('[data-esporo-localidade]');
+    if (!selecionado) return;
+    const localidade = document.getElementById('vis-localidade');
+    if (!Array.from(localidade.options).some(opt => opt.value === selecionado.dataset.esporoLocalidade)) return;
+    for (const campo of ['d-ini', 'd-fim', 'visita', 'agente']) {
+      document.getElementById('vis-' + campo).value = document.getElementById('loc-' + campo).value;
+    }
+    localidade.value = selecionado.dataset.esporoLocalidade;
+    document.getElementById('vis-busca').value = '';
+    const acs = document.getElementById('vis-acs');
+    Array.from(acs.options).forEach(opt => { opt.selected = false; });
+    espVisitasCarregadas = false;
     openEspTab('esp-tab-visitas', document.querySelector('#esp-visitas-tabs [onclick*="esp-tab-visitas"]'));
-  } else {
-    carregarEspDashboard();
+  });
+  const hash = window.location.hash.slice(1);
+  const abas = {visitas:'visitas', animais:'animais', localidades:'localidades', doentes:'doentes', estoque:'doentes-estoque'};
+  const id = 'esp-tab-' + (Object.hasOwn(abas, hash) ? abas[hash] : 'visitas');
+  const botao = document.querySelector(`.esporo-subtabs [onclick*="'${id}'"]`);
+  if (hash === 'doentes' || hash === 'estoque') {
+    document.querySelector('[data-esp-main="visitas"]').classList.remove('active');
+    document.querySelector('[data-esp-main="doentes"]').classList.add('active');
+    document.getElementById('esp-visitas-tabs').style.display = 'none';
+    document.getElementById('esp-doentes-tabs').style.display = 'flex';
+    document.getElementById('esp-tab-visitas').classList.remove('active');
   }
+  openEspTab(id, botao);
 });
-</script>{% endblock %}
+</script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='js/esporotricose_estoque.js') }}"></script>
+{% endblock %}

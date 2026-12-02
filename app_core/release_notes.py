@@ -4,6 +4,15 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.39.0": {
+        "areas": ("ambiental",),
+        "titulo": "Esporotricose em Visitas e Doentes",
+        "mudancas": [
+            "Na Vigilância Ambiental, consulte as visitas, os animais de campo e as localidades na aba Visitas.",
+            "Em Doentes, acompanhe as fichas e consulte entradas, saídas e saldo por fonte.",
+            "Depois de registrar a entrega no ZooMed, confirme a baixa na fila do estoque.",
+        ],
+    },
     "2.35.0": {
         "titulo": "Focos positivos por visita ao imóvel",
         "mudancas": [
@@ -223,7 +232,9 @@ RELEASES = {
 def aviso_atual(setor=None):
     setor = setor or "endemias"
     geo = setor == "geo"
-    release = RELEASES.get(APP_VERSION, {"titulo": "Novidades do VSATT", "mudancas": []})
+    release = RELEASES.get(APP_VERSION)
+    if not release or setor not in release.get("areas", (setor,)):
+        release = {"titulo": "Novidades do VSATT", "mudancas": []}
     return {
         "versao": APP_VERSION,
         "area": setor,

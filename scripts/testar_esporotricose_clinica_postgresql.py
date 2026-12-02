@@ -28,6 +28,7 @@ TEMP_TABLES = (
     "esporotricose_doentes_anexos",
     "esporotricose_doentes_origens",
     "esporotricose_estoque_medicacao",
+    "esporotricose_estoque_abertura",
 )
 
 

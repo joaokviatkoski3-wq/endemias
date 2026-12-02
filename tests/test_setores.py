@@ -159,6 +159,21 @@ class SetoresTests(unittest.TestCase):
                 with self.subTest(area=area,url=url):
                     self.assertEqual(client.get(url).status_code,403)
 
+    def test_estoque_esporotricose_exclusivo_do_ambiental(self):
+        endemias = self.client("endemias")
+        ambiental = self.client("ambiental")
+        rota = "/api/esporotricose/doentes/estoque"
+        self.assertEqual(endemias.get("/esporotricose").status_code, 403)
+        self.assertNotIn("Esporotricose em Visitas e Doentes", endemias.get("/").get_data(as_text=True))
+        self.assertEqual(endemias.get(rota).status_code, 403)
+        self.assertEqual(endemias.post(rota + "/entregas/1/confirmar", json={}).status_code, 403)
+        pagina = ambiental.get("/esporotricose")
+        self.assertEqual(pagina.status_code, 200)
+        html = pagina.get_data(as_text=True)
+        self.assertIn("Vigilância Ambiental", html)
+        self.assertIn("Esporotricose em Visitas e Doentes", html)
+        self.assertEqual(ambiental.get(rota).status_code, 200)
+
     def test_ambiental_telas_resumos_exportacoes_sem_dados_endemias(self):
         client = self.client('ambiental')
         for url in ('/','/dashboard','/relatorios','/mapa','/vigiagua','/processar','/agenda','/admin/usuarios'):

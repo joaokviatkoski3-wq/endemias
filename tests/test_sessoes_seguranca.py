@@ -70,19 +70,18 @@ class SessoesSegurancaTests(unittest.TestCase):
         self.assertEqual(campo_csv('-49.1234',numerico=True),'-49.1234')
         self.assertEqual(campo_csv('Rua São João; 25'),'Rua São João; 25')
 
-    def test_csv_humano_e_animal_protegem_textos_e_mantem_qgis(self):
-        client=self.login()
+    def test_csv_animal_protege_textos_e_mantem_qgis(self):
+        client = self.login()
         from blueprints import esporotricose
-        for path,core,method,name in (
-            ('/esporotricose/humanos/casos.csv',esporotricose.humanos_core,'listar_pacientes_csv','nome'),
-            ('/esporotricose/doentes/casos.csv',esporotricose.esporotricose_core,'listar_doentes_csv','animal')):
-            with self.subTest(path=path), patch.object(core,method,return_value=[{name:'=1+1','latitude':-25.1234,'longitude':-49.1234}]):
-                response=client.get(path)
-                self.assertEqual(response.status_code,200)
-                row=next(csv.DictReader(io.StringIO(response.data.decode('utf-8-sig')),delimiter=';'))
-                self.assertEqual(row[name],"'=1+1")
-                self.assertEqual(float(row['latitude']),-25.1234)
-                self.assertEqual(float(row['longitude']),-49.1234)
+        with patch.object(esporotricose.esporotricose_core, 'listar_doentes_csv', return_value=[
+            {'animal': '=1+1', 'latitude': -25.1234, 'longitude': -49.1234}
+        ]):
+            response = client.get('/esporotricose/doentes/casos.csv')
+        self.assertEqual(response.status_code, 200)
+        row = next(csv.DictReader(io.StringIO(response.data.decode('utf-8-sig')), delimiter=';'))
+        self.assertEqual(row['animal'], "'=1+1")
+        self.assertEqual(float(row['latitude']), -25.1234)
+        self.assertEqual(float(row['longitude']), -49.1234)
 
     def test_novas_senhas_comuns_rejeitadas_sem_mudar_senha_existente(self):
         for password in ('1234567890','aaaaaaaaaaaa','abcabcabcabc','password123','senha123456'):
