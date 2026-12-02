@@ -26,6 +26,14 @@ O extrato abre a entrega na receita do animal. A lista indica a última
 entrega com data conhecida, quantidade e fonte. O CSV segue os filtros
 da lista e inclui os campos da última entrega.
 
+A correção foi ativada em 02/12/2026. As quatro entregas municipais de
+120 cápsulas foram recuperadas como histórico VSATT em suas receitas
+originais. A última entrega voltou a aparecer em três fichas. As 91
+entregas do ZooMed foram conferidas antes da mudança. Restaram 20 fichas
+sem entrega registrada entre 67. O extrato municipal reúne 870 cápsulas
+do ZooMed e 120 do VSATT. A tela publicada confirmou o histórico de
+1.900 cápsulas da SESA, fila vazia e saldo de abertura preservado.
+
 ## Referência do corte
 
 | Fonte | Contagem física informada | Entregas consultadas | Cápsulas entregues no ZooMed |

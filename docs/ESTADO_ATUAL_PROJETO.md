@@ -5,6 +5,15 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.39.1**, release `03d9286`, ativa desde 02/12/2026. O estoque de
+  Esporotricose exibe as saídas históricas e do período por fonte. A lista
+  mostra a última entrega, a receita, o bloqueio e os anexos. Foram
+  recuperadas quatro entregas municipais do backup de corte, totalizando
+  120 cápsulas, com os vínculos originais às receitas. A conferência
+  publicada mostrou saldos de 270 cápsulas do Município e 260 da SESA,
+  com 20 de 67 fichas sem entrega registrada. A ativação validou o backup
+  e as entradas do sistema. Relatório em
+  `C:/ProgramData/EndemiasWeb/ativacao-esporo2391-resultado.json`.
 - **2.39.0**, release `833f74a`, ativa desde 02/12/2026. A migração
   `0055_esporotricose_abertura_estoque.sql` abriu o estoque físico da
   Esporotricose com 260 cápsulas da SESA e 270 do Município, conferidas
