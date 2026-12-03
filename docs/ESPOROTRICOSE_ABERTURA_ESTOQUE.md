@@ -58,7 +58,7 @@ A migração 0057 guarda uma cópia da visita e dos registros de campo com
 o responsável pela exclusão. A importação ignora o UUID de uma visita
 apagada. O envio original permanece no Kobo.
 
-## Autoria das saídas na 2.40.1
+## Autoria, baixa e receitas na 2.40.1
 
 Nas novas saídas, **Registrado por** identifica a conta do VSATT que
 lançou a entrega. A coluna **Situação** mostra quem confirmou a baixa no
@@ -66,6 +66,17 @@ VSATT após o lançamento no ZooMed. Entregas anteriores sem autoria
 preservada aparecem como **Sem autoria registrada**. O campo
 **Responsável pela Entrega** do ZooMed identifica o responsável informado
 no relatório daquele sistema.
+
+Em **Receitas e entregas**, use **Confirmar baixa ZooMed** depois do
+lançamento no ZooMed. Para corrigir uma confirmação no VSATT, use
+**Reabrir baixa ZooMed**. A entrega volta à fila do estoque pelo mesmo
+registro e o saldo permanece igual. A auditoria anota a mudança e o
+responsável. As entregas conciliadas na abertura seguem no histórico.
+
+Na lista de doentes, **Receita e medicação** mostra cada receita com a
+data, o total entregue, o saldo individual e a previsão quando houver.
+Receitas totalmente atendidas aparecem como **Entrega completa**. O link
+leva à receita correspondente na ficha.
 
 ## Referência do corte
 

@@ -160,11 +160,13 @@ def page_doente_detalhe(id_animal):
     if not animal:
         abort(404)
     animal = _redigir_agentes(animal)
+    usuario = bh.usuario_atual() or {}
     return render_template(
         "esporotricose_doente_detalhe.html",
         animal=animal,
         status_opcoes=esporotricose_core.status_doentes(bh.db_target()),
         status_class=_status_doente_class(animal.get("status")),
+        pode_operar=usuario.get("nivel") in {"operador", "admin", "superadmin"},
     )
 
 
@@ -367,7 +369,7 @@ def _filtros_doentes():
 @login_required
 def api_doentes():
     try:
-        return jsonify(esporotricose_core.listar_doentes(bh.db_target(), _filtros_doentes()))
+        return jsonify(esporotricose_core.listar_doentes(bh.db_target(), _filtros_doentes(), incluir_receitas=True))
     except esporotricose_core.ValidationError as exc:
         return jsonify({"erro": str(exc)}), 400
 
@@ -512,6 +514,22 @@ def api_criar_movimento_estoque():
 def api_confirmar_baixa(id_entrega):
     try:
         resultado = estoque_core.confirmar_baixa(bh.db_target(), id_entrega, _identificar_operador())
+    except esporotricose_core.ValidationError as exc:
+        return jsonify({"erro": str(exc)}), 400
+    return jsonify({"ok": True, **resultado})
+
+
+@bp.route("/api/esporotricose/doentes/entregas/<int:id_entrega>/baixa", methods=["POST"])
+@login_required
+@nivel_min("operador")
+def api_alterar_baixa(id_entrega):
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify({"erro": "Informe a situação da baixa ZooMed."}), 400
+    try:
+        resultado = estoque_core.alterar_baixa(
+            bh.db_target(), id_entrega, dados.get("baixa_zoomed"), _identificar_operador(),
+        )
     except esporotricose_core.ValidationError as exc:
         return jsonify({"erro": str(exc)}), 400
     return jsonify({"ok": True, **resultado})

@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -78,6 +79,7 @@ class EsporotricosePermissoesTests(unittest.TestCase):
             ("POST", "/api/esporotricose/doentes/status"),
             ("POST", "/api/esporotricose/doentes/estoque"),
             ("POST", "/api/esporotricose/doentes/estoque/entregas/1/confirmar"),
+            ("POST", "/api/esporotricose/doentes/entregas/1/baixa"),
             ("POST", "/api/esporotricose/doentes"),
             ("PUT", "/api/esporotricose/doentes/1"),
             ("DELETE", "/api/esporotricose/doentes/1"),
@@ -187,14 +189,14 @@ class EsporotricosePermissoesTests(unittest.TestCase):
         self.assertNotIn("Felino anterior", csv)
         self.assertNotIn("Canino no período", csv)
 
-    def test_saida_identifica_o_usuario_logado_e_quem_confirmou_a_baixa(self):
+    def test_saida_preserva_autoria_e_saldo_ao_reabrir_e_confirmar_baixa(self):
         from contextlib import closing
         from app_core import db
 
         target = str(self.db_path)
         animal = esporotricose_core.salvar_doente(target, {"nome": "Gato", "tutor": "Tutor"})
         receita = esporotricose_core.salvar_receita_doente(target, animal, {"capsulas_total": 60})
-        esporotricose_core.salvar_entrega_doente(target, receita, {"quantidade": 10})
+        antiga = esporotricose_core.salvar_entrega_doente(target, receita, {"quantidade": 10})
         with closing(db.connect(target)) as conn, conn:
             conn.executemany(
                 "INSERT INTO esporotricose_estoque_abertura VALUES (?, ?, ?, ?, ?, ?)",
@@ -226,6 +228,33 @@ class EsporotricosePermissoesTests(unittest.TestCase):
         self.assertIsNone(historica["registrado_por"])
         extrato = admin.get(estoque_url + "/extrato?fonte=SESA").get_json()
         self.assertEqual(extrato["movimentos"][0]["registrado_por"], atual["registrado_por"])
+
+        rota_baixa = f"/api/esporotricose/doentes/entregas/{id_entrega}/baixa"
+        self.assertEqual(operador.post(rota_baixa, json={"baixa_zoomed": "Não se aplica"}).status_code, 400)
+        historico = operador.post(f"/api/esporotricose/doentes/entregas/{antiga}/baixa", json={"baixa_zoomed": "Sim"})
+        self.assertEqual(historico.status_code, 400)
+        reabertura = operador.post(rota_baixa, json={"baixa_zoomed": "Não"}).get_json()
+        self.assertTrue(reabertura["alterada_agora"])
+        self.assertIsNone(reabertura["baixa_confirmada_por"])
+        self.assertIsNone(reabertura["baixa_confirmada_em"])
+        resumo = operador.get(estoque_url).get_json()
+        self.assertEqual([r["id_entrega"] for r in resumo["pendentes"]], [id_entrega])
+        self.assertEqual({f["fonte"]: f["saldo"] for f in resumo["fontes"]}, {"SESA": 235, "Município": 260})
+        self.assertFalse(operador.post(rota_baixa, json={"baixa_zoomed": "Não"}).get_json()["alterada_agora"])
+
+        confirmacao = operador.post(rota_baixa, json={"baixa_zoomed": "Sim"}).get_json()
+        self.assertEqual(confirmacao["baixa_confirmada_por"], "Usuário operador (#2)")
+        resumo = operador.get(estoque_url).get_json()
+        self.assertEqual(resumo["pendentes"], [])
+        self.assertEqual({f["fonte"]: f["saldo"] for f in resumo["fontes"]}, {"SESA": 235, "Município": 260})
+        with closing(db.connect(target)) as conn:
+            eventos = conn.execute("""SELECT usuario_id, detalhes_json FROM auditoria_eventos
+                                    WHERE acao='esporotricose_baixa_zoomed_alterada' AND entidade_id=?
+                                    ORDER BY id_evento""", (str(id_entrega),)).fetchall()
+        self.assertEqual([(r["usuario_id"], json.loads(r["detalhes_json"])["status_novo"])
+                          for r in eventos], [(4, "Sim"), (2, "Não"), (2, "Sim")])
+        reabertura_auditada = json.loads(eventos[1]["detalhes_json"])["confirmacao_anterior"]
+        self.assertEqual(reabertura_auditada["usuario"], "Usuário superadministrador (#4)")
 
     def test_operador_exclui_somente_entrega_e_recebe_404_ao_repetir(self):
         animal = esporotricose_core.salvar_doente(str(self.db_path), {

@@ -31,6 +31,8 @@
 .esporo-subtabs { margin-bottom:16px; }
 #esp-visitas-tabs[hidden] { display:none; }
 .esporo-receita-pendente { color:#991b1b; background:#fee2e2; border-radius:6px; display:inline-block; padding:2px 7px; margin:2px 0; font-weight:800; font-size:.82rem; }
+.esporo-receitas-resumo { list-style:none; margin:0; padding:0; min-width:14rem; }
+.esporo-receitas-resumo li + li { border-top:1px solid var(--border); margin-top:6px; padding-top:6px; }
 .esporo-pane { display:none; }
 .esporo-pane.active { display:block; }
 .esporo-filter-actions { display:flex; justify-content:flex-end; align-items:flex-end; }
@@ -568,6 +570,36 @@ async function carregarEspDoentes() {
   }
 }
 
+function renderEspReceitas(animal, ficha) {
+    const receitas = animal.resumo_receitas || [];
+    if (!receitas.length) return `<a href="${ficha}#receitas">Sem receita</a>`;
+    const multiplas = receitas.length > 1;
+    const acompanhamentoAtivo = ['em_tratamento', 'aguardando'].includes(animal.situacao_medicacao);
+    return `<ul class="esporo-receitas-resumo" aria-label="${fmtNum(receitas.length)} ${multiplas ? 'receitas' : 'receita'}">${receitas.map((receita, indice) => {
+      const rotulo = multiplas ? `Receita ${receitas.length - indice}` : 'Receita';
+      const data = receita.data_receita ? fmtDate(receita.data_receita) : 'Sem data';
+      const entregues = fmtNum(receita.capsulas_entregues);
+      let informacao;
+      if (receita.receita_pendente) {
+        const situacao = acompanhamentoAtivo
+          ? `<span class="esporo-receita-pendente">${escapeHtml(receita.receita_pendente_rotulo)}</span>`
+          : '<span class="muted">Total da receita não informado</span>';
+        informacao = `${situacao}<div class="muted">${entregues} cápsulas entregues</div>`;
+      } else {
+        const saldo = receita.capsulas_restantes > 0
+          ? (acompanhamentoAtivo ? `Faltam ${fmtNum(receita.capsulas_restantes)}` : `Saldo de ${fmtNum(receita.capsulas_restantes)}`)
+          : '<span class="esporo-tag good">Entrega completa</span>';
+        const excedente = receita.capsulas_excedentes ? ` · Excedente de ${fmtNum(receita.capsulas_excedentes)}` : '';
+        informacao = `<div class="muted">${entregues} de ${fmtNum(receita.capsulas_total)} cápsulas entregues</div>
+          <div>${saldo}${excedente}</div>`;
+      }
+      const proxima = receita.proxima_entrega
+        ? `<div>Próxima entrega prevista · <strong>${fmtDate(receita.proxima_entrega)}</strong></div>` : '';
+      return `<li><a href="${ficha}#receita-${Number(receita.id_receita)}"><strong>${rotulo}</strong></a>
+        <span class="muted"> · ${data}</span>${informacao}${proxima}</li>`;
+    }).join('')}</ul>`;
+}
+
 function renderEspDoentes(rows, total) {
   document.getElementById('esp-doentes-info').textContent = `${fmtNum(total)} animal(is)`;
   document.getElementById('esp-doentes-body').innerHTML = rows.length ? rows.map(r => {
@@ -577,17 +609,6 @@ function renderEspDoentes(rows, total) {
       ? `<a href="${ficha}#entrega-${Number(r.id_ultima_entrega)}">${dataEntrega}</a>
          <div class="muted">${fmtNum(r.ultima_entrega_quantidade)} cápsulas · ${escapeHtml(r.ultima_entrega_fonte || 'Fonte não informada')}</div>`
       : 'Sem entrega registrada';
-    const pendencias = r.pendencias_receita || [];
-    const receita = Number(r.receitas) ? 'Receitas' : 'Sem receita';
-    const med = ['em_tratamento', 'aguardando'].includes(r.situacao_medicacao);
-    const previstas = Number(r.capsulas_receitadas || 0);
-    const entregues = Number(r.capsulas_entregues || 0);
-    const acompanhamento = med && previstas
-      ? `<div class="muted">${fmtNum(entregues)} de ${fmtNum(previstas)} cápsulas entregues · Faltam ${fmtNum(r.capsulas_restantes)}</div>`
-      : med && pendencias.length ? '<div class="muted">Quantidade a definir</div>' : '';
-    const proxima = r.proxima_entrega
-      ? `<div>Próxima entrega prevista · <strong>${fmtDate(r.proxima_entrega)}</strong></div>`
-      : med && (Number(r.capsulas_restantes) || pendencias.length) ? '<div class="muted">Próxima entrega sem previsão</div>' : '';
     return `<tr>
       <td data-sort-value="${escapeHtml(r.nome || '')}"><a href="${ficha}"><strong>${escapeHtml(r.nome || 'Sem nome')}</strong></a>
         <div class="muted">${escapeHtml(r.especie || '')}${r.data_notificacao ? ' · Notif. ' + fmtDate(r.data_notificacao) : ''}</div></td>
@@ -595,10 +616,7 @@ function renderEspDoentes(rows, total) {
       <td data-sort-value="${escapeHtml(r.localidade || '')}">${escapeHtml(r.localidade || '—')}${r.endereco ? `<div class="muted">${escapeHtml(r.endereco)}</div>` : ''}</td>
       <td data-sort-value="${escapeHtml(r.status || '')}"><span class="esporo-tag ${statusDoenteClass(r.status)}">${escapeHtml(r.status || '—')}</span>
         ${r.bloqueio ? `<div class="muted">Bloqueio · ${escapeHtml(r.bloqueio)}</div>` : ''}</td>
-      <td data-sort-value="${escapeHtml(r.ultima_receita || '')}"><a href="${ficha}#receitas">${receita}</a>
-        ${r.ultima_receita ? `<span class="muted"> · ${fmtDate(r.ultima_receita)}</span>` : ''}
-        ${pendencias.map(texto => `<div><span class="esporo-receita-pendente">${escapeHtml(texto)}</span></div>`).join('')}
-        ${acompanhamento}${proxima}</td>
+      <td data-sort-value="${escapeHtml(r.ultima_receita || '')}">${renderEspReceitas(r, ficha)}</td>
       <td data-sort-value="${escapeHtml(r.ultima_entrega || '')}">${entrega}
         ${Number(r.entregas_zoomed_pendentes) ? '<div class="muted">Baixa pendente</div>' : ''}</td>
       <td><div class="esporo-doente-actions"><a class="btn btn-outline btn-sm" href="${ficha}">Abrir</a>

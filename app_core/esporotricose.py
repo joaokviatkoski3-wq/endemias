@@ -1727,7 +1727,7 @@ def dashboard(target, filtros=None):
     }
 
 
-def listar_doentes(target, filtros=None):
+def listar_doentes(target, filtros=None, *, incluir_receitas=False):
     filtros = filtros or {}
     conn = db_core.connect(target)
     try:
@@ -1874,6 +1874,8 @@ def listar_doentes(target, filtros=None):
         if especie:
             especie_norm = _sem_acentos(especie).strip().casefold()
             rows = [row for row in rows if _sem_acentos(row.get("especie")).strip().casefold() == especie_norm]
+        if incluir_receitas:
+            _anexar_resumos_receitas(conn, rows)
         return {"registros": rows, "total": len(rows), "totais": _totais_doentes(conn)}
     finally:
         conn.close()
@@ -2820,16 +2822,61 @@ def importar_doentes_planilha(db_path, caminho):
         conn.close()
 
 
-def _preencher_resumo_receita(item):
+def _resumir_quantidades_receita(item, entregue):
     total = int(item.get("capsulas_total") or 0)
-    entregas = item.get("entregas") or []
-    entregue = sum(int(entrega.get("quantidade") or 0) for entrega in entregas)
     pendente = bool(_receita_pendente_flag(item))
     origem = (item.get("receita_pendente_origem") or "veterinario") if pendente else None
     item["receita_pendente_origem"] = origem
     item["receita_pendente_rotulo"] = RECEITA_PENDENCIAS.get(origem, "")
-    restante = 0 if pendente else (max(total - entregue, 0) if total else 0)
-    excedente = 0 if pendente else (max(entregue - total, 0) if total else 0)
+    item["receita_pendente"] = int(pendente)
+    item["capsulas_entregues"] = entregue
+    item["capsulas_restantes"] = max(total - entregue, 0) if total and not pendente else 0
+    item["capsulas_excedentes"] = max(entregue - total, 0) if total and not pendente else 0
+
+
+def _anexar_resumos_receitas(conn, animais):
+    por_id = {animal["id_animal_doente"]: animal for animal in animais}
+    ids = list(por_id)
+    for animal in animais:
+        animal["resumo_receitas"] = []
+    for inicio in range(0, len(ids), 500):
+        lote = ids[inicio:inicio + 500]
+        parametros = ",".join("?" for _ in lote)
+        receitas = conn.execute(
+            f"""SELECT r.id_receita, r.id_animal_doente, r.data_receita, r.capsulas_total,
+                       r.receita_pendente, r.receita_pendente_origem, r.capsulas_por_dia,
+                       COALESCE((SELECT SUM(e.quantidade) FROM esporotricose_doentes_entregas e
+                                  WHERE e.id_receita=r.id_receita), 0) AS entregues,
+                       ultima.data_entrega, ultima.quantidade AS ultima_quantidade
+                  FROM esporotricose_doentes_receitas r
+             LEFT JOIN esporotricose_doentes_entregas ultima ON ultima.id_entrega=(
+                        SELECT e.id_entrega FROM esporotricose_doentes_entregas e
+                         WHERE e.id_receita=r.id_receita AND e.data_entrega IS NOT NULL
+                      ORDER BY e.data_entrega DESC, e.id_entrega DESC LIMIT 1)
+                 WHERE r.id_animal_doente IN ({parametros})
+              ORDER BY COALESCE(CAST(r.data_receita AS TEXT), r.criado_em) DESC, r.id_receita DESC""",
+            lote,
+        ).fetchall()
+        for row in receitas:
+            receita = db_core.serialize_row(row)
+            animal = por_id[receita.pop("id_animal_doente")]
+            _resumir_quantidades_receita(receita, int(receita.pop("entregues")))
+            data_entrega = receita.pop("data_entrega")
+            quantidade = receita.pop("ultima_quantidade")
+            capsulas_por_dia = receita.pop("capsulas_por_dia")
+            if _doente_em_tratamento(animal.get("status")) and (receita["capsulas_restantes"] or receita["receita_pendente"]):
+                receita["proxima_entrega"] = _previsao_a_partir_entrega(data_entrega, quantidade, capsulas_por_dia)
+            animal["resumo_receitas"].append(receita)
+
+
+def _preencher_resumo_receita(item):
+    total = int(item.get("capsulas_total") or 0)
+    entregas = item.get("entregas") or []
+    entregue = sum(int(entrega.get("quantidade") or 0) for entrega in entregas)
+    _resumir_quantidades_receita(item, entregue)
+    pendente = item["receita_pendente"]
+    restante = item["capsulas_restantes"]
+    excedente = item["capsulas_excedentes"]
     count = len(entregas)
     if count == 0:
         entregas_texto = "Nenhuma entrega feita"
@@ -2849,10 +2896,6 @@ def _preencher_resumo_receita(item):
         saldo_texto = f"{entregue} de {total} capsula(s) entregue(s); faltam {restante}"
     else:
         saldo_texto = f"{entregue} de {total} capsula(s) entregue(s); receita completa"
-    item["capsulas_entregues"] = entregue
-    item["capsulas_restantes"] = restante
-    item["capsulas_excedentes"] = excedente
-    item["receita_pendente"] = 1 if pendente else 0
     item["entregas_count"] = count
     item["entregas_observacao"] = entregas_texto
     item["saldo_observacao"] = saldo_texto
@@ -2901,11 +2944,16 @@ def _proxima_entrega_doente(item):
         return None
     if int(item.get("capsulas_restantes") or 0) <= 0 and not item.get("receita_pendente"):
         return None
-    ultima_entrega = _date(item.get("ultima_entrega"))
+    return _previsao_a_partir_entrega(item.get("ultima_entrega"), item.get("ultima_entrega_quantidade"),
+                                     item.get("ultima_entrega_capsulas_por_dia"))
+
+
+def _previsao_a_partir_entrega(data, quantidade, capsulas_por_dia):
+    ultima_entrega = _date(data)
     if not ultima_entrega:
         return None
-    quantidade = int(item.get("ultima_entrega_quantidade") or 0)
-    capsulas_por_dia = _capsulas_por_dia(item.get("ultima_entrega_capsulas_por_dia"))
+    quantidade = int(quantidade or 0)
+    capsulas_por_dia = _capsulas_por_dia(capsulas_por_dia)
     if quantidade <= 0 or capsulas_por_dia <= 0:
         return None
     dias_cobertos = max(1, math.ceil(quantidade / capsulas_por_dia))

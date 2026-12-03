@@ -9,6 +9,8 @@ RELEASES = {
         "titulo": "Autoria das saídas de medicação",
         "mudancas": [
             "Em Estoque, consulte quem registrou cada nova saída e quem confirmou a baixa no VSATT.",
+            "Na ficha do animal, confirme ou reabra a baixa ZooMed de uma entrega do estoque atual.",
+            "Na lista de doentes, veja as quantidades, os saldos e a previsão de entrega de cada receita.",
         ],
     },
     "2.40.0": {

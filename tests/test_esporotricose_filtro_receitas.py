@@ -69,3 +69,24 @@ class FiltroReceitasDoentesTests(unittest.TestCase):
             banco = str(Path(pasta) / "receitas.db")
             with self.assertRaises(core.ValidationError):
                 core.listar_doentes(banco, {"situacao_receita": "qualquer"})
+
+    def test_lista_calcula_saldo_e_previsao_por_receita(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            banco = str(Path(pasta) / "receitas.db")
+            animal = core.salvar_doente(banco, {"nome": "Gato em tratamento", "tutor": "Tutor", "status": "Em tratamento"})
+            anterior = core.salvar_receita_doente(banco, animal, {"data_receita": "2026-09-01", "capsulas_total": 60})
+            atual = core.salvar_receita_doente(banco, animal, {"data_receita": "2026-12-01", "capsulas_total": 180,
+                                                             "capsulas_por_dia": 2})
+            core.salvar_entrega_doente(banco, anterior, {"quantidade": 65, "data_entrega": "2026-10-01"})
+            core.salvar_entrega_doente(banco, atual, {"quantidade": 30, "data_entrega": "2026-12-03"})
+            core.salvar_entrega_doente(banco, atual, {"quantidade": 5})
+            core.salvar_doente(banco, {"nome": "Outro animal", "tutor": "Tutor"})
+
+            caso, = core.listar_doentes(banco, {"busca": "Gato em tratamento"}, incluir_receitas=True)["registros"]
+            recente, concluida = caso["resumo_receitas"]
+            self.assertEqual((recente["id_receita"], recente["capsulas_entregues"], recente["capsulas_restantes"]),
+                             (atual, 35, 145))
+            self.assertEqual(recente["proxima_entrega"], "2026-12-18")
+            self.assertEqual((concluida["id_receita"], concluida["capsulas_restantes"], concluida["capsulas_excedentes"]),
+                             (anterior, 0, 5))
+            self.assertIsNone(concluida.get("proxima_entrega"))

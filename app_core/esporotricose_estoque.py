@@ -3,7 +3,9 @@
 from contextlib import closing
 from datetime import date, datetime, timezone
 
-from app_core import db
+from flask import has_request_context
+
+from app_core import audit, db
 from app_core import esporotricose as core
 
 
@@ -179,22 +181,47 @@ def registrar_entrada(target, dados):
 
 
 def confirmar_baixa(target, id_entrega, usuario):
+    resultado = alterar_baixa(target, id_entrega, "Sim", usuario)
+    resultado["confirmada_agora"] = resultado.pop("alterada_agora")
+    return resultado
+
+
+def alterar_baixa(target, id_entrega, baixa, usuario):
+    if baixa not in ("Sim", "Não"):
+        raise core.ValidationError("Selecione baixa confirmada ou pendente.")
     agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with closing(_abrir_conexao(target)) as conn, conn:
+        core._travar_escrita_entrega(conn)
         if not core.estoque_aberto(conn):
             raise core.ValidationError("O estoque aguarda a abertura conferida.")
-        core._travar_escrita_entrega(conn)
-        atualizado = conn.execute(
-            """UPDATE esporotricose_doentes_entregas
-                  SET baixa_zoomed='Sim', baixa_confirmada_por=?, baixa_confirmada_em=?
-                WHERE id_entrega=? AND estoque_novo=1 AND baixa_zoomed='Não'""",
-            (usuario, agora, id_entrega),
-        )
         entrega = conn.execute(
             """SELECT baixa_zoomed, baixa_confirmada_por, baixa_confirmada_em
                  FROM esporotricose_doentes_entregas WHERE id_entrega=? AND estoque_novo=1""",
             (id_entrega,),
         ).fetchone()
-        if entrega is None or entrega["baixa_zoomed"] != "Sim":
-            raise core.ValidationError("Entrega pendente do estoque atual não encontrada.")
-        return {**dict(entrega), "confirmada_agora": atualizado.rowcount == 1}
+        if entrega is None or entrega["baixa_zoomed"] not in ("Sim", "Não"):
+            raise core.ValidationError("A baixa só pode ser alterada em entregas do estoque atual.")
+        if entrega["baixa_zoomed"] == baixa:
+            return {**dict(entrega), "alterada_agora": False}
+
+        confirmador, confirmada_em = (usuario, agora) if baixa == "Sim" else (None, None)
+        conn.execute(
+            """UPDATE esporotricose_doentes_entregas
+                  SET baixa_zoomed=?, baixa_confirmada_por=?, baixa_confirmada_em=?
+                WHERE id_entrega=?""",
+            (baixa, confirmador, confirmada_em, id_entrega),
+        )
+        if has_request_context():
+            audit.registrar_evento(
+                None, "esporotricose_baixa_zoomed_alterada", entidade="esporotricose_entrega",
+                entidade_id=id_entrega, conn=conn,
+                detalhes={
+                    "status_anterior": entrega["baixa_zoomed"],
+                    "status_novo": baixa,
+                    "confirmacao_anterior": {
+                        "usuario": entrega["baixa_confirmada_por"], "data": entrega["baixa_confirmada_em"],
+                    },
+                },
+            )
+        return {"baixa_zoomed": baixa, "baixa_confirmada_por": confirmador,
+                "baixa_confirmada_em": confirmada_em, "alterada_agora": True}

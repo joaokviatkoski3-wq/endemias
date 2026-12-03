@@ -12,7 +12,7 @@
 .doe-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px;}
 .doe-receita-pendente{color:#991b1b;background:#fee2e2;font-weight:800;padding:2px 7px;border-radius:6px;}
 .doe-anchors{margin-bottom:12px;gap:12px 18px;}
-#identificacao,#receitas,#bloqueio,#anexos,.doe-entrega-row{scroll-margin-top:85px;}
+#identificacao,#receitas,#bloqueio,#anexos,.doe-receita,.doe-entrega-row{scroll-margin-top:85px;}
 .doe-layout>.chart-card{min-width:0;}
 .doe-receita{border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;background:var(--surface2);margin-bottom:10px;}
 .doe-receita-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px;}
@@ -173,6 +173,7 @@
 
 {% block extra_js %}<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 let animal = {{ animal|tojson }};
+const podeOperar = {{ pode_operar|default(false)|tojson }};
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function data(v){ return v || '-'; }
 function num(v){ return new Intl.NumberFormat('pt-BR').format(Number(v || 0)); }
@@ -184,7 +185,7 @@ function zoomedBadge(valor){
 }
 function render(){
   document.getElementById('receitas-list').innerHTML = (animal.receitas || []).map(r => `
-    <div class="doe-receita">
+    <div class="doe-receita" id="receita-${Number(r.id_receita)}">
       <div class="doe-receita-head">
         <strong>${r.pendencia_ativa === false ? 'Histórico · ' : ''}${r.receita_pendente ? 'Receita sem total definido' : `Receita ${data(r.data_receita)}`}</strong>
         <div class="doe-receita-actions">
@@ -225,7 +226,12 @@ function render(){
       <div class="doe-entregas">${(r.entregas || []).map(e => `
         <div class="doe-entrega-row" id="entrega-${Number(e.id_entrega)}">
         <span class="doe-chip">${data(e.data_entrega)} · ${num(e.quantidade)} cápsula(s) · ${esc(e.fonte_medicacao || 'SESA')} · Baixa ZooMed ${zoomedBadge(e.baixa_zoomed)}</span>
-        ${e.estoque_novo && e.baixa_zoomed !== 'Sim' ? `<span class="doe-entrega-edit">
+        ${podeOperar && e.estoque_novo ? `
+          <button class="btn btn-outline btn-sm" type="button" data-acao-baixa
+                  onclick="alterarBaixa(${e.id_entrega}, ${e.baixa_zoomed !== 'Sim'}, this)">
+            ${e.baixa_zoomed === 'Sim' ? 'Reabrir baixa ZooMed' : 'Confirmar baixa ZooMed'}
+          </button>` : ''}
+        ${podeOperar && e.estoque_novo && e.baixa_zoomed !== 'Sim' ? `<span class="doe-entrega-edit">
           <input type="date" id="ent-edit-data-${e.id_entrega}" aria-label="Data da entrega" value="${esc(e.data_entrega || '')}" style="max-width:140px;">
           <input type="number" min="1" id="ent-edit-qtd-${e.id_entrega}" aria-label="Cápsulas entregues" value="${esc(e.quantidade || '')}" style="max-width:78px;">
           <select id="ent-edit-fonte-${e.id_entrega}" aria-label="Fonte do itraconazol"><option value="SESA" ${e.fonte_medicacao !== 'Município' ? 'selected' : ''}>SESA</option><option value="Município" ${e.fonte_medicacao === 'Município' ? 'selected' : ''}>Município</option></select>
@@ -365,6 +371,19 @@ async function atualizarEntrega(idEntrega){
     toast('Entrega atualizada.', 'success');
   } catch(e){ toast(e.message, 'error'); }
 }
+async function alterarBaixa(idEntrega, confirmar, botao){
+  const mensagem = confirmar ? 'Você já registrou esta entrega no ZooMed?'
+    : 'Reabrir esta baixa no VSATT? A entrega voltará para a fila de baixas pendentes.';
+  if(!confirm(mensagem)) return;
+  botao.disabled = true;
+  try {
+    await apiPost(`/api/esporotricose/doentes/entregas/${idEntrega}/baixa`, {baixa_zoomed: confirmar ? 'Sim' : 'Não'});
+    await recarregar();
+    document.querySelector(`#entrega-${idEntrega} [data-acao-baixa]`)?.focus({preventScroll:true});
+    toast(confirmar ? 'Baixa ZooMed confirmada.' : 'Baixa ZooMed reaberta.', 'success');
+  } catch(e){ toast(e.message, 'error'); }
+  finally { botao.disabled = false; }
+}
 async function excluirEntrega(idEntrega, botao){
   const entrega = (animal.receitas || []).flatMap(r => r.entregas || [])
     .find(e => Number(e.id_entrega) === Number(idEntrega));
@@ -463,7 +482,7 @@ async function excluirAnexo(id){
 configurarDropzoneAnexos();
 render();
 requestAnimationFrame(() => {
-  if (/^#entrega-\d+$/.test(location.hash)) {
+  if (/^#(?:receita|entrega)-\d+$/.test(location.hash)) {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'start'});
   }
 });
