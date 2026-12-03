@@ -107,6 +107,44 @@ def extrato(target, fonte):
                 "quantidade_historica": sum(item["quantidade"] for item in historico)}
 
 
+def listar_saidas(target, *, fonte="", recorte="", pagina=1):
+    if fonte:
+        _fonte(fonte)
+    if recorte not in {"", "periodo", "historico"}:
+        raise core.ValidationError("Selecione o período das saídas.")
+    tamanho = 25
+    condicoes, params = [], []
+    if fonte:
+        condicoes.append("e.fonte_medicacao=?")
+        params.append(fonte)
+    if recorte:
+        condicoes.append("e.estoque_novo=?")
+        params.append(int(recorte == "periodo"))
+    where = "WHERE " + " AND ".join(condicoes) if condicoes else ""
+    with closing(_abrir_conexao(target)) as conn:
+        if not core.estoque_aberto(conn):
+            raise core.ValidationError("O estoque aguarda a abertura conferida.")
+        total = conn.execute(
+            f"SELECT COUNT(*) FROM esporotricose_doentes_entregas e {where}", params,
+        ).fetchone()[0]
+        paginas = max(1, (total + tamanho - 1) // tamanho)
+        pagina = max(1, min(pagina, paginas))
+        registros = [db.serialize_row(row) for row in conn.execute(
+            f"""SELECT e.id_entrega, e.data_entrega AS data, e.quantidade,
+                       e.fonte_medicacao AS fonte, e.estoque_novo, e.baixa_zoomed,
+                       d.nome AS animal, d.id_animal_doente
+                  FROM esporotricose_doentes_entregas e
+                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
+                  JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
+                  {where}
+              ORDER BY CASE WHEN e.data_entrega IS NULL THEN 1 ELSE 0 END,
+                       e.data_entrega DESC, e.id_entrega DESC
+                 LIMIT ? OFFSET ?""",
+            [*params, tamanho, (pagina - 1) * tamanho],
+        )]
+    return {"registros": registros, "total": total, "pagina": pagina, "paginas": paginas}
+
+
 def registrar_entrada(target, dados):
     fonte = _fonte(dados.get("fonte"))
     referencia = str(dados.get("referencia") or "").strip()

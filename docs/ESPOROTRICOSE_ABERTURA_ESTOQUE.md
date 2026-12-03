@@ -34,6 +34,21 @@ sem entrega registrada entre 67. O extrato municipal reúne 870 cápsulas
 do ZooMed e 120 do VSATT. A tela publicada confirmou o histórico de
 1.900 cápsulas da SESA, fila vazia e saldo de abertura preservado.
 
+## Organização a partir da 2.40.0
+
+Doentes abre diretamente na lista. Estoque tem uma aba própria. A lista
+traz o mapa de bloqueio, as cápsulas prescritas, entregues e restantes
+e a próxima entrega prevista com base nas informações registradas.
+A situação da receita distingue pendências do tutor e do veterinário.
+As pendências existentes recebem o motivo veterinário na migração 0056.
+O filtro de pendência e o CSV seguem os motivos da ficha. O Estoque
+também lista as saídas por fonte e período, com links para as entregas.
+
+Administradores podem apagar visitas sem vínculo com ficha clínica.
+A migração 0057 guarda uma cópia da visita e dos registros de campo com
+o responsável pela exclusão. A importação ignora o UUID de uma visita
+apagada. O envio original permanece no Kobo.
+
 ## Referência do corte
 
 | Fonte | Contagem física informada | Entregas consultadas | Cápsulas entregues no ZooMed |

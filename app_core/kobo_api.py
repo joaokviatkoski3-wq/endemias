@@ -74,6 +74,11 @@ LAB_RESULT_CANDIDATES_BY_NORM = {
 }
 
 
+TABELAS_VISITAS_EXCLUIDAS = {
+    "LIRAA": "liraa_visitas_excluidas",
+    "ESPOROTRICOSE": "esporotricose_visitas_excluidas",
+}
+
 class KoboError(RuntimeError):
     pass
 

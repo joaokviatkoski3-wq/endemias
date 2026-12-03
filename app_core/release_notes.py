@@ -4,6 +4,16 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.40.0": {
+        "areas": ("ambiental",),
+        "titulo": "Estoque, doentes e receitas da Esporotricose",
+        "mudancas": [
+            "Abra o Estoque pela aba principal. Em Doentes, consulte o tratamento e gere o mapa do bloqueio.",
+            "Indique se a receita é aguardada do tutor ou do veterinário.",
+            "O Estoque lista as saídas de medicação. Abra uma entrega para ver a receita vinculada.",
+            "Administradores podem apagar visitas sem vínculo com a ficha de um animal doente.",
+        ],
+    },
     "2.39.1": {
         "areas": ("ambiental",),
         "titulo": "Histórico de entregas da Esporotricose",

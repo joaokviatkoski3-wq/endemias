@@ -2,6 +2,8 @@ const ESP_ESTOQUE_URL = '/api/esporotricose/doentes/estoque';
 let espExtratoConsulta = 0;
 let espExtratoFonte = null;
 let espEstoqueConsulta = 0;
+let espSaidasConsulta = 0;
+let espSaidasPagina = 1;
 
 function estoqueTabela(cabecalho, linhas, vazio) {
   if (!linhas.length) return `<p class="muted">${vazio}</p>`;
@@ -26,6 +28,7 @@ async function carregarEspEstoque() {
     estado.textContent = dados.aberto ? '' : 'O estoque aguarda a abertura conferida.';
     operacao.hidden = !dados.aberto;
     if (!dados.aberto) return;
+    carregarSaidasEstoque(espSaidasPagina);
     document.getElementById('est-recorte').textContent =
       'Cápsulas de itraconazol · saldo aberto em ' + fmtDate(dados.fontes[0].corte.slice(0, 10));
     document.getElementById('est-fontes').innerHTML = dados.fontes.map(item => `
@@ -53,6 +56,37 @@ async function carregarEspEstoque() {
     if (consulta !== espEstoqueConsulta) return;
     estado.hidden = false;
     estado.textContent = e.message || 'Não foi possível consultar o estoque.';
+  }
+}
+
+async function carregarSaidasEstoque(pagina = 1) {
+  const consulta = ++espSaidasConsulta;
+  const conteudo = document.getElementById('est-saidas-registros');
+  const navegacao = document.getElementById('est-saidas-paginacao');
+  const form = document.getElementById('est-saidas-filtros');
+  const filtros = new URLSearchParams(new FormData(form));
+  filtros.set('pagina', pagina);
+  conteudo.textContent = 'Carregando saídas…';
+  navegacao.hidden = true;
+  try {
+    const dados = await apiGet(ESP_ESTOQUE_URL + '/saidas?' + filtros);
+    if (consulta !== espSaidasConsulta) return;
+    espSaidasPagina = dados.pagina;
+    const colunas = ['Data', 'Animal', 'Fonte', 'Cápsulas', 'Registro'];
+    conteudo.innerHTML = estoqueTabela(colunas, dados.registros.map(item => {
+      const registro = Number(item.estoque_novo)
+        ? (item.baixa_zoomed === 'Sim' ? 'Baixa confirmada' : 'Baixa pendente')
+        : (item.baixa_zoomed === 'Sim' ? 'Histórico ZooMed' : 'Histórico VSATT');
+      return [item.data ? fmtDate(item.data) : 'Sem data', estoqueAnimal(item.id_animal_doente, item.animal, item.id_entrega),
+        escapeHtml(item.fonte), fmtNum(item.quantidade), registro];
+    }), 'Nenhuma saída encontrada neste recorte.');
+    document.getElementById('est-saidas-pagina').textContent =
+      dados.pagina + ' / ' + dados.paginas + ' · ' + fmtNum(dados.total) + ' entregas';
+    document.getElementById('est-saidas-anterior').disabled = dados.pagina <= 1;
+    document.getElementById('est-saidas-proxima').disabled = dados.pagina >= dados.paginas;
+    navegacao.hidden = dados.paginas <= 1;
+  } catch (e) {
+    if (consulta === espSaidasConsulta) conteudo.textContent = e.message || 'Não foi possível consultar as saídas.';
   }
 }
 
@@ -89,6 +123,16 @@ async function mostrarExtratoEstoque(fonte, focar = true) {
 }
 
 function iniciarEstoque() {
+  document.getElementById('est-saidas-filtros').addEventListener('submit', ev => {
+    ev.preventDefault();
+    carregarSaidasEstoque();
+  });
+  document.getElementById('est-saidas-anterior').addEventListener('click', () => carregarSaidasEstoque(espSaidasPagina - 1));
+  document.getElementById('est-saidas-proxima').addEventListener('click', () => carregarSaidasEstoque(espSaidasPagina + 1));
+  document.getElementById('est-registrar-entrega')?.addEventListener('click', () => {
+    openEspMain('doentes');
+    document.getElementById('doe-busca').focus();
+  });
   document.getElementById('est-fontes').addEventListener('click', ev => {
     const botao = ev.target.closest('[data-est-fonte]');
     if (botao) mostrarExtratoEstoque(botao.dataset.estFonte);

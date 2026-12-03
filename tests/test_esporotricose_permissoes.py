@@ -72,6 +72,7 @@ class EsporotricosePermissoesTests(unittest.TestCase):
         client = self._client_logado(1)
         operacoes = [
             ("PUT", "/api/esporotricose/visitas/visita-1"),
+            ("DELETE", "/api/esporotricose/visitas/visita-1"),
             ("PUT", "/api/esporotricose/animais/animal-1"),
             ("POST", "/api/esporotricose/animais/animal-1/buscas-ferido"),
             ("POST", "/api/esporotricose/doentes/status"),
@@ -95,6 +96,14 @@ class EsporotricosePermissoesTests(unittest.TestCase):
                 resposta = client.open(caminho, method=metodo, json={})
                 self.assertEqual(resposta.status_code, 403)
                 self.assertIn("permissão", resposta.get_json()["erro"])
+
+    def test_somente_admin_e_superadmin_podem_apagar_visita(self):
+        rota = "/api/esporotricose/visitas/visita-1"
+        with patch.object(esporotricose_core, "excluir_visita", return_value={"ok": True, "excluida": True}) as excluir:
+            self.assertEqual(self._client_logado(2).delete(rota).status_code, 403)
+            self.assertEqual(self._client_logado(3).delete(rota).status_code, 200)
+            self.assertEqual(self._client_logado(4).delete(rota).status_code, 200)
+        self.assertEqual(excluir.call_count, 2)
 
     def test_visualizador_continua_acessando_consultas(self):
         client = self._client_logado(1)

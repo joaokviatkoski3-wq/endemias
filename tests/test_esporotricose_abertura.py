@@ -133,6 +133,17 @@ class EstoqueAberturaTests(unittest.TestCase):
         self.assertFalse(core.listar_doentes_csv(self.target, {"entrega_ini": "2026-12-02"}))
         self.assertEqual(core.listar_doentes_csv(self.target, {"entrega_fim": "2026-12-01"})[0]["ultima_entrega_fonte"], "Município")
 
+    def test_listagem_de_saidas_reune_historico_e_movimentos_atuais(self):
+        self.abrir()
+        nova = self.entregar("Município")
+        self.assertEqual({r["id_entrega"] for r in estoque.listar_saidas(self.target)["registros"]},
+                         {self.historica, nova})
+        historico = estoque.listar_saidas(self.target, fonte="SESA", recorte="historico")["registros"]
+        self.assertEqual([r["id_entrega"] for r in historico], [self.historica])
+        atual = estoque.listar_saidas(self.target, fonte="Município", recorte="periodo")["registros"]
+        self.assertEqual([r["id_entrega"] for r in atual], [nova])
+        self.assertEqual(atual[0]["id_animal_doente"], self.animal)
+
     def test_entrega_sem_data_nao_oculta_a_ultima_data_conhecida(self):
         lista = core.listar_doentes(self.target)["registros"]
         self.assertEqual(lista[0]["id_ultima_entrega"], self.historica)

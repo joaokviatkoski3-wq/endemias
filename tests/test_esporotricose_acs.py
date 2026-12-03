@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ from unittest import mock
 
 import pandas as pd
 
-from app_core import esporotricose, kobo_api
+from app_core import db, esporotricose, kobo_api, kobo_auto
 from blueprints import processar
 
 
@@ -94,6 +95,39 @@ class EsporotricoseAcsTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM esporotricose_visita_imoveis").fetchone()[0], 0)
         finally:
             conn.close()
+
+    def test_apagar_visita_preserva_copia_e_impede_reimportacao(self):
+        linha = self._linha()
+        self._importar(linha)
+        visita = esporotricose.listar_visitas(self.db_path)["registros"][0]
+        id_visita = visita["id_visita"]
+        self.assertTrue(esporotricose.excluir_visita(self.db_path, id_visita, "admin")["excluida"])
+        self.assertFalse(esporotricose.excluir_visita(self.db_path, id_visita, "admin")["excluida"])
+        self.assertEqual(esporotricose.listar_visitas(self.db_path, id_visita=id_visita)["total"], 0)
+        antes = db.query_one(self.db_path, "SELECT dados_json FROM esporotricose_visitas_excluidas WHERE id_visita=?", (id_visita,))
+        self.assertEqual(len(json.loads(antes["dados_json"])["acs"]), 2)
+        self.assertEqual(self._importar(linha)["visitas_novas"], 0)
+        self.assertEqual(kobo_auto._uuids_existentes(self.db_path, "ESPOROTRICOSE", [linha]), {linha["_uuid"]})
+
+    def test_apagar_visita_vinculada_recusa_sem_perder_ficha(self):
+        self._importar(self._linha())
+        id_visita = esporotricose.listar_visitas(self.db_path)["registros"][0]["id_visita"]
+        conn = db.connect(self.db_path)
+        try:
+            conn.execute(
+                "INSERT INTO esporotricose_animais(id_animal,id_visita,nome,processado_em) VALUES(?,?,?,?)",
+                ("animal-teste", id_visita, "Gato de teste", "2026-09-24"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        doente = esporotricose.salvar_doente(self.db_path, {
+            "nome": "Gato de teste", "tutor": "Tutor de teste", "id_animal_visita": "animal-teste",
+        })
+        with self.assertRaisesRegex(esporotricose.ValidationError, "ficha de animal doente"):
+            esporotricose.excluir_visita(self.db_path, id_visita, "admin")
+        ficha = esporotricose.obter_doente(self.db_path, doente)
+        self.assertEqual(ficha["origens_visita"][0]["id_animal_visita"], "animal-teste")
 
     def test_reimportacao_sem_campo_preserva_acs_e_resposta_negativa_limpa(self):
         self._importar(self._linha())

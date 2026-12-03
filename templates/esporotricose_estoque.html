@@ -1,4 +1,4 @@
-<section class="esporo-pane" id="esp-tab-doentes-estoque" data-esp-area="doentes">
+<section class="esporo-pane" id="esp-tab-estoque" data-esp-area="estoque">
   <p id="est-estado" role="status" class="muted">Carregando estoque…</p>
   <div id="est-operacao" hidden>
     <p class="muted" id="est-recorte"></p>
@@ -15,6 +15,25 @@
       </form>
     </details>
     {% endif %}
+    <section class="chart-card esporo-stock-block" aria-labelledby="est-saidas-titulo">
+      <div class="chart-hd">
+        <h2 class="chart-title" id="est-saidas-titulo">Saídas de medicação</h2>
+        {% if pode_operar %}
+        <button class="btn btn-outline btn-sm" type="button" id="est-registrar-entrega">Registrar entrega na ficha</button>
+        {% endif %}
+      </div>
+      <form id="est-saidas-filtros" class="esporo-animal-filters">
+        <div class="f-g"><label for="est-saidas-fonte">Fonte</label><select id="est-saidas-fonte" name="fonte"><option value="">Todas</option><option>Município</option><option>SESA</option></select></div>
+        <div class="f-g"><label for="est-saidas-periodo">Período</label><select id="est-saidas-periodo" name="recorte"><option value="">Todo o histórico</option><option value="periodo">Desde a abertura</option><option value="historico">Antes da abertura</option></select></div>
+        <div class="esporo-filter-actions"><button class="btn btn-outline btn-sm" type="submit">Filtrar saídas</button></div>
+      </form>
+      <div id="est-saidas-registros" aria-live="polite"></div>
+      <nav class="esporo-stock-paginacao" id="est-saidas-paginacao" aria-label="Páginas das saídas" hidden>
+        <button class="btn btn-ghost btn-sm" type="button" id="est-saidas-anterior">Anterior</button>
+        <span id="est-saidas-pagina" class="muted" aria-live="polite"></span>
+        <button class="btn btn-ghost btn-sm" type="button" id="est-saidas-proxima">Próxima</button>
+      </nav>
+    </section>
     <section class="chart-card esporo-stock-block" aria-labelledby="est-pendentes-titulo">
       <div class="chart-hd">
         <h2 class="chart-title" id="est-pendentes-titulo">Baixas pendentes no ZooMed</h2>

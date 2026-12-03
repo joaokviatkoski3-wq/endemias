@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app_core import esporotricose as core
+from app_core import db, esporotricose as core
+from contextlib import closing
 
 
 class FiltroReceitasDoentesTests(unittest.TestCase):
@@ -35,6 +36,33 @@ class FiltroReceitasDoentesTests(unittest.TestCase):
             self.assertEqual(ids("regular"), {regular})
             self.assertEqual(ids("sem_receita"), {sem_receita})
             self.assertEqual(ids(""), {sem_receita, regular, pendente})
+
+    def test_legado_veterinario_e_motivo_tutor_no_filtro_e_na_ficha(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            banco = str(Path(pasta) / "receitas.db")
+            vet = core.salvar_doente(banco, {"nome": "Aguarda vet", "tutor": "Equipe"})
+            tutor = core.salvar_doente(banco, {"nome": "Aguarda tutor", "tutor": "Equipe"})
+            legada = core.salvar_receita_doente(banco, vet, {"receita_pendente": True})
+            with closing(db.connect(banco)) as conn, conn:
+                conn.execute("UPDATE esporotricose_doentes_receitas SET receita_pendente_origem=NULL WHERE id_receita=?", (legada,))
+            nova = core.salvar_receita_doente(banco, tutor, {"receita_pendente_origem":"tutor"})
+            casos_vet = core.listar_doentes(banco, {"situacao_receita":"veterinario"})["registros"]
+            self.assertEqual([r["id_animal_doente"] for r in casos_vet], [vet])
+            self.assertEqual(casos_vet[0]["pendencias_receita"], ["Aguardando receita do veterinário"])
+            csv_tutor = core.listar_doentes_csv(banco, {"situacao_receita":"tutor"})
+            self.assertEqual([r["id_animal_doente"] for r in csv_tutor], [tutor])
+            self.assertEqual(csv_tutor[0]["pendencias_receita"], "Aguardando receita do tutor")
+
+            core.atualizar_receita_doente(banco, nova, {"receita_pendente": True})
+            ficha = core.obter_doente(banco, tutor)
+            self.assertEqual(ficha["receitas"][0]["receita_pendente_origem"], "tutor")
+            core.atualizar_receita_doente(banco, nova, {
+                "receita_pendente_origem":"", "capsulas_total":90, "data_receita":"2026-12-03",
+            })
+            receita = core.obter_doente(banco, tutor)["receitas"][0]
+            self.assertIsNone(receita["receita_pendente_origem"])
+            self.assertFalse(receita["receita_pendente"])
+            self.assertEqual(core.listar_doentes(banco, {"situacao_receita":"tutor"})["total"], 0)
 
     def test_situacao_invalida(self):
         with tempfile.TemporaryDirectory() as pasta:

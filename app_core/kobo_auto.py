@@ -63,8 +63,11 @@ def _uuids_existentes(target, tipo, registros):
                 f"SELECT DISTINCT kobo_uuid FROM {TABELAS_UUID[tipo]} "
                 f"WHERE kobo_uuid IN ({placeholders})", lote,
             ).fetchall())
-            if tipo == "LIRAA" and db.table_exists(conn,"liraa_visitas_excluidas"):
-                encontrados.update(r[0] for r in conn.execute(f"SELECT kobo_uuid FROM liraa_visitas_excluidas WHERE kobo_uuid IN ({placeholders})", lote))
+            tabela_excluidas = kobo_api.TABELAS_VISITAS_EXCLUIDAS.get(tipo)
+            if tabela_excluidas and db.table_exists(conn, tabela_excluidas):
+                encontrados.update(r[0] for r in conn.execute(
+                    f"SELECT kobo_uuid FROM {tabela_excluidas} WHERE kobo_uuid IN ({placeholders})", lote,
+                ))
         return encontrados
     finally:
         conn.close()

@@ -10,6 +10,7 @@
 .doe-field span{display:block;font-size:10px;font-weight:800;text-transform:uppercase;color:var(--text3);margin-bottom:3px;}
 .doe-field strong{font-size:14px;color:var(--text);}
 .doe-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px;}
+.doe-receita-pendente{color:#991b1b;background:#fee2e2;font-weight:800;padding:2px 7px;border-radius:6px;}
 .doe-anchors{margin-bottom:12px;gap:12px 18px;}
 #identificacao,#receitas,#bloqueio,#anexos,.doe-entrega-row{scroll-margin-top:85px;}
 .doe-layout>.chart-card{min-width:0;}
@@ -128,7 +129,7 @@
         <div class="f-g"><label>Cápsulas</label><input id="rec-capsulas" type="number" min="0"></div>
         <div class="f-g"><label>Posologia</label><input id="rec-posologia" type="text" value="1 cápsula/dia"></div>
         <div class="f-g"><label>Cápsulas/dia</label><input id="rec-capsulas-dia" type="number" min="0.1" step="0.1" value="1"></div>
-        <div class="f-g"><label>Receita pendente</label><label class="check-inline"><input id="rec-pendente" type="checkbox"> Aguardando receita</label></div>
+        <div class="f-g"><label for="rec-pendente-origem">Situação da receita</label><select id="rec-pendente-origem"><option value="">Receita registrada</option><option value="tutor">Aguardando receita do tutor</option><option value="veterinario">Aguardando receita do veterinário</option></select></div>
         <div class="f-g full"><label>Observações</label><textarea id="rec-observacoes" rows="3"></textarea></div>
       </div>
       <button class="btn btn-primary" type="button" onclick="salvarReceita()" style="margin-top:8px;">Adicionar receita</button>
@@ -209,7 +210,11 @@ function render(){
           <div class="f-g"><label>Capsulas</label><input type="number" min="0" id="rec-edit-capsulas-${r.id_receita}" value="${esc(r.capsulas_total ?? '')}"></div>
           <div class="f-g"><label>Posologia</label><input id="rec-edit-posologia-${r.id_receita}" value="${esc(r.posologia || '')}"></div>
           <div class="f-g"><label>Cápsulas/dia</label><input type="number" min="0.1" step="0.1" id="rec-edit-capsulas-dia-${r.id_receita}" value="${esc(r.capsulas_por_dia || 1)}"></div>
-          <div class="f-g"><label>Receita pendente</label><label class="check-inline"><input type="checkbox" id="rec-edit-pendente-${r.id_receita}" ${r.receita_pendente ? 'checked' : ''}> Aguardando receita</label></div>
+          <div class="f-g"><label for="rec-edit-pendente-origem-${r.id_receita}">Situação da receita</label><select id="rec-edit-pendente-origem-${r.id_receita}">
+            <option value="">Receita registrada</option>
+            <option value="tutor" ${r.receita_pendente_origem === 'tutor' ? 'selected' : ''}>Aguardando receita do tutor</option>
+            <option value="veterinario" ${r.receita_pendente_origem === 'veterinario' ? 'selected' : ''}>Aguardando receita do veterinário</option>
+          </select></div>
           <div class="f-g full"><label>Observacoes</label><textarea id="rec-edit-observacoes-${r.id_receita}" rows="2">${esc(r.observacoes || '')}</textarea></div>
         </div>
         <div class="doe-receita-actions" style="margin-top:8px;">
@@ -276,7 +281,7 @@ function baixarAnexosSeparados(){
 function capsulasReceitaHtml(r) {
   if (r.pendencia_ativa === false) return `Histórico: ${num(r.capsulas_entregues || 0)} cápsula(s) entregue(s) · sem pendência ativa. Prescritas: ${r.receita_pendente ? 'não definidas' : num(r.capsulas_total)}.`;
   if (r.receita_pendente) {
-    return `<strong>${num(r.capsulas_entregues || 0)}</strong> c&aacute;psula(s) entregue(s) &middot; <span class="muted">Receita pendente</span>`;
+    return `<strong>${num(r.capsulas_entregues || 0)}</strong> c&aacute;psula(s) entregue(s) &middot; <span class="doe-receita-pendente">${esc(r.receita_pendente_rotulo)}</span>`;
   }
   return `C&aacute;psulas: <strong>${num(r.capsulas_total)}</strong> &middot; Entregues: <strong>${num(r.capsulas_entregues || 0)}</strong> &middot; Faltam: <strong>${num(r.capsulas_restantes || 0)}</strong>${Number(r.capsulas_excedentes || 0) > 0 ? ` &middot; Excedente: <strong>${num(r.capsulas_excedentes)}</strong>` : ''}`;
 }
@@ -299,7 +304,7 @@ async function salvarReceita(){
       capsulas_total: val('rec-capsulas'),
       posologia: val('rec-posologia'),
       capsulas_por_dia: val('rec-capsulas-dia'),
-      receita_pendente: document.getElementById('rec-pendente')?.checked || false,
+      receita_pendente_origem: val('rec-pendente-origem'),
       status: animal.status,
       observacoes: val('rec-observacoes')
     });
@@ -319,7 +324,7 @@ async function salvarReceitaEdit(idReceita){
         capsulas_total: val(`rec-edit-capsulas-${idReceita}`),
         posologia: val(`rec-edit-posologia-${idReceita}`),
         capsulas_por_dia: val(`rec-edit-capsulas-dia-${idReceita}`),
-        receita_pendente: document.getElementById(`rec-edit-pendente-${idReceita}`)?.checked || false,
+        receita_pendente_origem: val(`rec-edit-pendente-origem-${idReceita}`),
         status: val(`rec-edit-status-${idReceita}`) || animal.status,
         observacoes: val(`rec-edit-observacoes-${idReceita}`)
       })

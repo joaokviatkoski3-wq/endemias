@@ -293,6 +293,22 @@ def api_atualizar_visita(id_visita):
         return jsonify({"erro": "Erro interno do servidor."}), 500
 
 
+@bp.route("/api/esporotricose/visitas/<id_visita>", methods=["DELETE"])
+@login_required
+@nivel_min("admin")
+def api_excluir_visita(id_visita):
+    usuario = bh.usuario_atual() or {}
+    try:
+        resultado = esporotricose_core.excluir_visita(
+            bh.db_target(), id_visita, str(usuario.get("id_usuario") or usuario.get("usuario") or ""),
+        )
+    except esporotricose_core.ValidationError as exc:
+        return jsonify({"erro": str(exc)}), 409
+    if resultado is None:
+        return jsonify({"erro": "Visita não encontrada."}), 404
+    return jsonify(resultado)
+
+
 @bp.route("/api/esporotricose/animais/<id_animal>", methods=["PUT"])
 @login_required
 @nivel_min("operador")
@@ -393,6 +409,7 @@ def download_doentes_csv():
         "ultima_entrega_fonte",
         "ultima_entrega_baixa",
         "receitas_pendentes",
+        "pendencias_receita",
         "localidade",
         "quarteirao",
         "endereco",
@@ -452,6 +469,18 @@ def api_criar_status_doente():
 @login_required
 def api_doentes_estoque():
     return jsonify(estoque_core.resumo(bh.db_target()))
+
+
+@bp.route("/api/esporotricose/doentes/estoque/saidas")
+@login_required
+def api_saidas_estoque():
+    try:
+        return jsonify(estoque_core.listar_saidas(
+            bh.db_target(), fonte=request.args.get("fonte", ""), recorte=request.args.get("recorte", ""),
+            pagina=bh.request_int_arg("pagina", 1, minimo=1),
+        ))
+    except esporotricose_core.ValidationError as exc:
+        return jsonify({"erro": str(exc)}), 400
 
 
 @bp.route("/api/esporotricose/doentes/estoque/extrato")

@@ -16,6 +16,7 @@ from app_core import visitas as visitas_core
 
 
 VISITAS_TABLE = "esporotricose_visitas"
+VISITAS_EXCLUIDAS_TABLE = "esporotricose_visitas_excluidas"
 ANIMAIS_TABLE = "esporotricose_animais"
 BUSCAS_FERIDO_TABLE = "esporotricose_buscas_ferido"
 VISITA_AGENTES_TABLE = "esporotricose_visita_agentes"
@@ -197,6 +198,11 @@ ESTOQUE_MEDICACAO_TIPOS = (
     "Sobra",
     "Ajuste",
 )
+RECEITA_PENDENCIAS = {
+    "tutor": "Aguardando receita do tutor",
+    "veterinario": "Aguardando receita do veterinário",
+}
+
 FONTES_MEDICACAO = ("SESA", "Município")
 BAIXA_ZOOMED_DISPENSADA = "Não se aplica"
 DISPENSA_ZOOMED_MUNICIPIO_DESDE = "2026-11-08"
@@ -300,6 +306,14 @@ def ensure_schema(conn):
             arquivo_origem  TEXT,
             processado_em   TEXT NOT NULL,
             UNIQUE(id_visita, kobo_uuid)
+        );
+
+        CREATE TABLE IF NOT EXISTS esporotricose_visitas_excluidas (
+            id_visita TEXT PRIMARY KEY,
+            kobo_uuid TEXT NOT NULL UNIQUE,
+            excluida_em TEXT NOT NULL,
+            excluida_por TEXT NOT NULL,
+            dados_json TEXT NOT NULL
         );
 
         CREATE INDEX IF NOT EXISTS idx_esporo_visitas_data ON esporotricose_visitas(data);
@@ -458,6 +472,8 @@ def ensure_schema(conn):
     _ensure_column(conn, DOENTES_TABLE, "data_notificacao", "DATE")
     _ensure_column(conn, DOENTES_RECEITAS_TABLE, "capsulas_por_dia", "REAL NOT NULL DEFAULT 1")
     _ensure_column(conn, DOENTES_RECEITAS_TABLE, "receita_pendente", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, DOENTES_RECEITAS_TABLE, "receita_pendente_origem",
+                   "TEXT CHECK (receita_pendente_origem IN ('tutor', 'veterinario'))")
     _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "baixa_zoomed", "TEXT NOT NULL DEFAULT 'Sim'")
     _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "fonte_medicacao", "TEXT NOT NULL DEFAULT 'SESA'")
     _ensure_column(conn, DOENTES_ESTOQUE_TABLE, "fonte_medicacao", "TEXT NOT NULL DEFAULT 'SESA'")
@@ -610,7 +626,7 @@ def _normalizar_doentes_existentes(conn):
         )
 
     rows = conn.execute(
-        f"""SELECT r.id_receita, r.data_receita, r.capsulas_total, r.receita_pendente,
+        f"""SELECT r.id_receita, r.data_receita, r.capsulas_total, r.receita_pendente, r.receita_pendente_origem,
                    COUNT(e.id_entrega) AS entregas
               FROM {DOENTES_RECEITAS_TABLE} r
               LEFT JOIN {DOENTES_ENTREGAS_TABLE} e ON e.id_receita=r.id_receita
@@ -618,10 +634,11 @@ def _normalizar_doentes_existentes(conn):
     ).fetchall()
     for row in rows:
         pendente = _receita_pendente_flag(row)
-        if pendente != int(row["receita_pendente"] or 0):
+        origem = (row["receita_pendente_origem"] or "veterinario") if pendente else None
+        if pendente != int(row["receita_pendente"] or 0) or origem != row["receita_pendente_origem"]:
             conn.execute(
-                f"UPDATE {DOENTES_RECEITAS_TABLE} SET receita_pendente=? WHERE id_receita=?",
-                (pendente, row["id_receita"]),
+                f"UPDATE {DOENTES_RECEITAS_TABLE} SET receita_pendente=?, receita_pendente_origem=? WHERE id_receita=?",
+                (pendente, origem, row["id_receita"]),
             )
 
 
@@ -842,7 +859,18 @@ def processar_arquivo(path, conn, logger, agora_iso, dry_run=False,
     logger.log(f"  Estrutura: {estrutura} | Visitas: {len(visitas)} | Animais: {len(animais)}")
 
     inseridas = animais_inseridos = vinculos = duplicadas = 0
+    ignoradas = set()
+    if visitas and getattr(conn, "backend", "sqlite") == "postgresql":
+        conn.execute(f"LOCK TABLE {VISITAS_TABLE} IN SHARE ROW EXCLUSIVE MODE")
     for visita in visitas:
+        excluida = conn.execute(
+            f"SELECT 1 FROM {VISITAS_EXCLUIDAS_TABLE} WHERE kobo_uuid=? OR id_visita=?",
+            (visita["kobo_uuid"], visita["id_visita"]),
+        ).fetchone()
+        if excluida:
+            duplicadas += 1
+            ignoradas.add(visita["id_visita"])
+            continue
         visita["arquivo_origem"] = _basename(path)
         visita["origem_estrutura"] = estrutura
         nova = _inserir_visita(conn, visita, agora_iso)
@@ -856,6 +884,8 @@ def processar_arquivo(path, conn, logger, agora_iso, dry_run=False,
             armazenar_dados_kobo(conn, visita, somente_ausentes=True)
 
     for animal in animais:
+        if animal["id_visita"] in ignoradas:
+            continue
         animal["arquivo_origem"] = _basename(path)
         if _inserir_animal(conn, animal, agora_iso):
             animais_inseridos += 1
@@ -1219,6 +1249,55 @@ def _anexar_detalhes_visitas(conn, registros):
         item = db_core.serialize_row(row)
         item["evolucao_caso"] = _choice(item["evolucao_caso"])
         visitas[item["id_visita"]]["animais_detalhes"].append(item)
+
+
+def excluir_visita(target, id_visita, usuario):
+    conn = db_core.connect(target)
+    try:
+        ensure_schema(conn)
+        with conn:
+            if getattr(conn, "backend", "sqlite") == "postgresql":
+                conn.execute(
+                    f"LOCK TABLE {VISITAS_TABLE}, {ANIMAIS_TABLE}, {BUSCAS_FERIDO_TABLE}, "
+                    f"{DOENTES_ORIGENS_TABLE} IN SHARE ROW EXCLUSIVE MODE"
+                )
+            else:
+                conn.execute("BEGIN IMMEDIATE")
+            visita = conn.execute(f"SELECT * FROM {VISITAS_TABLE} WHERE id_visita=?", (id_visita,)).fetchone()
+            if not visita:
+                previa = conn.execute(f"SELECT 1 FROM {VISITAS_EXCLUIDAS_TABLE} WHERE id_visita=?", (id_visita,)).fetchone()
+                return {"ok": True, "excluida": False} if previa else None
+            vinculada = conn.execute(
+                f"""SELECT 1 FROM {DOENTES_ORIGENS_TABLE} origem
+                     JOIN {ANIMAIS_TABLE} animal ON animal.id_animal=origem.id_animal_visita
+                    WHERE animal.id_visita=? LIMIT 1""",
+                (id_visita,),
+            ).fetchone()
+            if vinculada:
+                raise ValidationError("Esta visita é origem de uma ficha de animal doente e precisa ser preservada.")
+
+            dados = {"visita": db_core.serialize_row(visita)}
+            for chave, tabela in (("animais", ANIMAIS_TABLE), ("agentes", VISITA_AGENTES_TABLE),
+                                  ("acs", VISITA_ACS_TABLE), ("imoveis", VISITA_IMOVEIS_TABLE)):
+                dados[chave] = [db_core.serialize_row(row) for row in conn.execute(
+                    f"SELECT * FROM {tabela} WHERE id_visita=?", (id_visita,),
+                )]
+            dados["buscas"] = [db_core.serialize_row(row) for row in conn.execute(
+                f"""SELECT busca.* FROM {BUSCAS_FERIDO_TABLE} busca
+                     JOIN {ANIMAIS_TABLE} animal ON animal.id_animal=busca.id_animal
+                    WHERE animal.id_visita=?""",
+                (id_visita,),
+            )]
+            conn.execute(
+                f"""INSERT INTO {VISITAS_EXCLUIDAS_TABLE}
+                    (id_visita, kobo_uuid, excluida_em, excluida_por, dados_json) VALUES (?,?,?,?,?)""",
+                (id_visita, visita["kobo_uuid"], datetime.now().isoformat(timespec="seconds"),
+                 usuario, json.dumps(dados, default=str, ensure_ascii=False)),
+            )
+            conn.execute(f"DELETE FROM {VISITAS_TABLE} WHERE id_visita=?", (id_visita,))
+            return {"ok": True, "excluida": True}
+    finally:
+        conn.close()
 
 
 def atualizar_visita(target, id_visita, dados):
@@ -1666,12 +1745,17 @@ def listar_doentes(target, filtros=None):
         pedido_zoomed = _normalizar_sim_nao(filtros.get("pedido_zoomed"))
         baixa_zoomed = _text(filtros.get("baixa_zoomed"))
         situacao_receita = _text(filtros.get("situacao_receita")) or ""
-        if situacao_receita not in ("", "pendente", "regular", "sem_receita"):
+        if situacao_receita not in ("", "pendente", "regular", "sem_receita", *RECEITA_PENDENCIAS):
             raise ValidationError("Situacao da receita invalida.")
         necessita_medicacao_sql = "LOWER(TRIM(COALESCE(d.status,''))) IN ('em tratamento','ativo','em andamento','aguardando documentos','aguardando medicação','medicação disponível')"
-        if situacao_receita == "pendente":
+        if situacao_receita == "pendente" or situacao_receita in RECEITA_PENDENCIAS:
             where.append(necessita_medicacao_sql)
-            where.append("EXISTS (SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente AND COALESCE(rp.receita_pendente, 0)=1)")
+            pendencia = """SELECT 1 FROM esporotricose_doentes_receitas rp
+                            WHERE rp.id_animal_doente=d.id_animal_doente AND COALESCE(rp.receita_pendente, 0)=1"""
+            if situacao_receita in RECEITA_PENDENCIAS:
+                pendencia += " AND COALESCE(rp.receita_pendente_origem,'veterinario')=?"
+                params.append(situacao_receita)
+            where.append("EXISTS (" + pendencia + ")")
         elif situacao_receita == "regular":
             where.append("EXISTS (SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente)")
             where.append("(NOT (" + necessita_medicacao_sql + ") OR NOT EXISTS (SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente AND COALESCE(rp.receita_pendente, 0)=1))")
@@ -1734,6 +1818,9 @@ def listar_doentes(target, filtros=None):
                    (SELECT COUNT(*) FROM esporotricose_doentes_receitas r
                      WHERE r.id_animal_doente=d.id_animal_doente
                        AND COALESCE(r.receita_pendente, 0)=1) AS receitas_pendentes,
+                   (SELECT COUNT(*) FROM esporotricose_doentes_receitas r
+                     WHERE r.id_animal_doente=d.id_animal_doente AND r.receita_pendente=1
+                       AND r.receita_pendente_origem='tutor') AS receitas_pendentes_tutor,
                    ultima.id_entrega AS id_ultima_entrega,
                    ultima.data_entrega AS ultima_entrega,
                    ultima.quantidade AS ultima_entrega_quantidade,
@@ -2040,7 +2127,8 @@ def salvar_observacao_movimento_automatico(target, id_entrega, observacoes):
 def listar_doentes_csv(target, filtros=None):
     # A lista é a referência do recorte. Conserva os aliases usados pelo CSV/QGIS.
     return [
-        {**item, "animal": item["nome"], "primeira_notificacao": item["data_notificacao"]}
+        {**item, "animal": item["nome"], "primeira_notificacao": item["data_notificacao"],
+         "pendencias_receita": " · ".join(item["pendencias_receita"])}
         for item in listar_doentes(target, filtros)["registros"]
     ]
 
@@ -2193,12 +2281,20 @@ def salvar_receita_doente(target, id_animal_doente, dados):
         if not existe:
             raise ValidationError("Animal doente não encontrado.")
         agora = datetime.now().isoformat(timespec="seconds")
-        payload = _receita_payload(dados)
+        id_receita = _int(dados.get("id_receita"))
+        origem_anterior = None
+        if id_receita and "receita_pendente_origem" not in dados:
+            anterior = conn.execute(
+                f"SELECT receita_pendente_origem FROM {DOENTES_RECEITAS_TABLE} WHERE id_receita=? AND id_animal_doente=?",
+                (id_receita, id_animal_doente),
+            ).fetchone()
+            if anterior:
+                origem_anterior = anterior["receita_pendente_origem"]
+        payload = _receita_payload(dados, origem_anterior=origem_anterior)
         if payload.get("capsulas_total") is not None and payload["capsulas_total"] < 0:
             raise ValidationError("O total de capsulas da receita nao pode ser negativo.")
         if payload["capsulas_por_dia"] <= 0:
             raise ValidationError("A posologia deve ser maior que zero capsula por dia.")
-        id_receita = _int(dados.get("id_receita"))
         if payload.get("status"):
             _salvar_status_doente(conn, payload["status"])
         if id_receita:
@@ -2206,12 +2302,12 @@ def salvar_receita_doente(target, id_animal_doente, dados):
                 """UPDATE esporotricose_doentes_receitas
                       SET inicio_sintomas=?, data_receita=?,
                           visita_va_veterinario=?, capsulas_total=?, posologia=?, capsulas_por_dia=?,
-                          receita_pendente=?, status=?, observacoes=?, atualizado_em=?
+                          receita_pendente=?, receita_pendente_origem=?, status=?, observacoes=?, atualizado_em=?
                     WHERE id_receita=? AND id_animal_doente=?""",
                 (
                     payload["inicio_sintomas"], payload["data_receita"],
                     payload["visita_va_veterinario"], payload["capsulas_total"], payload["posologia"],
-                    payload["capsulas_por_dia"], payload["receita_pendente"], payload["status"],
+                    payload["capsulas_por_dia"], payload["receita_pendente"], payload["receita_pendente_origem"], payload["status"],
                     payload["observacoes"], agora, id_receita, id_animal_doente,
                 ),
             )
@@ -2223,12 +2319,12 @@ def salvar_receita_doente(target, id_animal_doente, dados):
                 """INSERT INTO esporotricose_doentes_receitas
                    (id_animal_doente, inicio_sintomas, data_receita,
                     visita_va_veterinario, capsulas_total, posologia, capsulas_por_dia,
-                    receita_pendente, status, observacoes, origem_linha, criado_em, atualizado_em)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    receita_pendente, receita_pendente_origem, status, observacoes, origem_linha, criado_em, atualizado_em)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     id_animal_doente, payload["inicio_sintomas"], payload["data_receita"],
                     payload["visita_va_veterinario"], payload["capsulas_total"],
-                    payload["posologia"], payload["capsulas_por_dia"], payload["receita_pendente"], payload["status"],
+                    payload["posologia"], payload["capsulas_por_dia"], payload["receita_pendente"], payload["receita_pendente_origem"], payload["status"],
                     payload["observacoes"], None, agora, agora,
                 ),
                 "id_receita",
@@ -2685,13 +2781,13 @@ def importar_doentes_planilha(db_path, caminho):
                 """INSERT INTO esporotricose_doentes_receitas
                    (id_animal_doente, inicio_sintomas, data_receita,
                     visita_va_veterinario, capsulas_total, posologia, capsulas_por_dia,
-                    receita_pendente, status, observacoes, origem_linha, criado_em, atualizado_em)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    receita_pendente, receita_pendente_origem, status, observacoes, origem_linha, criado_em, atualizado_em)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     id_animal, receita_payload["inicio_sintomas"], receita_payload["data_receita"],
                     receita_payload["visita_va_veterinario"],
                     receita_payload["capsulas_total"], receita_payload["posologia"], receita_payload["capsulas_por_dia"],
-                    receita_payload["receita_pendente"], receita_payload["status"],
+                    receita_payload["receita_pendente"], receita_payload["receita_pendente_origem"], receita_payload["status"],
                     receita_payload["observacoes"], int(idx) + 2, agora, agora,
                 ),
             )
@@ -2726,6 +2822,9 @@ def _preencher_resumo_receita(item):
     entregas = item.get("entregas") or []
     entregue = sum(int(entrega.get("quantidade") or 0) for entrega in entregas)
     pendente = bool(_receita_pendente_flag(item))
+    origem = (item.get("receita_pendente_origem") or "veterinario") if pendente else None
+    item["receita_pendente_origem"] = origem
+    item["receita_pendente_rotulo"] = RECEITA_PENDENCIAS.get(origem, "")
     restante = 0 if pendente else (max(total - entregue, 0) if total else 0)
     excedente = 0 if pendente else (max(entregue - total, 0) if total else 0)
     count = len(entregas)
@@ -2738,7 +2837,7 @@ def _preencher_resumo_receita(item):
     else:
         entregas_texto = f"{count} entregas feitas"
     if pendente:
-        saldo_texto = f"{entregue} capsula(s) entregue(s); receita pendente"
+        saldo_texto = f"{entregue} cápsula(s) entregue(s) · {item['receita_pendente_rotulo']}"
     elif not total:
         saldo_texto = f"{entregue} capsula(s) entregue(s); total da receita nao informado"
     elif excedente:
@@ -2778,6 +2877,14 @@ def _doente_row(row):
         0,
     )
     _aplicar_situacao_medicacao(item)
+    item["pendencias_receita"] = []
+    if item["receita_pendente"]:
+        pendentes = int(item.get("receitas_pendentes") or 0)
+        tutor = int(item.get("receitas_pendentes_tutor") or 0)
+        if tutor:
+            item["pendencias_receita"].append(RECEITA_PENDENCIAS["tutor"])
+        if pendentes > tutor:
+            item["pendencias_receita"].append(RECEITA_PENDENCIAS["veterinario"])
     item["proxima_entrega"] = _proxima_entrega_doente(item)
     _resumir_baixa_doente(item)
     item["prazo_receita_dias"] = _dias_desde(item.get("ultima_receita"))
@@ -3059,11 +3166,17 @@ def _doente_payload(dados):
     }
 
 
-def _receita_payload(dados):
+def _receita_payload(dados, *, origem_anterior=None):
     capsulas_por_dia = _capsulas_por_dia(dados.get("capsulas_por_dia"), dados.get("posologia"))
     capsulas_total = _int(dados.get("capsulas_total"))
     data_receita = _date(dados.get("data_receita"))
-    receita_pendente = _receita_pendente_payload(dados.get("receita_pendente"), capsulas_total, data_receita)
+    origem = _text(dados.get("receita_pendente_origem"))
+    if origem and origem not in RECEITA_PENDENCIAS:
+        raise ValidationError("Informe se a receita é aguardada do tutor ou do veterinário.")
+    receita_pendente = 1 if origem else _receita_pendente_payload(dados.get("receita_pendente"), capsulas_total, data_receita)
+    if not origem and receita_pendente and "receita_pendente_origem" in dados:
+        raise ValidationError("Informe a quantidade prescrita ou escolha quem deve entregar a receita.")
+    origem_pendente = (origem or origem_anterior or "veterinario") if receita_pendente else None
     return {
         "inicio_sintomas": _date(dados.get("inicio_sintomas")),
         "data_receita": data_receita,
@@ -3072,6 +3185,7 @@ def _receita_payload(dados):
         "posologia": _text(dados.get("posologia")) or _posologia_padrao(capsulas_por_dia),
         "capsulas_por_dia": capsulas_por_dia,
         "receita_pendente": receita_pendente,
+        "receita_pendente_origem": origem_pendente,
         "status": _normalizar_status_doente(dados.get("status")) if _text(dados.get("status")) else "",
         "observacoes": _text(dados.get("observacoes")),
     }

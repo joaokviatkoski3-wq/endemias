@@ -4909,12 +4909,14 @@ class MainApisSmokeTests(unittest.TestCase):
         for marcador in (
             'data-esp-main="visitas"', 'data-esp-main="doentes"',
             'class="esporo-pane active" id="esp-tab-visitas"',
-            "esp-tab-animais", "esp-tab-localidades", "esp-tab-doentes-estoque",
+            "esp-tab-animais", "esp-tab-localidades", "esp-tab-estoque", 'data-esp-main="estoque"',
+            "Gerar mapa do bloqueio", "Próxima entrega prevista", "Aguardando receita do tutor",
+            "Aguardando receita do veterinário",
             "Mais filtros", "Baixas pendentes no ZooMed", "esporotricose_estoque.js",
             "toggleEspAnimalDetalhes(this.dataset.id, event)", "imprimirEspAnimais",
         ):
             self.assertIn(marcador, html)
-        for removido in ("esp-tab-dashboard", "esp-tab-imoveis", "esp-tab-doentes-resumo", "esp-tab-doentes-entregas", "Casos humanos"):
+        for removido in ("esp-tab-dashboard", "esp-tab-imoveis", "esp-tab-doentes-resumo", "esp-tab-doentes-entregas", "esp-doentes-tabs", "Casos humanos"):
             self.assertNotIn(removido, html)
 
     def test_pagina_recolhimentos_exibe_controles_principais(self):
@@ -6131,7 +6133,7 @@ class MainApisSmokeTests(unittest.TestCase):
             receita = detalhe["receitas"][0]
             self.assertEqual(receita["receita_pendente"], 1)
             self.assertEqual(receita["capsulas_excedentes"], 0)
-            self.assertIn("receita pendente", receita["saldo_observacao"])
+            self.assertIn("Aguardando receita do veterinário", receita["saldo_observacao"])
 
     def test_consultas_sispncd_nao_alteram_coluna_sispncd(self):
         client = _client_logado()

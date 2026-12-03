@@ -29,7 +29,8 @@
 .esporo-tab-btn.active .icon-svg { filter:brightness(0) invert(1) !important; }
 .esporo-main-tabs { margin-bottom:10px; }
 .esporo-subtabs { margin-bottom:16px; }
-#esp-doentes-tabs { display:none; }
+#esp-visitas-tabs[hidden] { display:none; }
+.esporo-receita-pendente { color:#991b1b; background:#fee2e2; border-radius:6px; display:inline-block; padding:2px 7px; margin:2px 0; font-weight:800; font-size:.82rem; }
 .esporo-pane { display:none; }
 .esporo-pane.active { display:block; }
 .esporo-filter-actions { display:flex; justify-content:flex-end; align-items:flex-end; }
@@ -50,6 +51,7 @@
 .esporo-stock-block summary { cursor:pointer; font-weight:700; }
 .esporo-stock-block form { margin-top:12px; }
 .esporo-stock-block details { margin-top:12px; }
+.esporo-stock-paginacao:not([hidden]) { display:flex; gap:10px; align-items:center; justify-content:flex-end; margin-top:8px; }
 .esporo-stock-extrato { scroll-margin-top:88px; }
 .esporo-stock-historico .table-scroll { max-height:24rem; overflow:auto; }
 .esporo-multi-select { display:none; }
@@ -84,19 +86,15 @@
 </div>
 
 <div class="esporo-tabbar esporo-main-tabs" aria-label="Áreas da Esporotricose">
-  <button class="esporo-tab-btn active" type="button" data-esp-main="visitas" onclick="openEspMain('visitas', this)"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Visitas</button>
-  <button class="esporo-tab-btn" type="button" data-esp-main="doentes" onclick="openEspMain('doentes', this)"><img src="/static/icons/gato_doente.svg" alt="" class="icon-svg"> Doentes</button>
+  <button class="esporo-tab-btn active" type="button" data-esp-main="visitas" onclick="openEspMain('visitas')"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Visitas</button>
+  <button class="esporo-tab-btn" type="button" data-esp-main="doentes" onclick="openEspMain('doentes')"><img src="/static/icons/gato_doente.svg" alt="" class="icon-svg"> Doentes</button>
+  <button class="esporo-tab-btn" type="button" data-esp-main="estoque" onclick="openEspMain('estoque')"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Estoque</button>
 </div>
 
 <div class="esporo-tabbar esporo-subtabs" id="esp-visitas-tabs" aria-label="Abas de visitas de esporotricose">
-  <button class="esporo-tab-btn active" type="button" onclick="openEspTab('esp-tab-visitas', this)"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Registros</button>
-  <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-animais', this)"><img src="/static/icons/pets.svg" alt="" class="icon-svg"> Animais</button>
-  <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-localidades', this)"><img src="/static/icons/mapa.svg" alt="" class="icon-svg"> Localidades</button>
-</div>
-
-<div class="esporo-tabbar esporo-subtabs" id="esp-doentes-tabs" aria-label="Abas de animais doentes">
-  <button class="esporo-tab-btn active" type="button" onclick="openEspTab('esp-tab-doentes', this)"><img src="/static/icons/gato_doente.svg" alt="" class="icon-svg"> Lista</button>
-  <button class="esporo-tab-btn" type="button" onclick="openEspTab('esp-tab-doentes-estoque', this)"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Estoque</button>
+  <button class="esporo-tab-btn active" type="button" data-esp-aba="esp-tab-visitas" onclick="openEspTab('esp-tab-visitas')"><img src="/static/icons/prancheta.svg" alt="" class="icon-svg"> Registros</button>
+  <button class="esporo-tab-btn" type="button" data-esp-aba="esp-tab-animais" onclick="openEspTab('esp-tab-animais')"><img src="/static/icons/pets.svg" alt="" class="icon-svg"> Animais</button>
+  <button class="esporo-tab-btn" type="button" data-esp-aba="esp-tab-localidades" onclick="openEspTab('esp-tab-localidades')"><img src="/static/icons/mapa.svg" alt="" class="icon-svg"> Localidades</button>
 </div>
 
 <section class="esporo-pane active" id="esp-tab-visitas" data-esp-area="visitas">
@@ -262,7 +260,7 @@
           <div class="f-g"><label for="doe-especie">Espécie</label><select id="doe-especie"><option value="">Todas</option><option value="Gato">Gato</option><option value="Cão">Cão</option><option value="Outros">Outros</option></select></div>
           <div class="f-g"><label for="doe-bloqueio-filtro">Bloqueio</label><select id="doe-bloqueio-filtro"><option value="">Todos</option><option value="Realizado">Realizado</option><option value="Não realizado">Não realizado</option><option value="Não necessário">Não necessário</option></select></div>
           <div class="f-g"><label for="doe-pedido-zoomed-filtro">Pedido ZooMed</label><select id="doe-pedido-zoomed-filtro"><option value="">Todos</option><option value="Sim">Sim</option><option value="Não">Não</option></select></div>
-          <div class="f-g"><label for="doe-situacao-receita">Situação da receita</label><select id="doe-situacao-receita"><option value="">Todas</option><option value="pendente">Receita pendente</option><option value="regular">Com receita, sem pendência</option><option value="sem_receita">Sem receita cadastrada</option></select></div>
+          <div class="f-g"><label for="doe-situacao-receita">Situação da receita</label><select id="doe-situacao-receita"><option value="">Todas</option><option value="pendente">Todas as pendências</option><option value="tutor">Aguardando receita do tutor</option><option value="veterinario">Aguardando receita do veterinário</option><option value="regular">Com receita, sem pendência</option><option value="sem_receita">Sem receita cadastrada</option></select></div>
           <div class="f-g"><label for="doe-baixa-zoomed-filtro">Baixa ZooMed</label><select id="doe-baixa-zoomed-filtro"><option value="">Todas</option><option value="Pendente">Pendente</option><option value="Sim">Registrada</option><option value="Não se aplica">Somente VSATT</option></select></div>
 
           <div class="f-g"><label for="doe-fonte-entrega">Fonte da última entrega</label><select id="doe-fonte-entrega"><option value="">Todas</option><option>Município</option><option>SESA</option></select></div>
@@ -279,7 +277,7 @@
     <p class="table-info" id="esp-doentes-info" aria-live="polite"></p>
     <div class="table-scroll">
       <table id="esp-doentes-table" data-sortable-table>
-        <thead><tr><th data-sort-type="text">Animal</th><th data-sort-type="text">Tutor</th><th data-sort-type="text">Localidade</th><th data-sort-type="text">Situação</th><th data-sort-type="date">Receita</th><th data-sort-type="date">Última entrega</th><th>Ficha</th></tr></thead>
+        <thead><tr><th data-sort-type="text">Animal</th><th data-sort-type="text">Tutor</th><th data-sort-type="text">Localidade</th><th data-sort-type="text">Situação</th><th data-sort-type="date">Receita e medicação</th><th data-sort-type="date">Última entrega</th><th>Ficha</th></tr></thead>
         <tbody id="esp-doentes-body"></tbody>
       </table>
     </div>
@@ -444,39 +442,46 @@ function espAnimalParams() {
   });
   return p;
 }
-function openEspMain(area, btn) {
-  document.querySelectorAll('[data-esp-main]').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
-  document.getElementById('esp-visitas-tabs').style.display = area === 'visitas' ? 'flex' : 'none';
-  document.getElementById('esp-doentes-tabs').style.display = area === 'doentes' ? 'flex' : 'none';
-  document.querySelectorAll('.esporo-pane').forEach(p => p.classList.remove('active'));
-  const tabs = area === 'visitas' ? document.getElementById('esp-visitas-tabs') : document.getElementById('esp-doentes-tabs');
-  const activeBtn = tabs.querySelector('.esporo-tab-btn.active') || tabs.querySelector('.esporo-tab-btn');
-  const match = activeBtn?.getAttribute('onclick')?.match(/'(esp-tab-[^']+)'/);
-  openEspTab(match ? match[1] : (area === 'visitas' ? 'esp-tab-visitas' : 'esp-tab-doentes'), activeBtn);
+const ESP_ABAS = {
+  visitas: 'esp-tab-visitas', animais: 'esp-tab-animais', localidades: 'esp-tab-localidades',
+  doentes: 'esp-tab-doentes', estoque: 'esp-tab-estoque'
+};
+
+function openEspMain(area) {
+  if (area === 'visitas') {
+    const botao = document.querySelector('#esp-visitas-tabs .active');
+    openEspTab(botao?.dataset.espAba || ESP_ABAS.visitas);
+    return;
+  }
+  openEspTab(ESP_ABAS[area]);
 }
-function openEspTab(id, btn) {
+
+function openEspTab(id) {
   const pane = document.getElementById(id);
-  const area = pane?.dataset?.espArea || 'visitas';
-  document.querySelectorAll(`.esporo-pane[data-esp-area="${area}"]`).forEach(p => p.classList.remove('active'));
-  const tabbar = area === 'doentes' ? document.getElementById('esp-doentes-tabs') : document.getElementById('esp-visitas-tabs');
-  tabbar.querySelectorAll('.esporo-tab-btn').forEach(b => b.classList.remove('active'));
-  pane.classList.add('active');
-  if (btn) btn.classList.add('active');
-  const abas = {'esp-tab-visitas':'visitas', 'esp-tab-animais':'animais', 'esp-tab-localidades':'localidades',
-                'esp-tab-doentes':'doentes', 'esp-tab-doentes-estoque':'estoque'};
-  tabbar.querySelectorAll('.esporo-tab-btn').forEach(botao => {
-    botao.setAttribute('aria-pressed', String(botao.classList.contains('active')));
-  });
+  if (!pane) return;
+  const area = pane.dataset.espArea;
+  document.querySelectorAll('.esporo-pane').forEach(p => p.classList.toggle('active', p === pane));
+  const tabbar = document.getElementById('esp-visitas-tabs');
+  tabbar.hidden = area !== 'visitas';
+  if (area === 'visitas') {
+    tabbar.querySelectorAll('[data-esp-aba]').forEach(botao => {
+      const ativo = botao.dataset.espAba === id;
+      botao.classList.toggle('active', ativo);
+      botao.setAttribute('aria-pressed', String(ativo));
+    });
+  }
   document.querySelectorAll('[data-esp-main]').forEach(botao => {
-    botao.setAttribute('aria-pressed', String(botao.dataset.espMain === area));
+    const ativo = botao.dataset.espMain === area;
+    botao.classList.toggle('active', ativo);
+    botao.setAttribute('aria-pressed', String(ativo));
   });
-  history.replaceState(null, '', '#' + abas[id]);
-  if (id === 'esp-tab-visitas' && !espVisitasCarregadas) carregarEspVisitas();
-  if (id === 'esp-tab-animais' && !espAnimaisCarregados) carregarEspAnimais();
-  if (id === 'esp-tab-doentes' && !espDoentesCarregados) carregarEspDoentes();
-  if (id === 'esp-tab-doentes-estoque') carregarEspEstoque();
-  if (id === 'esp-tab-localidades' && !espLocalidadesCarregadas) carregarEspLocalidadesDetalhe();
+  const aba = Object.keys(ESP_ABAS).find(chave => ESP_ABAS[chave] === id);
+  history.replaceState(null, '', '#' + aba);
+  if (id === ESP_ABAS.visitas && !espVisitasCarregadas) carregarEspVisitas();
+  if (id === ESP_ABAS.animais && !espAnimaisCarregados) carregarEspAnimais();
+  if (id === ESP_ABAS.doentes && !espDoentesCarregados) carregarEspDoentes();
+  if (id === ESP_ABAS.estoque) carregarEspEstoque();
+  if (id === ESP_ABAS.localidades && !espLocalidadesCarregadas) carregarEspLocalidadesDetalhe();
 }
 async function carregarEspAnimais() {
   try {
@@ -572,7 +577,17 @@ function renderEspDoentes(rows, total) {
       ? `<a href="${ficha}#entrega-${Number(r.id_ultima_entrega)}">${dataEntrega}</a>
          <div class="muted">${fmtNum(r.ultima_entrega_quantidade)} cápsulas · ${escapeHtml(r.ultima_entrega_fonte || 'Fonte não informada')}</div>`
       : 'Sem entrega registrada';
-    const receita = Number(r.receitas_pendentes) ? 'Pendente' : Number(r.receitas) ? 'Registrada' : 'Sem receita';
+    const pendencias = r.pendencias_receita || [];
+    const receita = Number(r.receitas) ? 'Receitas' : 'Sem receita';
+    const med = ['em_tratamento', 'aguardando'].includes(r.situacao_medicacao);
+    const previstas = Number(r.capsulas_receitadas || 0);
+    const entregues = Number(r.capsulas_entregues || 0);
+    const acompanhamento = med && previstas
+      ? `<div class="muted">${fmtNum(entregues)} de ${fmtNum(previstas)} cápsulas entregues · Faltam ${fmtNum(r.capsulas_restantes)}</div>`
+      : med && pendencias.length ? '<div class="muted">Quantidade a definir</div>' : '';
+    const proxima = r.proxima_entrega
+      ? `<div>Próxima entrega prevista · <strong>${fmtDate(r.proxima_entrega)}</strong></div>`
+      : med && (Number(r.capsulas_restantes) || pendencias.length) ? '<div class="muted">Próxima entrega sem previsão</div>' : '';
     return `<tr>
       <td data-sort-value="${escapeHtml(r.nome || '')}"><a href="${ficha}"><strong>${escapeHtml(r.nome || 'Sem nome')}</strong></a>
         <div class="muted">${escapeHtml(r.especie || '')}${r.data_notificacao ? ' · Notif. ' + fmtDate(r.data_notificacao) : ''}</div></td>
@@ -581,11 +596,14 @@ function renderEspDoentes(rows, total) {
       <td data-sort-value="${escapeHtml(r.status || '')}"><span class="esporo-tag ${statusDoenteClass(r.status)}">${escapeHtml(r.status || '—')}</span>
         ${r.bloqueio ? `<div class="muted">Bloqueio · ${escapeHtml(r.bloqueio)}</div>` : ''}</td>
       <td data-sort-value="${escapeHtml(r.ultima_receita || '')}"><a href="${ficha}#receitas">${receita}</a>
-        ${r.ultima_receita ? `<div class="muted">${fmtDate(r.ultima_receita)}</div>` : ''}</td>
+        ${r.ultima_receita ? `<span class="muted"> · ${fmtDate(r.ultima_receita)}</span>` : ''}
+        ${pendencias.map(texto => `<div><span class="esporo-receita-pendente">${escapeHtml(texto)}</span></div>`).join('')}
+        ${acompanhamento}${proxima}</td>
       <td data-sort-value="${escapeHtml(r.ultima_entrega || '')}">${entrega}
         ${Number(r.entregas_zoomed_pendentes) ? '<div class="muted">Baixa pendente</div>' : ''}</td>
       <td><div class="esporo-doente-actions"><a class="btn btn-outline btn-sm" href="${ficha}">Abrir</a>
       ${Number(r.anexos) ? `<a class="btn btn-ghost btn-sm" href="${ficha}#anexos">Anexos (${fmtNum(r.anexos)})</a>` : ''}
+      <a class="btn btn-outline btn-sm" href="${ficha}/mapa-bloqueio" target="_blank" rel="noopener">Gerar mapa do bloqueio</a>
       {% if pode_operar %}<button class="btn btn-ghost btn-sm" type="button" data-id="${Number(r.id_animal_doente)}" data-nome="${escapeHtml(r.nome || '')}" data-tutor="${escapeHtml(r.tutor || '')}" onclick="apagarEspDoente(this)">Apagar</button>{% endif %}
       </div></td>
     </tr>`;
@@ -743,6 +761,30 @@ async function carregarEspLocalidadesDetalhe() {
     toast(e.message, 'error');
   }
 }
+function acoesEspVisita(id) {
+  return `<div class="esporo-doente-actions">
+    <a class="btn btn-outline btn-sm" href="/esporotricose/visitas/${encodeURIComponent(id)}/detalhes">Ver detalhes</a>
+    {% if pode_operar %}<button class="btn btn-ghost btn-sm" type="button" data-id="${escapeHtml(id)}" onclick="editarVisita(this.dataset.id)" aria-label="Editar visita"><img src="/static/icons/editar.svg" alt="" class="icon-svg"></button>{% endif %}
+    {% if is_admin %}<button class="btn btn-ghost btn-sm" type="button" data-id="${escapeHtml(id)}" onclick="apagarEspVisita(this)">Apagar visita</button>{% endif %}
+  </div>`;
+}
+
+async function apagarEspVisita(botao) {
+  if (!confirm('Apagar esta visita e seus registros de campo do VSATT? O envio continuará no Kobo.')) return;
+  botao.disabled = true;
+  try {
+    await apiDelete('/api/esporotricose/visitas/' + encodeURIComponent(botao.dataset.id));
+    espAnimaisCarregados = false;
+    espLocalidadesCarregadas = false;
+    await carregarEspVisitas();
+    toast('Visita apagada.', 'success');
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    botao.disabled = false;
+  }
+}
+
 function renderEspVisitas(rows, total) {
   espVisitasRowsById = new Map(rows.map(r => [String(r.id_visita), r]));
   document.getElementById('esp-visitas-body').innerHTML = rows.length ? rows.map(r => `
@@ -760,7 +802,7 @@ function renderEspVisitas(rows, total) {
       <td data-sort-value="${Number(r.animais || 0)}"><strong>${fmtNum(r.animais)}</strong></td>
       <td data-sort-value="${escapeHtml(r.deseja_cadastrar_animal || '')}">${escapeHtml(r.deseja_cadastrar_animal || '-')}</td>
       <td data-sort-value="${escapeHtml(r.acs || '')}">${escapeHtml(r.acs || (r.acs_presente === 0 ? 'Não' : r.acs_presente === 1 ? 'Sim (nome não informado)' : '-'))}</td>
-      <td><a class="btn btn-outline btn-sm" href="/esporotricose/visitas/${encodeURIComponent(r.id_visita)}/detalhes">Ver detalhes</a> <button class="btn btn-ghost btn-sm" type="button" onclick="editarVisita('${escapeHtml(r.id_visita)}')"><img src="/static/icons/editar.svg" alt="" class="icon-svg"></button></td>
+      <td>${acoesEspVisita(r.id_visita)}</td>
     </tr>
   `).join('') : '<tr><td colspan="14" class="empty-inline">Nenhuma visita encontrada.</td></tr>';
   document.getElementById('esp-visitas-info').textContent = `${fmtNum(total)} visita(s) · ${fmtNum(rows.length)} exibida(s)`;
@@ -957,7 +999,7 @@ function cancelarVisita(id) {
   cells[8].textContent = original.telefone;
   cells[9].textContent = original.visita;
   cells[11].textContent = original.deseja_cadastrar_animal;
-  cells[13].innerHTML = `<button class="btn btn-ghost btn-sm" type="button" onclick="editarVisita('${id}')"><img src="/static/icons/editar.svg" alt="" class="icon-svg"></button>`;
+  cells[13].innerHTML = acoesEspVisita(id);
   delete tr.dataset.original;
 }
 
@@ -1097,20 +1139,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const acs = document.getElementById('vis-acs');
     Array.from(acs.options).forEach(opt => { opt.selected = false; });
     espVisitasCarregadas = false;
-    openEspTab('esp-tab-visitas', document.querySelector('#esp-visitas-tabs [onclick*="esp-tab-visitas"]'));
+    openEspTab(ESP_ABAS.visitas);
   });
   const hash = window.location.hash.slice(1);
-  const abas = {visitas:'visitas', animais:'animais', localidades:'localidades', doentes:'doentes', estoque:'doentes-estoque'};
-  const id = 'esp-tab-' + (Object.hasOwn(abas, hash) ? abas[hash] : 'visitas');
-  const botao = document.querySelector(`.esporo-subtabs [onclick*="'${id}'"]`);
-  if (hash === 'doentes' || hash === 'estoque') {
-    document.querySelector('[data-esp-main="visitas"]').classList.remove('active');
-    document.querySelector('[data-esp-main="doentes"]').classList.add('active');
-    document.getElementById('esp-visitas-tabs').style.display = 'none';
-    document.getElementById('esp-doentes-tabs').style.display = 'flex';
-    document.getElementById('esp-tab-visitas').classList.remove('active');
-  }
-  openEspTab(id, botao);
+  openEspTab(Object.hasOwn(ESP_ABAS, hash) ? ESP_ABAS[hash] : ESP_ABAS.visitas);
 });
 </script>
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('static', filename='js/esporotricose_estoque.js') }}?v={{ APP_VERSION }}"></script>

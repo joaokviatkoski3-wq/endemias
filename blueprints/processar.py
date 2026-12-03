@@ -530,8 +530,11 @@ def _kobo_existing_uuids(tipo, records):
             uuids,
         ).fetchall()
         encontrados = {row[0] for row in rows}
-        if tipo == "LIRAA" and db_core.table_exists(conn,"liraa_visitas_excluidas"):
-            encontrados.update(r[0] for r in conn.execute(f"SELECT kobo_uuid FROM liraa_visitas_excluidas WHERE kobo_uuid IN ({placeholders})", uuids))
+        tabela_excluidas = kobo_api.TABELAS_VISITAS_EXCLUIDAS.get(tipo)
+        if tabela_excluidas and db_core.table_exists(conn, tabela_excluidas):
+            encontrados.update(r[0] for r in conn.execute(
+                f"SELECT kobo_uuid FROM {tabela_excluidas} WHERE kobo_uuid IN ({placeholders})", uuids,
+            ))
         return encontrados
     except Exception:
         return set()
