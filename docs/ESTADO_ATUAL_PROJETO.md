@@ -5,6 +5,13 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.40.3**, release `cec4be0`, ativa desde 03/12/2026. A migração `0059`
+  habilitou o limite de 150 cápsulas para a compensação Município → SESA.
+  A ficha oferece a compensação em novas entregas SESA. O extrato registra
+  os ajustes por fonte, e a auditoria registra o responsável. A tela
+  publicada confirmou 150 restantes e 870 saídas municipais históricas.
+  A ativação preservou 118 tabelas. Relatório em
+  `C:/ProgramData/EndemiasWeb/ativacao-esporo2403-resultado.json`.
 - **2.40.2**, release `7697cf1`, ativa desde 03/12/2026. É possível editar
   a data, a quantidade, a fonte e a baixa ZooMed de entregas históricas e
   confirmadas na ficha do animal. A edição registra auditoria e respeita
