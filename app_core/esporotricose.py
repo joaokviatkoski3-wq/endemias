@@ -480,6 +480,7 @@ def ensure_schema(conn):
     _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "estoque_novo", "INTEGER NOT NULL DEFAULT 0 CHECK (estoque_novo IN (0,1))")
     _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "baixa_confirmada_por", "TEXT")
     _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "baixa_confirmada_em", "TEXT")
+    _ensure_column(conn, DOENTES_ENTREGAS_TABLE, "registrado_por", "TEXT")
     _ensure_column(conn, VISITAS_TABLE, "acs_presente", "INTEGER CHECK(acs_presente IN (0,1))")
     _ensure_column(conn, VISITAS_TABLE, "acs_nome", "TEXT")
     conn.execute(f"UPDATE {DOENTES_ENTREGAS_TABLE} SET fonte_medicacao='SESA' WHERE fonte_medicacao='Zoomed'")
@@ -2391,7 +2392,7 @@ def _validar_entrega_editavel(conn, entrega):
         raise ValidationError("Entrega já conferida no ZooMed. A correção exige conciliação do registro oficial.")
 
 
-def salvar_entrega_doente(target, id_receita, dados, *, exigir_abertura=False):
+def salvar_entrega_doente(target, id_receita, dados, *, registrado_por=None, exigir_abertura=False):
     conn = db_core.connect(target)
     try:
         ensure_schema(conn)
@@ -2419,9 +2420,11 @@ def salvar_entrega_doente(target, id_receita, dados, *, exigir_abertura=False):
         id_entrega = db_core.insert_and_get_id(
             conn,
             """INSERT INTO esporotricose_doentes_entregas
-               (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao, observacoes, criado_em, estoque_novo)
-               VALUES (?,?,?,?,?,?,?,?)""",
-            (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao, _text(dados.get("observacoes")), agora, int(aberto)),
+               (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao, observacoes,
+                criado_em, estoque_novo, registrado_por)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao,
+             _text(dados.get("observacoes")), agora, int(aberto), registrado_por),
             "id_entrega",
         )
         conn.execute(

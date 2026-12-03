@@ -59,7 +59,7 @@ def resumo(target):
 
         pendentes = [db.serialize_row(row) for row in conn.execute(
             """SELECT e.id_entrega, e.data_entrega AS data, e.fonte_medicacao AS fonte,
-                      e.quantidade, d.id_animal_doente, d.nome AS animal
+                      e.quantidade, e.registrado_por, d.id_animal_doente, d.nome AS animal
                  FROM esporotricose_doentes_entregas e
                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
                  JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
@@ -81,11 +81,12 @@ def extrato(target, fonte):
             raise core.ValidationError("O estoque aguarda a abertura conferida.")
         movimentos = [db.serialize_row(row) for row in conn.execute(
             """SELECT data, quantidade, origem AS referencia, 'Entrada' AS tipo,
-                      NULL AS baixa_zoomed, NULL AS id_animal_doente, NULL AS id_entrega
+                      NULL AS baixa_zoomed, NULL AS id_animal_doente, NULL AS id_entrega,
+                      NULL AS registrado_por
                  FROM esporotricose_estoque_medicacao WHERE fonte_medicacao=? AND tipo='Entrada'
                 UNION ALL
                SELECT e.data_entrega, e.quantidade, d.nome, 'Saída',
-                      e.baixa_zoomed, d.id_animal_doente, e.id_entrega
+                      e.baixa_zoomed, d.id_animal_doente, e.id_entrega, e.registrado_por
                  FROM esporotricose_doentes_entregas e
                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
                  JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
@@ -95,7 +96,7 @@ def extrato(target, fonte):
         )]
         historico = [db.serialize_row(row) for row in conn.execute(
             """SELECT e.data_entrega AS data, e.quantidade, d.nome AS animal, d.id_animal_doente,
-                      e.id_entrega, e.baixa_zoomed
+                      e.id_entrega, e.baixa_zoomed, e.registrado_por
                  FROM esporotricose_doentes_entregas e
                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
                  JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
@@ -132,6 +133,7 @@ def listar_saidas(target, *, fonte="", recorte="", pagina=1):
         registros = [db.serialize_row(row) for row in conn.execute(
             f"""SELECT e.id_entrega, e.data_entrega AS data, e.quantidade,
                        e.fonte_medicacao AS fonte, e.estoque_novo, e.baixa_zoomed,
+                       e.registrado_por, e.baixa_confirmada_por,
                        d.nome AS animal, d.id_animal_doente
                   FROM esporotricose_doentes_entregas e
                   JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita

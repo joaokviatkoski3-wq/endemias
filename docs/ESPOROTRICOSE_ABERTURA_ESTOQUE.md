@@ -34,6 +34,15 @@ sem entrega registrada entre 67. O extrato municipal reúne 870 cápsulas
 do ZooMed e 120 do VSATT. A tela publicada confirmou o histórico de
 1.900 cápsulas da SESA, fila vazia e saldo de abertura preservado.
 
+Em 03/12/2026, a comparação das 91 linhas do ZooMed com o extrato
+publicado por fonte, data e quantidade encontrou uma diferença de ano
+em uma entrega de 30 cápsulas da SESA. O ZooMed exibe 13/03/2025. A
+data de 13/03/2026 no VSATT já havia sido confirmada pelo operador em
+[18/11/2026](CONCILIACAO_ZOOMED_20261118.md). As outras 90 linhas
+coincidiram nesse recorte. O VSATT manteve quatro entregas municipais
+exclusivamente locais, com 120 cápsulas. Não havia saídas novas ou
+baixas pendentes. Os saldos exibidos eram 260 da SESA e 270 do Município.
+
 ## Organização da 2.40.0
 
 Doentes abre diretamente na lista. Estoque tem uma aba própria. A lista
@@ -48,6 +57,15 @@ Administradores podem apagar visitas sem vínculo com ficha clínica.
 A migração 0057 guarda uma cópia da visita e dos registros de campo com
 o responsável pela exclusão. A importação ignora o UUID de uma visita
 apagada. O envio original permanece no Kobo.
+
+## Autoria das saídas na 2.40.1
+
+Nas novas saídas, **Registrado por** identifica a conta do VSATT que
+lançou a entrega. A coluna **Situação** mostra quem confirmou a baixa no
+VSATT após o lançamento no ZooMed. Entregas anteriores sem autoria
+preservada aparecem como **Sem autoria registrada**. O campo
+**Responsável pela Entrega** do ZooMed identifica o responsável informado
+no relatório daquele sistema.
 
 ## Referência do corte
 

@@ -122,7 +122,7 @@ def page():
     )
 
 
-def _usuario_baixa():
+def _identificar_operador():
     usuario = bh.usuario_atual() or {}
     nome = usuario.get("nome") or usuario.get("usuario")
     return f"{nome} (#{usuario['id_usuario']})"
@@ -511,7 +511,7 @@ def api_criar_movimento_estoque():
 @nivel_min("operador")
 def api_confirmar_baixa(id_entrega):
     try:
-        resultado = estoque_core.confirmar_baixa(bh.db_target(), id_entrega, _usuario_baixa())
+        resultado = estoque_core.confirmar_baixa(bh.db_target(), id_entrega, _identificar_operador())
     except esporotricose_core.ValidationError as exc:
         return jsonify({"erro": str(exc)}), 400
     return jsonify({"ok": True, **resultado})
@@ -600,7 +600,8 @@ def api_atualizar_receita_doente(id_receita):
 def api_salvar_entrega_doente(id_receita):
     try:
         id_entrega = esporotricose_core.salvar_entrega_doente(
-            bh.db_target(), id_receita, request.json or {}, exigir_abertura=True,
+            bh.db_target(), id_receita, request.json or {},
+            registrado_por=_identificar_operador(), exigir_abertura=True,
         )
     except esporotricose_core.ValidationError as exc:
         return jsonify({"erro": str(exc)}), 400

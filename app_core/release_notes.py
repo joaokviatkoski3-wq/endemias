@@ -4,6 +4,13 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.40.1": {
+        "areas": ("ambiental",),
+        "titulo": "Autoria das saídas de medicação",
+        "mudancas": [
+            "Em Estoque, consulte quem registrou cada nova saída e quem confirmou a baixa no VSATT.",
+        ],
+    },
     "2.40.0": {
         "areas": ("ambiental",),
         "titulo": "Estoque, doentes e receitas da Esporotricose",

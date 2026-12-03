@@ -184,8 +184,48 @@ class EsporotricosePermissoesTests(unittest.TestCase):
         self.assertEqual([linha["nome"] for linha in dados["registros"]], ["Felino no período"])
         csv = client.get("/esporotricose/doentes/casos.csv" + filtro).data.decode("utf-8-sig")
         self.assertIn("Felino no período", csv)
-        self.assertNotIn("Canino no período", csv)
         self.assertNotIn("Felino anterior", csv)
+        self.assertNotIn("Canino no período", csv)
+
+    def test_saida_identifica_o_usuario_logado_e_quem_confirmou_a_baixa(self):
+        from contextlib import closing
+        from app_core import db
+
+        target = str(self.db_path)
+        animal = esporotricose_core.salvar_doente(target, {"nome": "Gato", "tutor": "Tutor"})
+        receita = esporotricose_core.salvar_receita_doente(target, animal, {"capsulas_total": 60})
+        esporotricose_core.salvar_entrega_doente(target, receita, {"quantidade": 10})
+        with closing(db.connect(target)) as conn, conn:
+            conn.executemany(
+                "INSERT INTO esporotricose_estoque_abertura VALUES (?, ?, ?, ?, ?, ?)",
+                [(fonte, 260, "2026-12-02T10:00:00-03:00", "Teste", "ref", "plano")
+                 for fonte in ("SESA", "Município")],
+            )
+
+        operador = self._client_logado(2)
+        admin = self._client_logado(4)
+        estoque_url = "/api/esporotricose/doentes/estoque"
+        criada = operador.post(f"/api/esporotricose/doentes/receitas/{receita}/entregas", json={
+            "quantidade": 30, "data_entrega": "2026-12-03", "fonte_medicacao": "SESA",
+            "registrado_por": "Autor informado pelo formulário",
+        })
+        self.assertEqual(criada.status_code, 201)
+        id_entrega = criada.get_json()["id_entrega"]
+        pendente = admin.get(estoque_url).get_json()["pendentes"][0]
+        self.assertEqual(pendente["registrado_por"], "Usuário operador (#2)")
+
+        atualizada = admin.put(f"/api/esporotricose/doentes/entregas/{id_entrega}", json={
+            "quantidade": 25, "registrado_por": "Autor alterado",
+        })
+        self.assertEqual(atualizada.status_code, 200)
+        baixa = admin.post(f"{estoque_url}/entregas/{id_entrega}/confirmar", json={})
+        self.assertEqual(baixa.status_code, 200)
+        atual, historica = admin.get(estoque_url + "/saidas").get_json()["registros"]
+        self.assertEqual(atual["registrado_por"], "Usuário operador (#2)")
+        self.assertEqual(atual["baixa_confirmada_por"], "Usuário superadministrador (#4)")
+        self.assertIsNone(historica["registrado_por"])
+        extrato = admin.get(estoque_url + "/extrato?fonte=SESA").get_json()
+        self.assertEqual(extrato["movimentos"][0]["registrado_por"], atual["registrado_por"])
 
     def test_operador_exclui_somente_entrega_e_recebe_404_ao_repetir(self):
         animal = esporotricose_core.salvar_doente(str(self.db_path), {
