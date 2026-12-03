@@ -5,6 +5,12 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.40.1**, release `2294d7a`, ativa desde 03/12/2026. A coluna Receita
+  e medicação mostra o saldo e a previsão de cada receita. A ficha permite
+  confirmar e reabrir a baixa ZooMed das entregas do estoque atual. A
+  migração `0058` adicionou a autoria para novos lançamentos. A ativação
+  validou o backup, comparou 118 tabelas e restabeleceu o Kobo. Relatório
+  em `C:/ProgramData/EndemiasWeb/ativacao-esporo2401-resultado.json`.
 - **2.40.0**, release `0916bbb`, ativa desde 03/12/2026. Visitas, Doentes
   e Estoque são abas principais da Esporotricose no Ambiental. A lista de
   doentes traz mapa de bloqueio, saldo da receita e previsão de entrega.
