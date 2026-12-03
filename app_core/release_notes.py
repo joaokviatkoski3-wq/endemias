@@ -4,6 +4,13 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.40.2": {
+        "areas": ("ambiental",),
+        "titulo": "Edição das entregas da Esporotricose",
+        "mudancas": [
+            "Na ficha do animal, use Editar entrega para corrigir data, cápsulas, fonte e baixa ZooMed, inclusive no histórico.",
+        ],
+    },
     "2.40.1": {
         "areas": ("ambiental",),
         "titulo": "Autoria das saídas de medicação",

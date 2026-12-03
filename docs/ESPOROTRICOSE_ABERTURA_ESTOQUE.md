@@ -78,6 +78,15 @@ data, o total entregue, o saldo individual e a previsão quando houver.
 Receitas totalmente atendidas aparecem como **Entrega completa**. O link
 leva à receita correspondente na ficha.
 
+## Edição na 2.40.2
+
+Em **Receitas e entregas**, o botão **Editar entrega** corrige data,
+quantidade, fonte e situação da baixa, inclusive após confirmação ou em
+entregas históricas. A auditoria guarda o operador e os valores anteriores
+e novos. A classificação da entrega na abertura do estoque permanece. As
+entregas históricas seguem no extrato. As alterações físicas nas entregas do
+estoque atual recalculam o saldo pela própria entrega.
+
 ## Referência do corte
 
 | Fonte | Contagem física informada | Entregas consultadas | Cápsulas entregues no ZooMed |

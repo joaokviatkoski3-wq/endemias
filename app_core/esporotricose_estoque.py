@@ -189,7 +189,6 @@ def confirmar_baixa(target, id_entrega, usuario):
 def alterar_baixa(target, id_entrega, baixa, usuario):
     if baixa not in ("Sim", "Não"):
         raise core.ValidationError("Selecione baixa confirmada ou pendente.")
-    agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with closing(_abrir_conexao(target)) as conn, conn:
         core._travar_escrita_entrega(conn)
         if not core.estoque_aberto(conn):
@@ -204,7 +203,7 @@ def alterar_baixa(target, id_entrega, baixa, usuario):
         if entrega["baixa_zoomed"] == baixa:
             return {**dict(entrega), "alterada_agora": False}
 
-        confirmador, confirmada_em = (usuario, agora) if baixa == "Sim" else (None, None)
+        confirmador, confirmada_em = core._confirmacao_baixa(entrega, baixa, usuario)
         conn.execute(
             """UPDATE esporotricose_doentes_entregas
                   SET baixa_zoomed=?, baixa_confirmada_por=?, baixa_confirmada_em=?

@@ -631,8 +631,11 @@ def api_salvar_entrega_doente(id_receita):
 @nivel_min("operador")
 def api_excluir_entrega_doente(id_entrega):
     if request.method == "PUT":
+        dados = request.get_json(silent=True)
+        if not isinstance(dados, dict) or not dados:
+            return jsonify({"erro": "Informe os dados da entrega."}), 400
         try:
-            esporotricose_core.atualizar_entrega_doente(bh.db_target(), id_entrega, request.json or {})
+            esporotricose_core.atualizar_entrega_doente(bh.db_target(), id_entrega, dados, usuario=_identificar_operador())
         except esporotricose_core.ValidationError as exc:
             return jsonify({"erro": str(exc)}), 400
         return jsonify({"ok": True})

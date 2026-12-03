@@ -4,12 +4,14 @@ import math
 import re
 import unicodedata
 from difflib import SequenceMatcher
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
+from flask import has_request_context
 
 from app_core import agentes as agentes_db
 from app_core import acs as acs_core
+from app_core import audit
 from app_core import db as db_core
 from app_core import normalizadores
 from app_core import visitas as visitas_core
@@ -2389,9 +2391,9 @@ def _validar_saida_periodo(conn, fonte, data_entrega, quantidade):
         raise ValidationError("A quantidade de cápsulas excede o limite permitido.")
 
 
-def _validar_entrega_editavel(conn, entrega):
+def _validar_exclusao_entrega(conn, entrega):
     if estoque_aberto(conn) and (not entrega["estoque_novo"] or entrega["baixa_zoomed"] == "Sim"):
-        raise ValidationError("Entrega já conferida no ZooMed. A correção exige conciliação do registro oficial.")
+        raise ValidationError("A exclusão de entrega histórica ou confirmada no ZooMed não está disponível.")
 
 
 def salvar_entrega_doente(target, id_receita, dados, *, registrado_por=None, exigir_abertura=False):
@@ -2439,7 +2441,35 @@ def salvar_entrega_doente(target, id_receita, dados, *, registrado_por=None, exi
         conn.close()
 
 
-def atualizar_entrega_doente(target, id_entrega, dados):
+def _baixa_edicao_entrega(conn, row, dados, fonte, dia):
+    valor = dados.get("baixa_zoomed", row["baixa_zoomed"])
+    if not estoque_aberto(conn):
+        return _baixa_zoomed_entrega(valor, fonte, dia)
+    baixa = _normalizar_baixa_zoomed(valor)
+    if not baixa:
+        raise ValidationError("Selecione a situação da baixa ZooMed.")
+    if baixa == BAIXA_ZOOMED_DISPENSADA:
+        if row["estoque_novo"]:
+            raise ValidationError("Selecione baixa confirmada ou pendente para uma entrega do estoque atual.")
+        _baixa_zoomed_entrega(baixa, fonte, dia)
+    return baixa
+
+
+def _confirmacao_baixa(entrega, baixa, usuario):
+    if baixa == entrega["baixa_zoomed"]:
+        return entrega["baixa_confirmada_por"], entrega["baixa_confirmada_em"]
+    if baixa == "Sim":
+        return usuario, datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return None, None
+
+
+def _dados_auditoria_entrega(row):
+    return {"data_entrega": _date(row["data_entrega"]), "quantidade": row["quantidade"],
+            "origem": row["fonte_medicacao"], "status_baixa": row["baixa_zoomed"],
+            "confirmacao": {"usuario": row["baixa_confirmada_por"], "data": row["baixa_confirmada_em"]}}
+
+
+def atualizar_entrega_doente(target, id_entrega, dados, *, usuario=None):
     conn = db_core.connect(target)
     try:
         ensure_schema(conn)
@@ -2453,35 +2483,45 @@ def atualizar_entrega_doente(target, id_entrega, dados):
         ).fetchone()
         if not row:
             raise ValidationError("Entrega não encontrada.")
-        _validar_entrega_editavel(conn, row)
-        quantidade = _int(dados.get("quantidade"))
+        quantidade = _int(dados.get("quantidade", row["quantidade"]))
         if not quantidade or quantidade <= 0:
             raise ValidationError("Informe a quantidade de cápsulas.")
+        if quantidade > 2_147_483_647:
+            raise ValidationError("A quantidade de cápsulas excede o limite permitido.")
         fonte_medicacao = _fonte_medicacao(dados.get("fonte_medicacao", row['fonte_medicacao']))
-        data_entrega = _date(dados.get('data_entrega', row['data_entrega']))
+        data_informada = dados.get("data_entrega", row["data_entrega"])
+        data_entrega = _date(data_informada)
+        if _text(data_informada) and not data_entrega:
+            raise ValidationError("Informe uma data de entrega válida.")
         dia_regra = data_entrega or str(row['criado_em'] or '')[:10] or None
         if row["estoque_novo"]:
             _validar_saida_periodo(conn, fonte_medicacao, data_entrega, quantidade)
-        baixa_zoomed = row["baixa_zoomed"] if row["estoque_novo"] else _baixa_zoomed_entrega(
-            dados.get("baixa_zoomed", row["baixa_zoomed"]), fonte_medicacao, dia_regra,
-        )
+        baixa_zoomed = _baixa_edicao_entrega(conn, row, dados, fonte_medicacao, dia_regra)
+        confirmador, confirmada_em = _confirmacao_baixa(row, baixa_zoomed, usuario)
+        observacoes = _text(dados["observacoes"]) if "observacoes" in dados else row["observacoes"]
+        antes = _dados_auditoria_entrega(row)
+        depois = _dados_auditoria_entrega({
+            "data_entrega": data_entrega, "quantidade": quantidade, "fonte_medicacao": fonte_medicacao,
+            "baixa_zoomed": baixa_zoomed, "baixa_confirmada_por": confirmador, "baixa_confirmada_em": confirmada_em,
+        })
+        mudou_observacoes = observacoes != row["observacoes"]
+        if antes == depois and not mudou_observacoes:
+            return
         conn.execute(
             """UPDATE esporotricose_doentes_entregas
-                  SET quantidade=?, data_entrega=?, baixa_zoomed=?, fonte_medicacao=?, observacoes=?
+                  SET quantidade=?, data_entrega=?, baixa_zoomed=?, fonte_medicacao=?, observacoes=?,
+                      baixa_confirmada_por=?, baixa_confirmada_em=?
                 WHERE id_entrega=?""",
-            (
-                quantidade,
-                data_entrega,
-                baixa_zoomed,
-                fonte_medicacao,
-                _text(dados.get("observacoes", row["observacoes"])),
-                id_entrega,
-            ),
+            (quantidade, data_entrega, baixa_zoomed, fonte_medicacao, observacoes, confirmador, confirmada_em, id_entrega),
         )
         conn.execute(
             "UPDATE esporotricose_doentes_animais SET atualizado_em=? WHERE id_animal_doente=?",
             (datetime.now().isoformat(timespec="seconds"), row["id_animal_doente"]),
         )
+        if has_request_context():
+            audit.registrar_evento(None, "esporotricose_entrega_editada", entidade="esporotricose_entrega",
+                                  entidade_id=id_entrega, conn=conn,
+                                  detalhes={"antes": antes, "depois": depois, "nota_alterada": mudou_observacoes})
         conn.commit()
     finally:
         conn.close()
@@ -2581,7 +2621,7 @@ def excluir_entrega_doente(target, id_entrega):
         ).fetchone()
         if not entrega:
             raise ValidationError("Entrega não encontrada.")
-        _validar_entrega_editavel(conn, entrega)
+        _validar_exclusao_entrega(conn, entrega)
         excluida = conn.execute(
             "DELETE FROM esporotricose_doentes_entregas WHERE id_entrega=?", (id_entrega,)
         )

@@ -26,7 +26,11 @@
 .zoomed-badge.nao{background:rgba(239,68,68,.15);color:#b91c1c;}
 .zoomed-badge.pendente{background:rgba(245,158,11,.18);color:#92400e;}
 .zoomed-badge.dispensada{background:var(--surface2);color:var(--text2);border:1px solid var(--border);}
-.doe-entrega-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border:1px solid var(--border);border-radius:10px;}
+.doe-entrega-detalhes[open]{flex-basis:100%;}
+.doe-entrega-detalhes summary{list-style:none;width:max-content;cursor:pointer;}
+.doe-entrega-detalhes summary::-webkit-details-marker{display:none;}
+.doe-entrega-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:8px;margin-top:6px;border:1px solid var(--border);border-radius:10px;}
+.doe-entrega-edit label{display:grid;gap:4px;}
 .doe-status{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:900;}
 .doe-status.status-tratamento{background:rgba(14,165,233,.14);color:#0369a1;}
 .doe-status.status-docs{background:rgba(245,158,11,.18);color:#92400e;}
@@ -231,13 +235,24 @@ function render(){
                   onclick="alterarBaixa(${e.id_entrega}, ${e.baixa_zoomed !== 'Sim'}, this)">
             ${e.baixa_zoomed === 'Sim' ? 'Reabrir baixa ZooMed' : 'Confirmar baixa ZooMed'}
           </button>` : ''}
-        ${podeOperar && e.estoque_novo && e.baixa_zoomed !== 'Sim' ? `<span class="doe-entrega-edit">
-          <input type="date" id="ent-edit-data-${e.id_entrega}" aria-label="Data da entrega" value="${esc(e.data_entrega || '')}" style="max-width:140px;">
-          <input type="number" min="1" id="ent-edit-qtd-${e.id_entrega}" aria-label="Cápsulas entregues" value="${esc(e.quantidade || '')}" style="max-width:78px;">
-          <select id="ent-edit-fonte-${e.id_entrega}" aria-label="Fonte do itraconazol"><option value="SESA" ${e.fonte_medicacao !== 'Município' ? 'selected' : ''}>SESA</option><option value="Município" ${e.fonte_medicacao === 'Município' ? 'selected' : ''}>Município</option></select>
-          <button class="btn btn-sm" type="button" onclick="atualizarEntrega(${e.id_entrega})">Salvar</button>
-          <button class="btn btn-outline btn-sm" type="button" onclick="excluirEntrega(${e.id_entrega}, this)" aria-label="Apagar entrega de ${num(e.quantidade)} cápsulas">Apagar entrega</button>
-        </span>` : ''}
+        ${podeOperar ? `<details class="doe-entrega-detalhes">
+          <summary class="btn btn-outline btn-sm">Editar entrega</summary>
+          <form class="doe-entrega-edit" onsubmit="event.preventDefault(); atualizarEntrega(${e.id_entrega}, this)">
+            <label>Data da entrega<input type="date" name="data_entrega" value="${esc(e.data_entrega || '')}" ${e.estoque_novo ? 'required' : ''}></label>
+            <label>Cápsulas entregues<input type="number" min="1" max="2147483647" name="quantidade" value="${esc(e.quantidade || '')}" required></label>
+            <label>Fonte do itraconazol<select name="fonte_medicacao">
+              <option value="SESA" ${e.fonte_medicacao !== 'Município' ? 'selected' : ''}>SESA</option>
+              <option value="Município" ${e.fonte_medicacao === 'Município' ? 'selected' : ''}>Município</option>
+            </select></label>
+            <label>Baixa ZooMed<select name="baixa_zoomed">
+              <option value="Não" ${e.baixa_zoomed === 'Não' ? 'selected' : ''}>Pendente</option>
+              <option value="Sim" ${e.baixa_zoomed === 'Sim' ? 'selected' : ''}>Confirmada</option>
+              ${!e.estoque_novo ? `<option value="Não se aplica" ${e.baixa_zoomed === 'Não se aplica' ? 'selected' : ''}>Não se aplica</option>` : ''}
+            </select></label>
+            <button class="btn btn-primary btn-sm" type="submit">Salvar entrega</button>
+            ${e.estoque_novo && e.baixa_zoomed !== 'Sim' ? `<button class="btn btn-outline btn-sm" type="button" onclick="excluirEntrega(${e.id_entrega}, this)" aria-label="Apagar entrega de ${num(e.quantidade)} cápsulas">Apagar entrega</button>` : ''}
+          </form>
+        </details>` : ''}
         </div>
       `).join('') || '<span class="muted">Sem entregas cadastradas.</span>'}</div>
       ${animal.estoque_aberto ? `<div class="doe-form-grid" style="margin-top:8px;">
@@ -354,22 +369,31 @@ async function salvarEntrega(idReceita, botao){
   } catch(e){ toast(e.message, 'error'); }
   finally { botao.disabled = false; }
 }
-async function atualizarEntrega(idEntrega){
+async function atualizarEntrega(idEntrega, formulario){
+  const dados = {};
+  for (const [campo, valor] of new FormData(formulario)) {
+    const controle = formulario.elements.namedItem(campo);
+    const anterior = controle instanceof HTMLSelectElement
+      ? Array.from(controle.options).find(opcao => opcao.defaultSelected)?.value
+      : controle.defaultValue;
+    if (valor !== anterior) dados[campo] = valor;
+  }
+  if (!Object.keys(dados).length) return toast('Nenhuma alteração para salvar.');
+  const botao = formulario.querySelector('[type="submit"]');
+  botao.disabled = true;
   try {
     const resp = await fetch(`/api/esporotricose/doentes/entregas/${idEntrega}`, {
       method: 'PUT',
       headers: {'Content-Type':'application/json', 'X-CSRFToken':getCsrf()},
-      body: JSON.stringify({
-        data_entrega: val(`ent-edit-data-${idEntrega}`),
-        quantidade: val(`ent-edit-qtd-${idEntrega}`),
-        fonte_medicacao: val(`ent-edit-fonte-${idEntrega}`)
-      })
+      body: JSON.stringify(dados)
     });
     const data = await resp.json().catch(() => ({}));
     if(!resp.ok) throw new Error(data.erro || 'Erro ao atualizar entrega.');
     await recarregar();
+    document.querySelector(`#entrega-${idEntrega} .doe-entrega-detalhes summary`)?.focus({preventScroll:true});
     toast('Entrega atualizada.', 'success');
   } catch(e){ toast(e.message, 'error'); }
+  finally { botao.disabled = false; }
 }
 async function alterarBaixa(idEntrega, confirmar, botao){
   const mensagem = confirmar ? 'Você já registrou esta entrega no ZooMed?'

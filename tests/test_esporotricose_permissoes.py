@@ -256,6 +256,55 @@ class EsporotricosePermissoesTests(unittest.TestCase):
         reabertura_auditada = json.loads(eventos[1]["detalhes_json"])["confirmacao_anterior"]
         self.assertEqual(reabertura_auditada["usuario"], "Usuário superadministrador (#4)")
 
+    def test_operador_edita_entrega_historica_e_confirmada_com_auditoria(self):
+        from contextlib import closing
+        from app_core import db
+
+        target = str(self.db_path)
+        animal = esporotricose_core.salvar_doente(target, {"nome": "Gato", "tutor": "Tutor"})
+        receita = esporotricose_core.salvar_receita_doente(target, animal, {"capsulas_total": 90})
+        historica = esporotricose_core.salvar_entrega_doente(target, receita, {
+            "quantidade": 30, "data_entrega": "2026-11-19", "fonte_medicacao": "Município",
+        })
+        with closing(db.connect(target)) as conn, conn:
+            conn.executemany("INSERT INTO esporotricose_estoque_abertura VALUES (?, ?, ?, ?, ?, ?)",
+                             [(fonte, 260, "2026-12-02T10:00:00-03:00", "Teste", "ref", "plano")
+                              for fonte in ("SESA", "Município")])
+
+        operador = self._client_logado(2)
+        estoque_url = "/api/esporotricose/doentes/estoque"
+        rota = f"/api/esporotricose/doentes/entregas/{historica}"
+        self.assertEqual(operador.put(rota, json={"fonte_medicacao": "SESA", "baixa_zoomed": "Não"}).status_code, 200)
+        ficha = operador.get(f"/api/esporotricose/doentes/{animal}").get_json()
+        entrega = ficha["receitas"][0]["entregas"][0]
+        self.assertEqual((entrega["fonte_medicacao"], entrega["baixa_zoomed"], entrega["estoque_novo"]), ("SESA", "Não", 0))
+        resumo = operador.get(estoque_url).get_json()
+        self.assertEqual(resumo["pendentes"], [])
+        self.assertEqual({f["fonte"]: f["saldo"] for f in resumo["fontes"]}, {"SESA": 260, "Município": 260})
+        self.assertEqual(operador.delete(rota).status_code, 404)
+        self.assertEqual(operador.put(rota, json={"baixa_zoomed": "Não se aplica"}).status_code, 400)
+
+        criada = operador.post(f"/api/esporotricose/doentes/receitas/{receita}/entregas", json={
+            "quantidade": 30, "data_entrega": "2026-12-03", "fonte_medicacao": "SESA",
+        })
+        id_atual = criada.get_json()["id_entrega"]
+        rota_atual = f"/api/esporotricose/doentes/entregas/{id_atual}"
+        self.assertEqual(operador.put(rota_atual, json={"baixa_zoomed": "Sim"}).status_code, 200)
+        self.assertEqual(operador.put(rota_atual, json={"quantidade": 25, "fonte_medicacao": "Município"}).status_code, 200)
+        self.assertEqual(operador.put(rota_atual, json={"data_entrega": "2026-11-19"}).status_code, 400)
+        lista = operador.get(estoque_url + "/saidas").get_json()["registros"]
+        self.assertEqual((lista[0]["baixa_zoomed"], lista[0]["baixa_confirmada_por"], lista[0]["quantidade"]),
+                         ("Sim", "Usuário operador (#2)", 25))
+        saldos = {f["fonte"]:f["saldo"] for f in operador.get(estoque_url).get_json()["fontes"]}
+        self.assertEqual(saldos, {"SESA":260, "Município":235})
+        with closing(db.connect(target)) as conn:
+            evento = conn.execute("""SELECT usuario_id, detalhes_json FROM auditoria_eventos
+                                     WHERE entidade_id=? AND acao='esporotricose_entrega_editada'""", (str(historica),)).fetchone()
+        self.assertEqual(evento["usuario_id"], 2)
+        dados = json.loads(evento["detalhes_json"])
+        self.assertEqual((dados["antes"]["origem"], dados["depois"]["origem"], dados["depois"]["status_baixa"]),
+                         ("Município", "SESA", "Não"))
+
     def test_operador_exclui_somente_entrega_e_recebe_404_ao_repetir(self):
         animal = esporotricose_core.salvar_doente(str(self.db_path), {
             "nome": "Gato", "tutor": "Responsável", "status": "Em tratamento",
