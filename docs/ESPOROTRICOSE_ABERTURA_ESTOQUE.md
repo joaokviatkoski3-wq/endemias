@@ -87,6 +87,23 @@ e novos. A classificação da entrega na abertura do estoque permanece. As
 entregas históricas seguem no extrato. As alterações físicas nas entregas do
 estoque atual recalculam o saldo pela própria entrega.
 
+## Conciliação municipal em 03/12/2026
+
+O ZooMed prevalece nas divergências das entregas municipais. A conferência
+das 29 entregas por tutor, data e quantidade manteve os vínculos com as
+receitas já validadas. A listagem de animais do ZooMed permitiu conferir as
+17 fichas vinculadas e ajustar os dados de identificação divergentes.
+Quatro entregas locais, de 120 cápsulas, saíram do extrato ativo e foram
+arquivadas com seus dados e vínculos originais em backup protegido. A
+operação foi registrada em auditoria. O extrato ativo ficou em **29
+entregas e 870 cápsulas**, conforme o ZooMed.
+
+O backup anterior ao corte confirmou **990 cápsulas municipais recebidas**.
+O saldo contábil a partir dos recebimentos e das saídas conciliadas é
+**120 cápsulas**. A abertura física cadastrada em 02/12 continua em
+**270 cápsulas**. Essa diferença de **150 cápsulas** exige recontagem e
+comprovação da origem. A conciliação acima foi pontual.
+
 ## Referência do corte
 
 | Fonte | Contagem física informada | Entregas consultadas | Cápsulas entregues no ZooMed |
