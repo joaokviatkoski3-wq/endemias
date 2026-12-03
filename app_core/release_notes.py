@@ -4,6 +4,14 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.40.3": {
+        "areas": ("ambiental",),
+        "titulo": "Compensação de estoque da Esporotricose",
+        "mudancas": [
+            "Ao registrar uma entrega SESA, selecione a compensação se ela fizer parte da conciliação municipal.",
+            "Acompanhe no Estoque as cápsulas compensadas e o que resta do limite de 150.",
+        ],
+    },
     "2.40.2": {
         "areas": ("ambiental",),
         "titulo": "Edição das entregas da Esporotricose",

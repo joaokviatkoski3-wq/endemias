@@ -79,6 +79,42 @@ class EstoqueAberturaTests(unittest.TestCase):
         self.assertEqual(self.abrir()["estado"], "ja_aplicado")
         self.assertEqual(self.resumo()["SESA"]["saldo"], 230)
 
+    def test_compensacao_municipal_preserva_fonte_limite_e_saldos(self):
+        self.abrir()
+        with closing(db.connect(self.target)) as conn, conn:
+            conn.execute("INSERT INTO esporotricose_estoque_compensacao_municipio (id, limite) VALUES (1, 150)")
+        dados = {"quantidade": 30, "data_entrega": "2026-12-03", "fonte_medicacao": "SESA",
+                 "usar_compensacao_municipio": True}
+        with self.assertRaisesRegex(core.ValidationError, "SESA"):
+            core.salvar_entrega_doente(self.target, self.receita, {**dados, "fonte_medicacao": "Município"})
+
+        primeiras = [core.salvar_entrega_doente(self.target, self.receita, dados) for _ in range(4)]
+        self.assertEqual(estoque.resumo(self.target)["compensacao_municipio"],
+                         {"limite": 150, "aplicada": 120, "restante": 30})
+        ultima = core.salvar_entrega_doente(self.target, self.receita, {**dados, "quantidade": 40})
+        with self.assertRaisesRegex(core.ValidationError, "concluída"):
+            core.salvar_entrega_doente(self.target, self.receita, dados)
+        resumo = self.resumo()
+        self.assertEqual((resumo["Município"]["saldo"], resumo["Município"]["saidas"]), (120, 0))
+        self.assertEqual((resumo["SESA"]["saldo"], resumo["SESA"]["saidas"], resumo["SESA"]["compensacao"]),
+                         (250, 160, 150))
+        saidas = estoque.listar_saidas(self.target, recorte="periodo")["registros"]
+        self.assertEqual({(e["fonte"], e["compensacao_municipio"]) for e in saidas}, {("SESA", 30)})
+        movimentos = estoque.extrato(self.target, "Município")["movimentos"]
+        self.assertEqual(len(movimentos), 5)
+        self.assertEqual(sum(m["quantidade"] for m in movimentos), -150)
+        estoque.confirmar_baixa(self.target, primeiras[0], "Operador")
+        self.assertEqual(self.resumo(), resumo)
+
+        core.atualizar_entrega_doente(self.target, ultima, {"quantidade": 20})
+        self.assertEqual(estoque.resumo(self.target)["compensacao_municipio"]["restante"], 10)
+        self.assertEqual(self.resumo()["Município"]["saldo"], 130)
+        core.excluir_entrega_doente(self.target, ultima)
+        self.assertEqual(estoque.resumo(self.target)["compensacao_municipio"]["restante"], 30)
+        core.atualizar_entrega_doente(self.target, primeiras[1], {"fonte_medicacao": "Município"})
+        self.assertEqual(estoque.resumo(self.target)["compensacao_municipio"]["restante"], 60)
+        self.assertEqual(self.resumo()["Município"]["saldo"], 150)
+
     def test_lancamentos_por_fonte_e_protecao_do_historico(self):
         self.abrir()
         entrega = self.entregar("Município")

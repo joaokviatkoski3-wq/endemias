@@ -101,8 +101,25 @@ entregas e 870 cápsulas**, conforme o ZooMed.
 O backup anterior ao corte confirmou **990 cápsulas municipais recebidas**.
 O saldo contábil a partir dos recebimentos e das saídas conciliadas é
 **120 cápsulas**. A abertura física cadastrada em 02/12 continua em
-**270 cápsulas**. Essa diferença de **150 cápsulas** exige recontagem e
-comprovação da origem. A conciliação acima foi pontual.
+**270 cápsulas**. A diferença de **150 cápsulas** foi tratada no fluxo de
+compensação descrito a seguir. A conciliação das entregas foi pontual.
+
+## Compensação Município → SESA
+
+Em 03/12/2026, a equipe confirmou 270 cápsulas no estoque municipal e
+autorizou a compensação de **150 cápsulas** pela divergência antiga de
+classificação entre fontes. Na ficha, escolha a fonte **SESA** e marque
+**Aplicar compensação do Município nesta entrega SESA** ao registrar uma
+entrega que faça parte desse acerto. O VSATT aplica o menor valor entre
+a quantidade entregue e o limite restante.
+
+A compensação reduz o saldo municipal e credita a mesma quantidade à
+SESA. A quantidade total entregue é debitada da SESA e segue o processo
+usual de baixa ZooMed. O extrato registra a compensação separadamente
+da entrada por recebimento e da saída da receita. A auditoria mantém o
+responsável e o histórico das correções. A opção desaparece ao esgotar
+o limite. Reduzir ou estornar uma entrega devolve a parte correspondente
+ao limite, e transferir a entrega para o Município estorna sua compensação.
 
 ## Referência do corte
 

@@ -55,8 +55,11 @@ def resumo(target):
         )]
         if len(fontes) != len(core.FONTES_MEDICACAO):
             return {"aberto": False, "fontes": [], "pendentes": []}
+        compensacao = core.resumo_compensacao_municipio(conn)
+        aplicada = compensacao["aplicada"] if compensacao else 0
         for fonte in fontes:
-            fonte["saldo"] = fonte["abertura"] + fonte["entradas"] - fonte["saidas"]
+            fonte["compensacao"] = aplicada if fonte["fonte"] == "SESA" else -aplicada
+            fonte["saldo"] = fonte["abertura"] + fonte["entradas"] - fonte["saidas"] + fonte["compensacao"]
             fonte["saidas_registradas"] = fonte["saidas"] + fonte["historico_zoomed"] + fonte["historico_vsatt"]
 
         pendentes = [db.serialize_row(row) for row in conn.execute(
@@ -68,7 +71,7 @@ def resumo(target):
                 WHERE e.estoque_novo=1 AND e.baixa_zoomed='Não'
              ORDER BY e.data_entrega, e.id_entrega"""
         )]
-        return {"aberto": True, "fontes": fontes, "pendentes": pendentes}
+        return {"aberto": True, "fontes": fontes, "pendentes": pendentes, "compensacao_municipio": compensacao}
 
 
 def extrato(target, fonte):
@@ -93,8 +96,17 @@ def extrato(target, fonte):
                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
                  JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
                 WHERE e.fonte_medicacao=? AND e.estoque_novo=1
+                UNION ALL
+               SELECT e.data_entrega,
+                      CASE WHEN ?='Município' THEN -e.compensacao_municipio ELSE e.compensacao_municipio END,
+                      d.nome, CASE WHEN ?='Município' THEN 'Compensação para a SESA' ELSE 'Compensação do Município' END,
+                      NULL, d.id_animal_doente, e.id_entrega, e.registrado_por
+                 FROM esporotricose_doentes_entregas e
+                 JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
+                 JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
+                WHERE e.compensacao_municipio>0
              ORDER BY data DESC, tipo, referencia""",
-            (fonte, fonte),
+            (fonte, fonte, fonte, fonte),
         )]
         historico = [db.serialize_row(row) for row in conn.execute(
             """SELECT e.data_entrega AS data, e.quantidade, d.nome AS animal, d.id_animal_doente,
@@ -135,7 +147,7 @@ def listar_saidas(target, *, fonte="", recorte="", pagina=1):
         registros = [db.serialize_row(row) for row in conn.execute(
             f"""SELECT e.id_entrega, e.data_entrega AS data, e.quantidade,
                        e.fonte_medicacao AS fonte, e.estoque_novo, e.baixa_zoomed,
-                       e.registrado_por, e.baixa_confirmada_por,
+                       e.registrado_por, e.baixa_confirmada_por, e.compensacao_municipio,
                        d.nome AS animal, d.id_animal_doente
                   FROM esporotricose_doentes_entregas e
                   JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita

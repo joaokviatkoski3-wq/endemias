@@ -31,6 +31,7 @@
 .doe-entrega-detalhes summary::-webkit-details-marker{display:none;}
 .doe-entrega-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:8px;margin-top:6px;border:1px solid var(--border);border-radius:10px;}
 .doe-entrega-edit label{display:grid;gap:4px;}
+.doe-compensacao{margin:8px 0;}
 .doe-status{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:900;}
 .doe-status.status-tratamento{background:rgba(14,165,233,.14);color:#0369a1;}
 .doe-status.status-docs{background:rgba(245,158,11,.18);color:#92400e;}
@@ -230,6 +231,7 @@ function render(){
       <div class="doe-entregas">${(r.entregas || []).map(e => `
         <div class="doe-entrega-row" id="entrega-${Number(e.id_entrega)}">
         <span class="doe-chip">${data(e.data_entrega)} · ${num(e.quantidade)} cápsula(s) · ${esc(e.fonte_medicacao || 'SESA')} · Baixa ZooMed ${zoomedBadge(e.baixa_zoomed)}</span>
+        ${e.compensacao_municipio ? `<span class="muted">${num(e.compensacao_municipio)} cápsulas compensadas do Município</span>` : ''}
         ${podeOperar && e.estoque_novo ? `
           <button class="btn btn-outline btn-sm" type="button" data-acao-baixa
                   onclick="alterarBaixa(${e.id_entrega}, ${e.baixa_zoomed !== 'Sim'}, this)">
@@ -258,8 +260,12 @@ function render(){
       ${animal.estoque_aberto ? `<div class="doe-form-grid" style="margin-top:8px;">
         <div class="f-g"><label for="ent-data-${r.id_receita}">Data entrega</label><input type="date" id="ent-data-${r.id_receita}"></div>
         <div class="f-g"><label for="ent-qtd-${r.id_receita}">Cápsulas</label><input type="number" min="1" id="ent-qtd-${r.id_receita}"></div>
-        <div class="f-g"><label for="ent-fonte-${r.id_receita}">Fonte do itraconazol</label><select id="ent-fonte-${r.id_receita}"><option value="">Selecione</option><option>SESA</option><option>Município</option></select></div>
+        <div class="f-g"><label for="ent-fonte-${r.id_receita}">Fonte do itraconazol</label><select id="ent-fonte-${r.id_receita}" onchange="mostrarCompensacaoEntrega(${r.id_receita})"><option value="">Selecione</option><option>SESA</option><option>Município</option></select></div>
       </div>
+      ${podeOperar && animal.compensacao_municipio?.restante ? `<div id="ent-compensacao-box-${r.id_receita}" class="doe-compensacao" hidden>
+        <label><input type="checkbox" id="ent-compensacao-${r.id_receita}"> Aplicar compensação do Município nesta entrega SESA</label>
+        <div class="muted">Restam ${num(animal.compensacao_municipio.restante)} cápsulas. O VSATT compensa até esse limite.</div>
+      </div>` : ''}
       <button class="btn btn-outline btn-sm" type="button" onclick="salvarEntrega(${r.id_receita}, this)">Registrar entrega</button>` : '<p class="muted">O estoque aguarda a abertura conferida.</p>'}
     </div>
   `).join('') || '<div class="empty-inline">Nenhuma receita cadastrada.</div>';
@@ -356,13 +362,21 @@ async function salvarReceitaEdit(idReceita){
     toast('Receita atualizada.', 'success');
   } catch(e){ toast(e.message, 'error'); }
 }
+function mostrarCompensacaoEntrega(idReceita){
+  const painel = document.getElementById(`ent-compensacao-box-${idReceita}`);
+  if(!painel) return;
+  painel.hidden = val(`ent-fonte-${idReceita}`) !== 'SESA';
+  if(painel.hidden) document.getElementById(`ent-compensacao-${idReceita}`).checked = false;
+}
+
 async function salvarEntrega(idReceita, botao){
   botao.disabled = true;
   try {
     await apiPost(`/api/esporotricose/doentes/receitas/${idReceita}/entregas`, {
       data_entrega: val(`ent-data-${idReceita}`),
       quantidade: val(`ent-qtd-${idReceita}`),
-      fonte_medicacao: val(`ent-fonte-${idReceita}`)
+      fonte_medicacao: val(`ent-fonte-${idReceita}`),
+      usar_compensacao_municipio: Boolean(document.getElementById(`ent-compensacao-${idReceita}`)?.checked)
     });
     await recarregar();
     toast('Entrega registrada. A baixa no ZooMed ficou pendente.', 'success');
