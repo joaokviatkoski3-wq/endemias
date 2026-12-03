@@ -1,10 +1,18 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 02/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 03/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.40.0**, release `0916bbb`, ativa desde 03/12/2026. Visitas, Doentes
+  e Estoque são abas principais da Esporotricose no Ambiental. A lista de
+  doentes traz mapa de bloqueio, saldo da receita e previsão de entrega.
+  O Estoque lista saídas com vínculo à ficha. As migrações `0056` e `0057`
+  classificaram 15 receitas pendentes como aguardando o veterinário e
+  criaram o arquivo auditável de visitas apagadas. A ativação validou o
+  backup, comparou 117 tabelas anteriores e restabeleceu o Kobo.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-esporo2400-resultado.json`.
 - **2.39.1**, release `03d9286`, ativa desde 02/12/2026. O estoque de
   Esporotricose exibe as saídas históricas e do período por fonte. A lista
   mostra a última entrega, a receita, o bloqueio e os anexos. Foram
@@ -142,9 +150,9 @@ regras de trabalho e isolamento de testes.
   Admin e superadmin acessam o módulo no Endemias e no Ambiental. A exclusão
   definitiva é exclusiva do superadmin. [Guia de operação](CONTROLE_PESSOAL_FOLGAS.md)
 - **Esporotricose.** O Ambiental reúne Registros, Animais e Localidades em
-  Visitas, e Lista e Estoque em Doentes. As fichas preservam receitas,
-  anexos e mapa de bloqueio. Entregas registradas na receita geram saída
-  automática e entram na fila de baixas ZooMed. As exportações de visitas
+  Visitas. Doentes abre a lista com mapa de bloqueio e medicação. Estoque
+  reúne os saldos e as saídas com links para a receita. Entregas registradas
+  na receita geram saída automática e entram na fila de baixas ZooMed. As exportações de visitas
   e de doentes seguem os filtros. A migração `0045` arquivou os campos
   de origem disponíveis. Foram recuperadas 910 de 2.312 visitas do Kobo.
   As outras 1.402 seguem com os dados presentes no VSATT.
