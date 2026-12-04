@@ -197,10 +197,24 @@ body.ovi-diario-is-dragging{cursor:grabbing!important;user-select:none!important
   <button class="ovi-tab" type="button" data-ovi-tab="armadilhas">Armadilhas</button>
   <button class="ovi-tab" type="button" data-ovi-tab="diarios">Diários</button>
   {% if usuario_atual and usuario_atual.nivel in ['superadmin', 'admin', 'operador'] %}
+  <button class="ovi-tab" type="button" data-ovi-tab="envios-tbo">Envios TBO</button>
+  {% endif %}
+  {% if usuario_atual and usuario_atual.nivel in ['superadmin', 'admin', 'operador'] %}
   <button class="ovi-tab" type="button" data-ovi-tab="laboratorio">Laboratório</button>
   {% endif %}
   <button class="ovi-tab" type="button" data-ovi-tab="calendario">Calendário</button>
 </div>
+
+{% if usuario_atual and usuario_atual.nivel in ['superadmin', 'admin', 'operador'] %}
+<section class="ovi-panel" id="ovi-panel-envios-tbo" hidden>
+  <div class="chart-card">
+    <div class="chart-hd"><div class="chart-title">Visitas TBO por data e quarteirão</div></div>
+    <p class="ovi-source-note">Consulta inicial a partir de 01/12/2026. O primeiro grupo pendente desse dia ainda precisa ser identificado; os demais podem já ter sido lançados manualmente. Esta tela ainda não envia dados e não altera os registros.</p>
+    <button class="btn btn-outline btn-sm" type="button" id="ovi-tbo-atualizar">Atualizar lista</button>
+    <div class="table-scroll"><table><thead><tr><th>Data</th><th>Localidade</th><th>Quarteirão</th><th>Visitas</th><th>Status antigo pendente</th><th>Sem status</th></tr></thead><tbody id="ovi-tbo-grupos"><tr><td colspan="6">Abra esta aba para carregar.</td></tr></tbody></table></div>
+  </div>
+</section>
+{% endif %}
 
 <section class="ovi-panel" id="ovi-panel-leituras">
   <div class="chart-card" style="margin-bottom:16px;">
@@ -1778,6 +1792,13 @@ async function enviarOviLabContaOvos(id){
     alert(`Não foi possível enviar o diário ao Conta Ovos.\n\n${err.message}\n\nO que fazer: confira se a credencial do Conta Ovos está configurada (Central do Sistema) e se o lote está concluído; depois tente novamente.`);
   }
 }
+async function carregarTboGrupos(){
+  const tbody=document.getElementById('ovi-tbo-grupos');
+  tbody.innerHTML='<tr><td colspan="6">Carregando...</td></tr>';
+  const data=await oviFetchJson('/api/ovitrampas/tbo/grupos');
+  tbody.innerHTML=(data.grupos || []).map(g => `<tr><td>${oviEscape(String(g.data || '').slice(0,10))}</td><td>${oviEscape(g.localidade || 'Não informada')}${g.id_localidade == null ? ' (sem código)' : ` · ${oviEscape(String(g.id_localidade))}`}</td><td>${oviEscape(g.quarteirao == null ? 'Não informado' : String(g.quarteirao))}</td><td>${oviFmt.format(g.visitas || 0)}</td><td>${oviFmt.format(g.pendentes || 0)}</td><td>${oviFmt.format(g.sem_status || 0)}</td></tr>`).join('') || '<tr><td colspan="6">Nenhuma visita TBO encontrada a partir de 01/12/2026.</td></tr>';
+}
+document.getElementById('ovi-tbo-atualizar')?.addEventListener('click', () => carregarTboGrupos().catch(e => toast('Erro ao carregar grupos TBO: ' + e.message, 'error')));
 document.querySelectorAll('[data-ovi-tab]').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('[data-ovi-tab]').forEach(b => b.classList.toggle('active', b === btn));
   const alvo = btn.dataset.oviTab;
@@ -1787,6 +1808,8 @@ document.querySelectorAll('[data-ovi-tab]').forEach(btn => btn.addEventListener(
   document.getElementById('ovi-panel-diarios').hidden = alvo !== 'diarios';
   const painelLaboratorio=document.getElementById('ovi-panel-laboratorio');
   if(painelLaboratorio)painelLaboratorio.hidden=alvo!=='laboratorio';
+  const painelTbo=document.getElementById('ovi-panel-envios-tbo');
+  if(painelTbo)painelTbo.hidden=alvo!=='envios-tbo';
   document.getElementById('ovi-panel-calendario').hidden = alvo !== 'calendario';
   if (alvo === 'monitoramento') {
     const tarefa = oviMonitorOpcoesCarregadas
@@ -1797,6 +1820,7 @@ document.querySelectorAll('[data-ovi-tab]').forEach(btn => btn.addEventListener(
   if (alvo === 'armadilhas') carregarArmadilhas().catch(e => toast('Erro ao carregar armadilhas: ' + e.message, 'error'));
   if (alvo === 'diarios') carregarDiarios().catch(e => toast('Erro ao carregar diários: ' + e.message, 'error'));
   if (alvo === 'laboratorio') carregarOviLaboratorio().catch(e => toast('Erro ao carregar laboratório: ' + e.message, 'error'));
+  if (alvo === 'envios-tbo') carregarTboGrupos().catch(e => toast('Erro ao carregar grupos TBO: ' + e.message, 'error'));
   if (alvo === 'calendario') carregarCalendario().catch(e => toast('Erro ao carregar calendário: ' + e.message, 'error'));
 }));
 document.getElementById('ovi-atualizar').addEventListener('click', () => carregarOvitrampas().catch(e => toast('Erro ao carregar ovitrampas: ' + e.message, 'error')));

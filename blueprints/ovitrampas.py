@@ -16,6 +16,7 @@ from app_core import contaovos_credencial
 from app_core import contaovos_fila
 from app_core import contaovos_registro
 from app_core import contaovos_sync
+from app_core import contaovos_tbo
 from app_core import esporotricose_bloqueio
 from app_core import geovsatt as geo
 from app_core import geovsatt_bloqueios as bloqueios
@@ -62,6 +63,13 @@ def page():
         distritos=ovitrampas_core.distritos(_db_path()),
         agentes=bh.catalogo_agentes(ovitrampas_core.agentes(_db_path())),
     )
+
+
+@bp.get("/api/ovitrampas/tbo/grupos")
+@login_required
+@nivel_min("operador")
+def api_tbo_grupos():
+    return jsonify({"grupos": contaovos_tbo.grupos(_db_path())})
 
 
 @bp.get("/ovitrampas/mapa-bloqueio/<leitura>")
