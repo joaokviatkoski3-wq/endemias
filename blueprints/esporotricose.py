@@ -26,14 +26,14 @@ from app_core import geovsatt as geo
 from app_core import geovsatt_bloqueios as bloqueios_geo
 from app_core import utils as utils_core
 from app_core.csv_seguranca import campo_csv
+from app_core.esporotricose_anexos_pdf import FORMATOS_IMAGEM
 
 
 bp = Blueprint("esporotricose", __name__)
 login_required = auth_core.login_required
 nivel_min = bh.nivel_min
 
-ANEXO_IMAGEM_EXTENSOES = {".png", ".jpg", ".jpeg", ".jfif", ".webp"}
-ANEXO_EXTENSOES = {".pdf", *ANEXO_IMAGEM_EXTENSOES, ".doc", ".docx", ".xls", ".xlsx"}
+ANEXO_EXTENSOES = {".pdf", *FORMATOS_IMAGEM, ".doc", ".docx", ".xls", ".xlsx"}
 ANEXO_MAX_BYTES = 20 * 1024 * 1024
 
 
@@ -775,15 +775,21 @@ def baixar_anexo_doente(id_anexo):
 @login_required
 def miniatura_anexo_doente(id_anexo):
     row = esporotricose_core.obter_anexo_doente(bh.db_target(), id_anexo)
-    if not row or row["mime_type"] != "application/pdf":
+    if not row:
         abort(404)
     caminho = _path_anexo(row["caminho_rel"])
-    if not caminho.exists() or not caminho.is_file():
+    formato = FORMATOS_IMAGEM.get(caminho.suffix.lower())
+    if (row["mime_type"] != "application/pdf" and not formato) or not caminho.is_file():
         abort(404)
     miniatura = _miniatura_path(caminho)
     if not miniatura.exists():
         try:
-            _gerar_miniatura_pdf(caminho, miniatura)
+            if formato:
+                with Image.open(caminho, formats=(formato,)) as original:
+                    with ImageOps.exif_transpose(original) as imagem:
+                        _salvar_miniatura(imagem, miniatura)
+            else:
+                _gerar_miniatura_pdf(caminho, miniatura)
         except Exception:
             current_app.logger.exception("Erro ao gerar miniatura do anexo %s", id_anexo)
             abort(404)
@@ -876,24 +882,17 @@ def _validar_upload_anexo(arquivo):
 
 
 def _salvar_upload_anexo(arquivo, meta, destino_dir):
-    eh_imagem = meta["ext"] in ANEXO_IMAGEM_EXTENSOES
-    extensao_final = ".pdf" if eh_imagem else meta["ext"]
-    nome_arquivo = f"{uuid.uuid4().hex}{extensao_final}"
+    formato_imagem = FORMATOS_IMAGEM.get(meta["ext"])
+    nome_arquivo = f"{uuid.uuid4().hex}{meta['ext']}"
     caminho = destino_dir / nome_arquivo
     try:
-        if eh_imagem:
-            _converter_imagem_para_pdf(arquivo, caminho)
-            nome_original = _nome_original_pdf(meta["nome_original"], meta["nome_seguro"])
-            mime_type = "application/pdf"
+        if formato_imagem:
+            _validar_imagem_anexo(arquivo, formato_imagem)
+            mime_type = f"image/{formato_imagem.lower()}"
         else:
-            arquivo.stream.seek(0)
-            arquivo.save(caminho)
-            nome_original = meta["nome_original"]
             mime_type = mimetypes.guess_type(meta["nome_seguro"])[0] or "application/octet-stream"
-
-        tamanho = caminho.stat().st_size
-        if tamanho > ANEXO_MAX_BYTES:
-            raise AnexoImagemInvalida("O arquivo convertido ficou maior que 20 MB.")
+        arquivo.stream.seek(0)
+        arquivo.save(caminho)
         if mime_type == "application/pdf":
             try:
                 _gerar_miniatura_pdf(caminho, _miniatura_path(caminho))
@@ -902,54 +901,27 @@ def _salvar_upload_anexo(arquivo, meta, destino_dir):
                 pass
         return {
             "caminho": caminho,
-            "nome_original": nome_original,
+            "nome_original": meta["nome_original"],
             "nome_arquivo": nome_arquivo,
             "mime_type": mime_type,
-            "tamanho": tamanho,
+            "tamanho": caminho.stat().st_size,
         }
     except Exception:
         caminho.unlink(missing_ok=True)
         raise
 
 
-def _converter_imagem_para_pdf(arquivo, caminho):
+def _validar_imagem_anexo(arquivo, formato):
     try:
         arquivo.stream.seek(0)
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(arquivo.stream) as origem:
-                imagem = ImageOps.exif_transpose(origem)
+            with Image.open(arquivo.stream, formats=(formato,)) as imagem:
                 imagem.load()
-                if imagem.mode in ("RGBA", "LA") or "transparency" in imagem.info:
-                    rgba = imagem.convert("RGBA")
-                    pagina = Image.new("RGB", rgba.size, "white")
-                    pagina.paste(rgba, mask=rgba.getchannel("A"))
-                    rgba.close()
-                else:
-                    pagina = imagem.convert("RGB")
-                try:
-                    pagina.save(
-                        caminho,
-                        format="PDF",
-                        resolution=150.0,
-                        quality=90,
-                        optimize=True,
-                    )
-                finally:
-                    pagina.close()
-                if imagem is not origem:
-                    imagem.close()
     except (UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning, OSError, ValueError):
-        caminho.unlink(missing_ok=True)
         raise AnexoImagemInvalida(
             "A imagem enviada está corrompida ou não possui um formato válido."
         ) from None
-
-
-def _nome_original_pdf(nome_original, nome_seguro):
-    nome = (nome_original or "").replace("\\", "/").rsplit("/", 1)[-1]
-    base = Path(nome).stem.strip() or Path(nome_seguro).stem or "anexo"
-    return f"{base}.pdf"
 
 
 def _miniatura_path(caminho):
@@ -957,9 +929,7 @@ def _miniatura_path(caminho):
 
 
 def _gerar_miniatura_pdf(caminho_pdf, caminho_miniatura):
-    temporario = caminho_miniatura.with_name(f".{caminho_miniatura.name}.{uuid.uuid4().hex}.tmp")
-    documento = pymupdf.open(caminho_pdf)
-    try:
+    with pymupdf.open(caminho_pdf) as documento:
         if documento.page_count < 1:
             raise ValueError("PDF sem paginas.")
         pagina_pdf = documento.load_page(0)
@@ -967,15 +937,17 @@ def _gerar_miniatura_pdf(caminho_pdf, caminho_miniatura):
         altura = max(float(pagina_pdf.rect.height), 1.0)
         escala = max(0.25, min(2.0, 480.0 / largura, 360.0 / altura))
         pixmap = pagina_pdf.get_pixmap(matrix=pymupdf.Matrix(escala, escala), alpha=False)
-        imagem = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
-        try:
-            imagem.thumbnail((480, 360), Image.Resampling.LANCZOS)
-            imagem.save(temporario, format="WEBP", quality=82, method=4)
-        finally:
-            imagem.close()
+        with Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples) as imagem:
+            _salvar_miniatura(imagem, caminho_miniatura)
+
+
+def _salvar_miniatura(imagem, caminho_miniatura):
+    temporario = caminho_miniatura.with_name(f".{caminho_miniatura.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        imagem.thumbnail((480, 360), Image.Resampling.LANCZOS)
+        imagem.save(temporario, format="WEBP", quality=82, method=4)
         os.replace(temporario, caminho_miniatura)
     finally:
-        documento.close()
         temporario.unlink(missing_ok=True)
 
 

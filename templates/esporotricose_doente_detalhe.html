@@ -46,8 +46,10 @@
 .doe-anexos{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;}
 .doe-anexo{min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:8px;background:var(--surface);}
 .doe-anexo-preview{display:flex;height:112px;align-items:center;justify-content:center;overflow:hidden;background:var(--surface2);border-bottom:1px solid var(--border);}
-.doe-anexo-preview img{width:100%;height:100%;object-fit:cover;display:block;}
-.doe-anexo-fallback{display:none;width:100%;height:100%;place-items:center;color:var(--text3);font-size:13px;font-weight:900;}
+.doe-anexo-preview img{width:100%;height:100%;object-fit:contain;display:block;}
+.doe-anexo-preview img[hidden]{display:none;}
+.doe-anexo-fallback{display:grid;width:100%;height:100%;place-items:center;color:var(--text3);font-size:13px;font-weight:900;}
+.doe-anexo-preview img:not([hidden]) + .doe-anexo-fallback{display:none;}
 .doe-anexo-info{padding:8px 9px;}
 .doe-anexo-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:800;}
 .doe-anexo-actions{display:flex;justify-content:space-between;gap:6px;margin-top:7px;}
@@ -166,7 +168,7 @@
       <img src="/static/icons/importar.svg" alt="" class="icon-svg doe-dropzone-icon">
       <div class="doe-dropzone-title">Arraste os arquivos aqui ou <b>clique para selecionar</b></div>
       <div class="doe-dropzone-sub">Imagens e PDFs</div>
-      <input id="anexos" type="file" multiple>
+      <input id="anexos-arquivos" type="file" multiple>
     </div>
     <div class="doe-dropzone-files" id="anexos-pendentes"></div>
     <div class="doe-dropzone-actions">
@@ -272,9 +274,9 @@ function render(){
   `).join('') || '<div class="empty-inline">Nenhuma receita cadastrada.</div>';
   document.getElementById('anexos-list').innerHTML = (animal.anexos || []).map(a => `
     <div class="doe-anexo">
-      <a class="doe-anexo-preview" href="${a.url_visualizar}" target="_blank" rel="noopener" title="Abrir anexo">
-        <img src="${a.url_miniatura}" alt="${esc(a.nome_original)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
-        <span class="doe-anexo-fallback">PDF</span>
+      <a class="doe-anexo-preview" href="${a.url_visualizar}" target="_blank" rel="noopener" title="Abrir anexo em tamanho completo">
+        ${a.eh_previa ? `<img src="${a.url_miniatura}" alt="Miniatura de ${esc(a.nome_original)}" loading="lazy">` : ''}
+        <span class="doe-anexo-fallback">${a.mime_type === 'application/pdf' ? 'PDF' : 'Arquivo'}</span>
       </a>
       <div class="doe-anexo-info">
         <div class="doe-anexo-name" title="${esc(a.nome_original)}">${esc(a.nome_original)}</div>
@@ -286,6 +288,10 @@ function render(){
       </div>
     </div>
   `).join('') || '<div class="empty-inline">Nenhum anexo.</div>';
+  document.querySelectorAll('#anexos-list .doe-anexo-preview img').forEach(img => {
+    img.addEventListener('error', () => { img.hidden = true; }, {once:true});
+    if (img.complete && !img.naturalWidth) img.hidden = true;
+  });
   const temAnexos = (animal.anexos || []).length > 0;
   document.getElementById('baixar-anexos-separados-btn').disabled = !temAnexos;
   const btnZip = document.getElementById('baixar-todos-anexos-btn');
@@ -457,7 +463,7 @@ async function excluirReceita(idReceita, totalEntregas){
   } catch(e){ toast(e.message, 'error'); }
 }
 function renderAnexosPendentes(){
-  const input = document.getElementById('anexos');
+  const input = document.getElementById('anexos-arquivos');
   const wrap = document.getElementById('anexos-pendentes');
   const btn = document.getElementById('anexos-enviar-btn');
   const arquivos = Array.from(input.files || []);
@@ -471,7 +477,7 @@ function renderAnexosPendentes(){
   if(arquivos.length) btn.textContent = arquivos.length === 1 ? 'Enviar 1 anexo' : `Enviar ${arquivos.length} anexos`;
 }
 function removerAnexoPendente(indice){
-  const input = document.getElementById('anexos');
+  const input = document.getElementById('anexos-arquivos');
   const dt = new DataTransfer();
   Array.from(input.files).forEach((f, i) => { if(i !== indice) dt.items.add(f); });
   input.files = dt.files;
@@ -479,7 +485,7 @@ function removerAnexoPendente(indice){
 }
 function configurarDropzoneAnexos(){
   const zona = document.getElementById('anexos-dropzone');
-  const input = document.getElementById('anexos');
+  const input = document.getElementById('anexos-arquivos');
   input.addEventListener('change', renderAnexosPendentes);
   ['dragenter', 'dragover'].forEach(evento => zona.addEventListener(evento, e => {
     e.preventDefault();
@@ -500,7 +506,7 @@ function configurarDropzoneAnexos(){
   });
 }
 async function enviarAnexos(){
-  const input = document.getElementById('anexos');
+  const input = document.getElementById('anexos-arquivos');
   if(!input.files.length) return;
   const fd = new FormData();
   Array.from(input.files).forEach(f => fd.append('arquivos', f));

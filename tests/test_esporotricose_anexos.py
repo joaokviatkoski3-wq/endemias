@@ -7,16 +7,18 @@ from pathlib import Path
 from unittest import mock
 
 from flask import Flask
-from PIL import Image
+from PIL import Image, ImageDraw
+import pymupdf
 from werkzeug.datastructures import FileStorage
 
+from app_core import esporotricose_anexos_pdf
 from blueprints.esporotricose import (
     AnexoImagemInvalida,
-    _miniatura_path,
     _salvar_upload_anexo,
     _validar_upload_anexo,
     baixar_anexo_doente,
     baixar_todos_anexos_doente,
+    miniatura_anexo_doente,
 )
 
 
@@ -31,33 +33,94 @@ class EsporotricoseAnexosTests(unittest.TestCase):
         stream.seek(0)
         return FileStorage(stream=stream, filename=nome)
 
-    def test_png_com_transparencia_e_convertido_para_pdf(self):
-        arquivo = self._imagem_upload("PNG", "foto do animal.png", modo="RGBA")
-        meta, erro = _validar_upload_anexo(arquivo)
-        self.assertEqual(erro, "")
-
+    def test_upload_guarda_as_imagens_originais_byte_a_byte(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            anexo = _salvar_upload_anexo(arquivo, meta, Path(tmpdir))
-            self.assertEqual(anexo["mime_type"], "application/pdf")
-            self.assertEqual(anexo["nome_original"], "foto do animal.pdf")
-            self.assertEqual(anexo["caminho"].suffix, ".pdf")
-            self.assertTrue(anexo["caminho"].read_bytes().startswith(b"%PDF"))
-            miniatura = _miniatura_path(anexo["caminho"])
-            self.assertTrue(miniatura.exists())
-            self.assertTrue(miniatura.read_bytes().startswith(b"RIFF"))
+            casos = [("PNG", "foto do animal.png", "RGBA"), ("JPEG", "foto.jfif", "RGB"),
+                     ("WEBP", "documento.webp", "RGB")]
+            for formato, nome, modo in casos:
+                with self.subTest(nome=nome):
+                    arquivo = self._imagem_upload(formato, nome, modo)
+                    original = arquivo.stream.getvalue()
+                    meta, erro = _validar_upload_anexo(arquivo)
+                    self.assertEqual(erro, "")
+                    anexo = _salvar_upload_anexo(arquivo, meta, Path(tmpdir))
+                    self.assertEqual(anexo["mime_type"], f"image/{formato.lower()}")
+                    self.assertEqual(anexo["nome_original"], nome)
+                    self.assertEqual(anexo["caminho"].suffix, Path(nome).suffix)
+                    self.assertEqual(anexo["caminho"].read_bytes(), original)
 
-    def test_jfif_e_reconhecido_como_imagem_e_convertido(self):
-        arquivo = self._imagem_upload("JPEG", "animal.jfif")
-        meta, erro = _validar_upload_anexo(arquivo)
-        self.assertEqual(erro, "")
-        self.assertEqual(meta["ext"], ".jfif")
-
+    def test_pdf_aproveita_jpeg_sem_recompressao_e_respeita_orientacao(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            anexo = _salvar_upload_anexo(arquivo, meta, Path(tmpdir))
-            self.assertEqual(anexo["nome_original"], "animal.pdf")
-            self.assertEqual(anexo["mime_type"], "application/pdf")
-            self.assertTrue(anexo["caminho"].read_bytes().startswith(b"%PDF"))
-            self.assertTrue(_miniatura_path(anexo["caminho"]).exists())
+            caminho = Path(tmpdir) / "foto.jpg"
+            with Image.new("RGB", (600, 400), "white") as foto:
+                desenho = ImageDraw.Draw(foto)
+                desenho.rectangle((0, 0, 290, 190), fill="red")
+                desenho.rectangle((310, 0, 599, 190), fill="blue")
+                desenho.rectangle((0, 210, 290, 399), fill="green")
+                foto.getexif()[274] = 6
+                foto.save(caminho, quality=96, exif=foto.getexif())
+            with pymupdf.open() as ficha:
+                ficha.new_page()
+                combinado = esporotricose_anexos_pdf.adicionar_anexos(
+                    io.BytesIO(ficha.tobytes()), [(caminho.name, caminho)],
+                )
+            with pymupdf.open(stream=combinado.getvalue(), filetype="pdf") as pdf:
+                pagina = pdf[1]
+                self.assertLess(pagina.rect.width, pagina.rect.height)
+                xref, _, largura, altura, *_ = pagina.get_images()[0]
+                self.assertEqual((largura, altura), (600, 400))
+                self.assertEqual(pdf.xref_stream_raw(xref), caminho.read_bytes())
+                caixa = pagina.get_image_rects(xref)[0]
+                pix = pagina.get_pixmap()
+                topo_direito = pix.pixel(int(caixa.x0 + caixa.width * 0.75), int(caixa.y0 + caixa.height * 0.25))
+                self.assertGreater(topo_direito[0], 245)
+                self.assertLess(topo_direito[1], 12)
+
+    def test_miniatura_fica_separada_do_original(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            caminho = base / "foto.png"
+            with Image.new("RGB", (1300, 900), "white") as imagem:
+                imagem.save(caminho)
+            original = caminho.read_bytes()
+            item = {"nome_original": "foto.png", "caminho_rel": caminho.name, "mime_type": "image/png"}
+            app = Flask(__name__)
+            app.config.update(ANEXOS_DIR=str(base), DB_BACKEND="sqlite", DB_PATH=str(base / "teste.db"))
+            with mock.patch("blueprints.esporotricose.esporotricose_core.obter_anexo_doente", return_value=item):
+                with app.test_request_context("/download?inline=1"):
+                    with baixar_anexo_doente.__wrapped__(1) as resposta:
+                        resposta.direct_passthrough = False
+                        self.assertEqual(resposta.mimetype, "image/png")
+                        self.assertEqual(resposta.get_data(), original)
+                with app.test_request_context("/miniatura"):
+                    resposta = miniatura_anexo_doente.__wrapped__(1)
+                    try:
+                        resposta.direct_passthrough = False
+                        self.assertEqual(resposta.mimetype, "image/webp")
+                        with Image.open(io.BytesIO(resposta.get_data())) as previa:
+                            self.assertEqual(previa.width, 480)
+                    finally:
+                        resposta.close()
+            self.assertEqual(caminho.read_bytes(), original)
+
+    def test_ficha_preserva_os_pixels_de_png_e_webp(self):
+        with tempfile.TemporaryDirectory() as tmpdir, Image.new("RGB", (18, 12), "white") as imagem:
+            for x in range(imagem.width):
+                imagem.putpixel((x, 3), (14 * x, 30, 200))
+            caminhos = [Path(tmpdir) / "foto.png", Path(tmpdir) / "foto.webp"]
+            for caminho in caminhos:
+                imagem.save(caminho, lossless=True)
+            with pymupdf.open() as ficha:
+                ficha.new_page()
+                combinado = esporotricose_anexos_pdf.adicionar_anexos(
+                    io.BytesIO(ficha.tobytes()), [(caminho.name, caminho) for caminho in caminhos],
+                )
+            with pymupdf.open(stream=combinado.getvalue(), filetype="pdf") as pdf:
+                for pagina in (pdf[1], pdf[2]):
+                    xref = pagina.get_images()[0][0]
+                    with Image.open(io.BytesIO(pdf.extract_image(xref)["image"])) as incorporada:
+                        self.assertEqual(incorporada.size, imagem.size)
+                        self.assertEqual(incorporada.tobytes(), imagem.tobytes())
 
     def test_pdf_enviado_permanece_inalterado(self):
         conteudo = b"%PDF-1.4\nconteudo de teste\n%%EOF"
