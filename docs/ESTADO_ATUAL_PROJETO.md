@@ -5,6 +5,15 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.47.1**, release `693eb80`, ativa desde 04/12/2026. **Imprimir / baixar
+  PDF** acrescenta os anexos depois da ficha de Esporotricose. Cada página de
+  anexo é centralizada em A4 retrato ou paisagem conforme o original. PDFs e
+  imagens são incluídos diretamente e os formatos do Word e do Excel são
+  convertidos no servidor com LibreOffice. O PDF identifica arquivos que não
+  puderam ser incluídos. A ativação preservou 121 tabelas e os arquivos
+  operacionais, dispensou migração e restabeleceu a automação Kobo. Relatório
+  em `C:/ProgramData/EndemiasWeb/ativacao-ficha-anexos2471-resultado.json`.
+
 - **2.47.0**, release `06194d1`, ativa desde 04/12/2026. A ficha de
   Esporotricose no Ambiental ganhou **Imprimir / baixar PDF**. O documento
   leva a identificação, o bloqueio e as entregas separadas por receita, sem
