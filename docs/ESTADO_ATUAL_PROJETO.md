@@ -1,9 +1,18 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 03/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 04/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
+
+- **2.41.0**, release `5611f28`, ativa desde 04/12/2026. A migração `0060`
+  criou o controle da fila **Envios TBO** em Ovitrampas. A ativação validou
+  os backups, preservou 119 tabelas existentes e restabeleceu o Kobo. O
+  acesso público confirmou a versão. A conferência inicial identificou
+  quatro grupos em 01/12/2026, com o recorte ainda por definir e zero envios.
+  O SisPNCD mantém sua própria fila de pendências. Consulte
+  [o guia de operação](CONTA_OVOS_TBO.md) e o relatório em
+  `C:/ProgramData/EndemiasWeb/ativacao-tbo2410-resultado.json`.
 
 - **2.40.3**, release `cec4be0`, ativa desde 03/12/2026. A migração `0059`
   habilitou o limite de 150 cápsulas para a compensação Município → SESA.
