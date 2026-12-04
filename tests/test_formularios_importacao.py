@@ -71,6 +71,20 @@ class ImportacaoInternaTests(unittest.TestCase):
             uid=self.apply(tipo,record)
             self.assertEqual(db.scalar(self.target,'SELECT COUNT(*) FROM visitas WHERE kobo_uuid=?',('vsatt-'+uid,)),1)
 
+    def test_tbo_importa_situacao_do_grupo_em_vez_da_localidade(self):
+        record = {
+            'Data': '2026-06-03', 'Hora': '08:00',
+            'Dados_visita/Localidade': 'Localidade Fictícia',
+            'Dados_visita/Quarteir_o': '123', 'Dados_visita/Visita': 'fechado',
+        }
+        uid = self.apply('TBO', record)
+        self.assertEqual(db.scalar(self.target, 'SELECT visita FROM visitas WHERE kobo_uuid=?',
+                                   ('vsatt-' + uid,)), 'Fechado')
+        record.pop('Dados_visita/Visita')
+        uid = self.apply('TBO', record)
+        self.assertIsNone(db.scalar(self.target, 'SELECT visita FROM visitas WHERE kobo_uuid=?',
+                                    ('vsatt-' + uid,)))
+
     def test_recolhimento_e_amostras(self):
         uid=self.apply('RECOLHIMENTO',{'Data':'2026-06-03','Hora':'08:00','Localidade':'Localidade Ficticia','Nome_do_s_agente_s':'Ficticio','group_cw8wz69/A1':'2'})
         self.assertEqual(db.scalar(self.target,'SELECT COUNT(*) FROM recolhimentos WHERE kobo_uuid=?',('vsatt-'+uid,)),1)

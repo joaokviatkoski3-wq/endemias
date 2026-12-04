@@ -1,3 +1,6 @@
+SITUACOES_TBO = frozenset({"normal", "fechado", "recusa", "recuperado"})
+
+
 WORK_TYPES = (
     {
         "codigo": "TB",

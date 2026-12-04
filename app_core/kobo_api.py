@@ -468,6 +468,20 @@ def _leaf_exact_value(record, candidates):
     return ""
 
 
+def situacao_visita_tbo(record):
+    """Lê somente a pergunta de situação, inclusive dentro do grupo Kobo."""
+    campos = {"visita", "situacaodavisita"}
+    situacoes = {
+        _norm(value) for key, value in _flatten_record(record).items()
+        if _norm(str(key).rsplit("/", 1)[-1]) in campos and value not in (None, "")
+    }
+    if len(situacoes) == 1:
+        situacao = situacoes.pop()
+        if situacao in work_types.SITUACOES_TBO:
+            return situacao
+    return ""
+
+
 def pve_acs_values(record):
     """Extrai as respostas ACS da estrutura atual e das versoes anteriores da PVE.
 
@@ -621,7 +635,8 @@ def record_details(tipo, record, larvas_links=None):
         "tipo_imovel": _value(record, ["Tipo do imóvel", "Tipo do imovel", "Imóvel", "Imovel", "Tipo_do_im_vel"]),
         "hora_inicio": _leaf_exact_value(record, ["Digite a hora", "Hora", "hora_inicio"]),
         "hora_fim": _leaf_exact_value(record, ["Hora final", "hora_fim"]),
-        "visita": _value(record, ["Visita", "Situação da visita", "Situacao da visita"]),
+        "visita": (situacao_visita_tbo(record) if tipo == "TBO" else
+                   _value(record, ["Visita", "Situação da visita", "Situacao da visita"])),
         "observacoes": _value(record, ["Observações", "observacoes", "Observa_es"]),
         "tubo": tubo,
         "data_coleta": data_coleta,
@@ -824,7 +839,10 @@ def _ensure_visit_columns(row, tipo, cfg_tipo, record):
     row.setdefault("Quarteirão", detalhes.get("quarteirao"))
     row.setdefault("Morador", detalhes.get("morador"))
     row.setdefault("Tipo do imóvel", detalhes.get("tipo_imovel"))
-    row.setdefault("Visita", detalhes.get("visita"))
+    if tipo == "TBO":
+        row["Visita"] = detalhes["visita"]
+    else:
+        row.setdefault("Visita", detalhes.get("visita"))
     row.setdefault("Observações", detalhes.get("observacoes"))
     row.setdefault("Observa_es", detalhes.get("observacoes"))
     _set_if_empty(row, "Ciclo", _leaf_exact_value(record, ["Ciclo"]))

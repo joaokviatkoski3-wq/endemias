@@ -550,6 +550,11 @@ def salvar_visita(cur, id_visita, kobo_uuid, row, tipo, cfg_tipo, agora_iso, con
     # A tabela relacional e a fonte para consultas. A coluna antiga conserva
     # uma representacao legivel e retrocompativel da resposta recebida.
     acs_valores = (acs_presente, acs_nome)
+    situacao = normalizar_categoria(row.get("Visita") or row.get("visita"))
+    if tipo == "TBO":
+        situacao = normalizar_categoria(valor_campo_kobo(row, "Visita", "Situação da visita"))
+        if (situacao or "").casefold() not in work_types.SITUACOES_TBO:
+            situacao = None
 
     valores = (
         val_str(kobo_uuid), val_int(row.get("_id")), tipo,
@@ -564,7 +569,7 @@ def salvar_visita(cur, id_visita, kobo_uuid, row, tipo, cfg_tipo, agora_iso, con
         val_str(row.get(col_seq)) if col_seq else None,
         val_str(row.get("Morador")),
         normalizar_categoria(row.get("Tipo do imóvel") or row.get("Imóvel")),
-        normalizar_categoria(row.get("Visita") or row.get("visita")),
+        situacao,
         val_str(row.get("Lado") or row.get("lado")),
         val_bool(row.get("O imóvel possui água encanada fornecida pela Sanepar?")),
         val_str(row.get("Observações") or row.get("observacoes")),
