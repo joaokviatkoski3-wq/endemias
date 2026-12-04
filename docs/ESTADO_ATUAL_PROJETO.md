@@ -5,6 +5,12 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.42.1**, release `aba2bc0`, ativa desde 04/12/2026. A prévia do TBO
+  oferece um único botão de envio. O VSATT resolve o cadastro territorial
+  automaticamente e solicita a confirmação do grupo. A publicação não
+  exigiu migração, preservou 121 tabelas e confirmou as entradas do sistema.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-tbo2421-resultado.json`.
+
 - **2.42.0**, release `1073de4`, ativa desde 04/12/2026. A fila TBO aceita
   o código municipal e a geometria da malha ativa do GeoVSATT para cadastrar
   o quarteirão no Conta Ovos junto com a ação, após confirmação. A consulta
