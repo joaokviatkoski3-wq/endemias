@@ -2,16 +2,19 @@
 
 Em **Ovitrampas → Envios TBO**, o operador pode listar e conferir visitas, e
 o administrador ou superadmin pode definir o início da fila, enviar e conciliar.
-A migração PostgreSQL 0060 cria as tabelas de controle. Os registros de visita
+As migrações PostgreSQL 0060 e 0061 preparam as tabelas de controle. Os registros de visita
 e seus códigos SisPNCD permanecem independentes da fila.
 
 1. Abra os grupos de 01/12/2026 e identifique pelo histórico o único grupo
    pendente. Confirme a escolha. Os demais grupos do dia ficam no histórico
    manual e as datas anteriores ficam fora do recorte.
-2. Confira as visitas e os totais. Informe o ID interno do quarteirão no
-   Conta Ovos e confirme a identidade com os dados retornados pelo GET.
-   A integração usa apenas quarteirões existentes identificáveis no histórico
-   remoto. O número local do quarteirão não é usado como ID interno.
+2. Confira as visitas e os totais. Use **Conferir no cadastro do VSATT**
+   para ver o código municipal, a localidade e o contorno. **Enviar com
+   código municipal** usa o quarteirão existente no Conta Ovos se o código
+   já estiver cadastrado ou cria o quarteirão junto com a ação. Confira se o
+   código remoto corresponde ao mesmo território. Quando houver código
+   ambíguo ou geometria incompatível, use o ID interno de um quarteirão
+   conferido no Conta Ovos.
 3. Confirme o envio de um grupo por vez. A fila guarda o operador, horário,
    destino, visitas, valores transmitidos e código HTTP. Dois grupos locais
    não podem reservar o mesmo bloco remoto na mesma data.

@@ -17,6 +17,7 @@ from app_core import contaovos_fila
 from app_core import contaovos_registro
 from app_core import contaovos_sync
 from app_core import contaovos_tbo
+from app_core import contaovos_tbo_territorio
 from app_core import esporotricose_bloqueio
 from app_core import geovsatt as geo
 from app_core import geovsatt_bloqueios as bloqueios
@@ -89,7 +90,7 @@ def api_tbo_previa():
 @login_required
 @nivel_min("admin")
 def api_tbo_operar(acao):
-    if acao not in {"iniciar", "bloco", "enviar", "conciliar"}:
+    if acao not in {"iniciar", "bloco", "territorio", "enviar", "conciliar"}:
         abort(404)
     dados = request.get_json(silent=True)
     if not isinstance(dados, dict):
@@ -106,10 +107,24 @@ def api_tbo_operar(acao):
             return jsonify(contaovos_tbo.consultar_bloco(
                 contaovos_credencial.read_key(), dados.get("bloco"),
             ))
+        elif acao == "territorio":
+            _, localidade, quarteirao = contaovos_tbo._chave(*grupo)
+            return jsonify(contaovos_tbo_territorio.preparar(
+                _db_path(), current_app.config["BASE_DIR"], _usuario_atual(), localidade, quarteirao,
+            ))
         elif acao == "enviar" and dados.get("confirmado") is True:
+            cadastro = None
+            if dados.get("modo") == "codigo":
+                _, localidade, quarteirao = contaovos_tbo._chave(*grupo)
+                territorio = contaovos_tbo_territorio.preparar(
+                    _db_path(), current_app.config["BASE_DIR"], _usuario_atual(), localidade, quarteirao,
+                )
+                if territorio["hash"] != dados.get("hash_territorio"):
+                    raise ValueError("O cadastro territorial mudou. Confira o quarteirão novamente.")
+                cadastro = territorio["dados"]
             return jsonify(contaovos_tbo.enviar(
                 _db_path(), *grupo, dados.get("bloco"), dados.get("hash"),
-                usuario, contaovos_credencial.read_key(),
+                usuario, contaovos_credencial.read_key(), cadastro=cadastro,
             ))
         elif acao == "conciliar" and dados.get("confirmado") is True:
             contaovos_tbo.conciliar(_db_path(), *grupo, dados.get("referencia"), usuario)

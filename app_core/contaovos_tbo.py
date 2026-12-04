@@ -91,7 +91,12 @@ def _apresentar(conn, grupo, inicio):
         return grupo
     envio = _envio(conn, chave)
     if envio:
-        grupo.update(status=envio["status"], bloco_remoto=envio["bloco_remoto"], http=envio["http"])
+        destino = str(envio["bloco_remoto"])
+        grupo.update(status=envio["status"], http=envio["http"])
+        if destino.startswith("codigo:"):
+            grupo["codigo_remoto"] = destino.removeprefix("codigo:")
+        else:
+            grupo["bloco_remoto"] = destino
         try:
             mudou = json.loads(envio["snapshot"])["hash"] != _previa(conn, chave)["hash"]
         except ValueError:
@@ -241,12 +246,20 @@ def consultar_bloco(key, block_id):
     raise ValueError("O ID não foi localizado no histórico remoto do município.")
 
 
-def enviar(target, data, localidade, quarteirao, block_id, hash_previa, operador, key):
+def enviar(target, data, localidade, quarteirao, block_id, hash_previa, operador, key, *, cadastro=None):
     chave = _chave(data, localidade, quarteirao)
     if chave[0] > date.today().isoformat():
         raise ValueError("A data da visita não pode ser futura.")
-    bloco = consultar_bloco(key, block_id)
-    bloco_id = int(bloco["block_id"])
+    if cadastro is None:
+        bloco = consultar_bloco(key, block_id)
+        campos_destino = {"block_id": int(bloco["block_id"])}
+        destino = str(bloco["block_id"])
+    else:
+        if block_id is not None or cadastro.get("block_group_id") != str(chave[2]):
+            raise ValueError("O código do destino diverge do quarteirão conferido.")
+        contaovos_client.validate_private_access(key)
+        campos_destino = cadastro
+        destino = "codigo:" + cadastro["block_group_id"]
     conn = _conectar(target)
     try:
         inicio = _inicio(conn)
@@ -259,17 +272,17 @@ def enviar(target, data, localidade, quarteirao, block_id, hash_previa, operador
             raise ValueError("As visitas mudaram. Abra a prévia novamente.")
         if grupo["erros"] or any(item["enviado_manual"] for item in grupo["visitas"]):
             raise ValueError("O grupo tem inconsistências ou visitas lançadas manualmente.")
-        grupo["payload"]["block_id"] = bloco_id
+        grupo["payload"].update(campos_destino)
         # A reserva fica gravada mesmo se o servidor parar durante o POST.
         cursor = conn.execute(
             """INSERT INTO contaovos_tbo_envios
                (data,id_localidade,quarteirao,bloco_remoto,status,snapshot,operador,registrado_em)
                VALUES (?,?,?,?,'enviando',?,?,?) ON CONFLICT DO NOTHING""",
-            (*chave, bloco_id, json.dumps(grupo, ensure_ascii=False), operador, _agora()),
+            (*chave, destino, json.dumps(grupo, ensure_ascii=False), operador, _agora()),
         )
         if not cursor.rowcount:
             anterior = _envio(conn, chave)
-            if not anterior or anterior["status"] != "recusado" or anterior["bloco_remoto"] != bloco_id:
+            if not anterior or anterior["status"] != "recusado" or str(anterior["bloco_remoto"]) != destino:
                 raise ValueError("Já existe um envio para este grupo ou para este bloco remoto nessa data.")
             recusas = json.loads(anterior["recusas_anteriores"])
             recusas.append({campo: anterior[campo] for campo in (

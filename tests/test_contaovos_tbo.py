@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import tempfile
@@ -5,7 +6,7 @@ import unittest
 from contextlib import closing
 from unittest.mock import patch
 
-from app_core import contaovos_tbo
+from app_core import contaovos_tbo, contaovos_tbo_territorio
 
 
 class GruposTboTest(unittest.TestCase):
@@ -127,6 +128,43 @@ class EnvioTboTest(unittest.TestCase):
             self.assertEqual(post.call_count, 2)
         resultado = contaovos_tbo.previa(self.path, *self.chave)
         self.assertEqual(resultado["recusas_anteriores"][0]["http"], 400)
+
+
+    def test_envia_por_codigo_com_contorno_e_reserva_unica(self):
+        contaovos_tbo.iniciar(self.path, 1, 10, "gestor")
+        previa = contaovos_tbo.previa(self.path, *self.chave)
+        geometria = {
+            "type": "MultiPolygon",
+            "coordinates": [[[[-49.30, -25.30], [-49.30, -25.301], [-49.299, -25.301],
+                              [-49.299, -25.30], [-49.30, -25.30]]]],
+        }
+        camada = {"features": [{"properties": {"Localidade": 1, "id_quart": "0010"},
+                                "geometry": geometria}]}
+        with patch.object(contaovos_tbo_territorio.geovsatt, "quarteiroes", return_value=camada), \
+             patch.object(contaovos_tbo_territorio.db, "query_one", return_value={"nome": "Tamboara"}):
+            destino = contaovos_tbo_territorio.preparar(self.path, ".", {}, 1, 10)["dados"]
+            outra = {"properties": {"Localidade": 2, "id_quart": 10}, "geometry": geometria}
+            camada["features"].append(outra)
+            with self.assertRaisesRegex(ValueError, "outro território"):
+                contaovos_tbo_territorio.preparar(self.path, ".", {}, 1, 10)
+
+        with patch.object(contaovos_tbo.contaovos_client, "validate_private_access") as validar, \
+             patch.object(contaovos_tbo.contaovos_client, "send_action",
+                          return_value={"ok": True, "status_code": 200}) as post:
+            def enviar():
+                return contaovos_tbo.enviar(self.path, *self.chave, None, previa["hash"],
+                                          "gestor", "teste", cadastro=destino)
+            self.assertEqual(enviar()["status"], "aceito")
+            with self.assertRaisesRegex(ValueError, "Já existe"):
+                enviar()
+        post.assert_called_once()
+        validar.assert_called_with("teste")
+        payload = post.call_args.args[1]
+        self.assertEqual(payload["block_group_id"], "10")
+        self.assertEqual(payload["block_address_district"], "Tamboara")
+        self.assertEqual(json.loads(payload["block_coordinates"])[0], [-25.30, -49.30])
+        self.assertNotIn("block_id", payload)
+        self.assertEqual(contaovos_tbo.grupos(self.path)[0]["codigo_remoto"], "10")
 
 
 if __name__ == '__main__':
