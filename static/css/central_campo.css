@@ -18,7 +18,7 @@
   line-height: 1.12;
   margin: 0;
 }
-.campo-central-resumo {
+.campo-card-ferramenta {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -29,10 +29,13 @@
   border-radius: 20px;
   cursor: pointer;
   list-style: none;
+  text-decoration: none;
 }
-.campo-central-resumo::-webkit-details-marker { display: none; }
-.campo-central-resumo strong { display: block; font-size: clamp(1.3rem, 4vw, 1.75rem); }
-.campo-central-resumo small { display: block; margin-top: 5px; color: #e2edff; font-size: 1rem; }
+.campo-card-ferramenta:hover { color: white; }
+a.campo-card-ferramenta .campo-central-chevron { transform: rotate(-45deg); }
+.campo-card-ferramenta::-webkit-details-marker { display: none; }
+.campo-card-ferramenta strong { display: block; font-size: clamp(1.3rem, 4vw, 1.75rem); }
+.campo-card-ferramenta small { display: block; margin-top: 5px; color: #e2edff; font-size: 1rem; }
 .campo-central-chevron {
   width: 11px;
   height: 11px;
@@ -118,8 +121,6 @@
 }
 
 
-.campo-acesso-visitas { height: auto; min-height: 76px; }
-.campo-acesso-visitas small { display: block; margin-top: 3px; color: var(--text2); font-weight: 400; }
 .campo-visitas { gap: 22px; }
 .campo-visitas-consulta { display: grid; gap: 12px; }
 .campo-visitas-consulta > .campo-painel-acoes { gap: 10px; }

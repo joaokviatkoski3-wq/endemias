@@ -6,6 +6,9 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.45.1": [
+        "Minhas visitas agora aparece no mesmo padrão de card azul dos Diários de campo.",
+    ],
     "2.45.0": [
         "Abra Minhas visitas para consultar seu histórico, acompanhar a revisão e localizar os diários devolvidos.",
         "Busque por logradouro, quarteirão ou número do envio. O botão Ver devolvidos mostra a quantidade encontrada.",
