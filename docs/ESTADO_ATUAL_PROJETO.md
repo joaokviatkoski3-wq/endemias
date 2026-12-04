@@ -5,6 +5,14 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.42.0**, release `1073de4`, ativa desde 04/12/2026. A fila TBO aceita
+  o código municipal e a geometria da malha ativa do GeoVSATT para cadastrar
+  o quarteirão no Conta Ovos junto com a ação, após confirmação. A consulta
+  em produção validou o contorno único de 20 vértices do quarteirão 1398 de
+  Tamboara e o escopo da chave. A migração `0061` preservou 121 tabelas
+  existentes. Nenhuma visita foi enviada durante a implantação.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-tbo2420-resultado.json`.
+
 - **2.41.1**, release `97eb333`, ativa desde 04/12/2026. A importação
   TBO lê a situação pelo nome exato da pergunta e aceita somente situações
   válidas. Foram recuperadas as situações de 105 visitas de Tamboara de
