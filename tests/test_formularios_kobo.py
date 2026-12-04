@@ -208,6 +208,69 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertTrue(self.client.post(endpoint, json=review_body).json['ja_aplicado'])
         self.assertEqual(db.scalar(str(self.f.path), 'SELECT COUNT(*) FROM bri_registros'), before + 1)
 
+    def test_minhas_visitas_filtra_proprios_e_oficiais_por_vinculo(self):
+        url = "/api/formularios/campo/minhas-visitas"
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        id_bri = forms.salvar(str(self.f.path), "kobo_BRI", self.payload, {"id_usuario": 5},
+                             uuid_cliente=str(uuid4()), status="enviado")
+        self.f.sql("UPDATE formularios SET status='devolvido', motivo_devolucao=? WHERE id_formulario=?",
+                   ("Confira a carga.", id_bri))
+        outro = forms.salvar(str(self.f.path), "kobo_BRI", self.payload, {"id_usuario": 1},
+                            uuid_cliente=str(uuid4()), status="enviado")
+        self.f.sql("UPDATE formularios SET status='devolvido' WHERE id_formulario=?", (outro,))
+
+        response = self.client.get(url, query_string={"inicio": "2026-06-03", "fim": "2026-06-03",
+                                                       "tipo": "kobo_BRI", "status": "devolvido"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        item, = response.json["itens"]
+        self.assertEqual((item["id"], item["data"], item["motivo"]), (id_bri, "2026-06-03", "Confira a carga."))
+        self.assertEqual(item["href"], f"/formularios/kobo/BRI?envio={id_bri}")
+        self.assertEqual(self.client.get(f"/api/formularios/kobo/BRI/{outro}").status_code, 404)
+        self.assertEqual(self.client.get(url, query_string={"inicio": "2026-06-04",
+                                                            "status": "devolvido"}).json["total"], 0)
+        self.assertEqual(self.client.get(url + "?inicio=2026-06-05&fim=2026-06-03").status_code, 400)
+        oficiais = self.client.get(url + "?status=oficializado").json["itens"]
+        self.assertEqual([row["id"] for row in oficiais], ["ficticio-visitas"])
+        self.assertEqual(oficiais[0]["tipo"], "kobo_TB")
+        self.f.sql("UPDATE visitas SET data='2026-06-01 12:00:00' WHERE id_visita='ficticio-visitas'")
+        self.assertEqual(self.client.get(url + "?inicio=2026-06-01&fim=2026-06-01").json["total"], 1)
+        uuid_tb = str(uuid4())
+        tb = forms.salvar(str(self.f.path), "kobo_TB", self.payload, {"id_usuario": 5},
+                          uuid_cliente=uuid_tb, status="enviado")
+        self.f.sql("UPDATE formularios SET status='oficializado' WHERE id_formulario=?", (tb,))
+        self.f.sql("UPDATE visitas SET kobo_uuid=? WHERE id_visita='ficticio-visitas'", ("vsatt-" + uuid_tb,))
+        self.assertEqual([row["id"] for row in self.client.get(url + "?status=oficializado").json["itens"]], [tb])
+        self.assertEqual(self.f.client("endemias", 2).get(url).status_code, 403)
+        self.assertEqual(self.f.client("ambiental", 1).get(url).json["itens"], [])
+        self.assertEqual(self.f.client("ambiental", 4).get(url + "?tipo=kobo_TB").status_code, 400)
+
+        central = self.client.get("/formularios/campo-offline")
+        self.assertIn(b'Minhas visitas', central.data)
+        page = self.client.get("/formularios/campo-offline/minhas-visitas")
+        self.assertEqual(page.headers["X-Endemias-Campo-Offline"], "1")
+        self.assertNotIn(b'Confira a carga.', page.data)
+        copia = self.client.get("/api/formularios/kobo/pacote-offline").json["minhas_visitas"]
+        self.assertEqual(copia["total"], 2)
+        self.assertTrue(all("motivo" not in row and "href" not in row and "payload" not in row
+                            for row in copia["itens"]))
+
+    def test_minhas_visitas_pagina_sem_perder_o_historico(self):
+        for _ in range(22):
+            forms.salvar(str(self.f.path), "kobo_BRI", self.payload, {"id_usuario": 5},
+                         uuid_cliente=str(uuid4()), status="rascunho")
+        url = "/api/formularios/campo/minhas-visitas?tipo=kobo_BRI"
+        primeira, segunda = (self.client.get(url + f"&pagina={p}").json for p in (1, 2))
+        self.assertEqual(primeira["total"], 22)
+        self.assertEqual(len(primeira["itens"]), 20)
+        self.assertEqual(len(segunda["itens"]), 2)
+        self.assertGreater(primeira["itens"][-1]["id"], segunda["itens"][0]["id"])
+        with mock.patch("app_core.minhas_visitas.LIMITE_OFFLINE", 2):
+            copia = self.client.get("/api/formularios/kobo/pacote-offline").json["minhas_visitas"]
+        self.assertEqual(copia["total"], 22)
+        self.assertEqual([item["id"] for item in copia["itens"]],
+                         [item["id"] for item in primeira["itens"][:2]])
+
     def test_pacote_offline_dos_diarios_permitidos_por_conta_e_setor(self):
         route = '/api/formularios/kobo/pacote-offline'
         endemias = {'PE', 'PE_CADASTRO', 'TB', 'TBO', 'PVE', 'BRI', 'RECOLHIMENTO', 'LIRAA'}

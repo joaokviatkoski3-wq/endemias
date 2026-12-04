@@ -89,6 +89,12 @@ ARTIGOS = (
          "Toque em Preparar para uso offline. Depois que a Central indicar que está pronta, você pode abrir os diários preparados por até 24 horas.",
          "Ao reconectar, toque em Sincronizar envios para encaminhar à revisão os registros que ficaram na fila. Se necessário, entre novamente com a mesma conta."),
         areas=COMUNS, tags=("offline", "sem internet", "celular", "instalar", "pwa")),
+    _artigo("minhas-visitas", "Consultar minhas visitas", "Formulários", "/formularios/campo-offline/minhas-visitas",
+        "Consulte os envios da sua conta e, no Endemias, as visitas oficiais vinculadas ao seu cadastro de agente.",
+        ("Filtre por período, atividade ou situação. Use Ver devolvidos para encontrar registros que precisam de correção.",
+         "Abra o diário para conferir o motivo da devolução e ajustar o envio. Para o RG, consulte os envios na tela de Registro Geográfico.",
+         "Com o aparelho preparado, consulte os registros locais e até os 100 resumos mais recentes baixados."),
+        areas=COMUNS, tags=("histórico", "atividades", "visitas", "offline", "devolução")),
     _artigo("campo-avisos", "Consultar os resultados das minhas coletas", "Formulários", "/formularios/campo-offline/avisos",
         "O sininho da Central e dos diários de Endemias mostra os resultados dos tubos da sua equipe.",
         ("Com conexão, toque no sininho para ver os resultados recentes e marcar os avisos como lidos.",
@@ -269,7 +275,7 @@ def _publico(article):
 
 def orientacoes_campo():
     return [_publico(article) for article in ARTIGOS
-            if article["id"] in {"formularios-proprios", "campo-offline"}]
+            if article["id"] in {"formularios-proprios", "campo-offline", "minhas-visitas"}]
 
 
 def _permitido(article, user, setor):

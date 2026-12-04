@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Minhas visitas · Central de campo{% endblock %}
+{% block page_title %}VSATT{% endblock %}
+{% block extra_css %}
+<link rel="manifest" href="/manifest-campo.webmanifest">
+<link rel="stylesheet" href="/static/css/central_campo.css?v={{ APP_VERSION }}">
+{% endblock %}
+{% block content %}
+<section id="campo-minhas-visitas" class="campo-central campo-visitas" data-usuario="{{ usuario_atual.id_usuario }}">
+  <header class="campo-central-titulo">
+    <h1>Minhas visitas</h1>
+    <a class="btn btn-outline" href="{{ url_for('formularios_kobo.campo_offline') }}">Voltar à Central</a>
+  </header>
+  <div class="campo-visitas-consulta">
+    <div class="campo-painel-acoes">
+      <button class="btn btn-outline" id="campo-visitas-filtros-toggle" type="button"
+              aria-expanded="false" aria-controls="campo-visitas-filtros">
+        <img class="icon-svg" src="/static/icons/busca.svg" alt=""> <span id="campo-visitas-filtros-rotulo">Filtros</span>
+      </button>
+      <button class="btn btn-outline" id="campo-visitas-devolvidos" type="button" aria-pressed="false">Ver devolvidos</button>
+    </div>
+    <form class="campo-visitas-filtros" id="campo-visitas-filtros" hidden>
+      <label>De <input name="inicio" type="date"></label>
+      <label>Até <input name="fim" type="date"></label>
+      <label>Atividade <select name="tipo">
+        <option value="">Todas</option>
+        {% for tipo, titulo in atividades.items() %}<option value="{{ tipo }}">{{ titulo }}</option>{% endfor %}
+      </select></label>
+      <label>Situação <select name="status">
+        <option value="">Todas</option>
+        {% for status, titulo in situacoes.items() %}<option value="{{ status }}">{{ titulo }}</option>{% endfor %}
+      </select></label>
+      <div class="campo-painel-acoes">
+        <button class="btn btn-primary" type="submit">Filtrar</button>
+        <button class="btn btn-ghost" id="campo-visitas-limpar" type="button">Limpar filtros</button>
+      </div>
+    </form>
+  </div>
+  <details id="campo-visitas-aparelho-area" class="campo-painel" hidden>
+    <summary>Registros neste aparelho <span id="campo-visitas-aparelho-contagem"></span></summary>
+    <ul class="campo-visitas-lista" id="campo-visitas-aparelho"></ul>
+  </details>
+  <section class="campo-visitas-historico" aria-labelledby="campo-visitas-historico-titulo">
+    <h2 id="campo-visitas-historico-titulo">Histórico</h2>
+    <p id="campo-visitas-status" role="status">Carregando suas visitas…</p>
+    <ul class="campo-visitas-lista" id="campo-visitas-itens"></ul>
+    <nav id="campo-visitas-paginacao" class="campo-painel-acoes" aria-label="Páginas das visitas" hidden>
+      <button id="campo-visitas-anterior" class="btn btn-outline" type="button">Anterior</button>
+      <span id="campo-visitas-pagina"></span>
+      <button id="campo-visitas-proxima" class="btn btn-outline" type="button">Próxima</button>
+    </nav>
+  </section>
+  <noscript>Ative o JavaScript para consultar suas visitas.</noscript>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>
+{% if rg %}<script nonce="{{ csp_nonce() }}" src="/static/js/rg_campo_offline.js?v={{ APP_VERSION }}"></script>{% endif %}
+<script nonce="{{ csp_nonce() }}" src="/static/js/minhas_visitas.js?v={{ APP_VERSION }}"></script>
+{% endblock %}

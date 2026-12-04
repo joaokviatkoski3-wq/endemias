@@ -4,6 +4,14 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.45.0": {
+        "areas": ("endemias",),
+        "titulo": "Minhas visitas na Central de campo",
+        "mudancas": [
+            "Consulte seus diários e as visitas vinculadas ao seu cadastro de agente.",
+            "Filtre por período, atividade e situação e encontre os diários devolvidos para correção.",
+        ],
+    },
     "2.44.0": {
         "areas": ("endemias",),
         "titulo": "Diários de campo e acesso offline",

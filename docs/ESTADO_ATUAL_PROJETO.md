@@ -3,6 +3,14 @@
 Atualizado em 04/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Preparado para homologação
+
+- **2.45.0** acrescenta Minhas visitas à Central de campo, com filtros de
+  período, atividade e situação e acesso aos diários devolvidos. A consulta
+  usa a autoria da conta e, no Endemias, o vínculo confirmado com o agente.
+  A preparação offline inclui até 100 resumos recentes, sem o conteúdo
+  dos formulários nem os motivos da devolução.
+
 ## Produção confirmada
 
 - **2.44.0**, release `fade7c4`, ativa desde 04/12/2026. A Central reúne os

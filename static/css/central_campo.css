@@ -116,3 +116,66 @@
   .campo-central-titulo, .campo-central-diarios[open] .campo-central-conteudo, .campo-central-chevron, .campo-cartao { animation: none; transition: none; }
   .campo-cartao:active { transform: none; }
 }
+
+
+.campo-acesso-visitas { height: auto; min-height: 76px; }
+.campo-acesso-visitas small { display: block; margin-top: 3px; color: var(--text2); font-weight: 400; }
+.campo-visitas { gap: 22px; }
+.campo-visitas-consulta { display: grid; gap: 12px; }
+#campo-visitas-devolvidos[aria-pressed="true"] { color: var(--primary); border-color: currentColor; font-weight: 700; }
+.campo-visitas-filtros {
+  display: grid;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.campo-visitas-filtros label { min-width: 0; font-weight: 600; }
+.campo-visitas-filtros label > * {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+}
+.campo-visitas-filtros .campo-painel-acoes { grid-column: 1 / -1; }
+.campo-visitas h2 { font-size: 1.15rem; margin: 0 0 12px; }
+.campo-visitas-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.campo-visita {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.campo-visita-resumo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  list-style: none;
+}
+summary.campo-visita-resumo { cursor: pointer; border-radius: 14px; }
+.campo-visita-resumo::-webkit-details-marker { display: none; }
+.campo-visita details[open] .campo-central-chevron { transform: translateY(3px) rotate(225deg); }
+.campo-visita-dados { display: grid; gap: 4px; }
+.campo-visita-meta { color: var(--text2); }
+.campo-visita-situacao {
+  width: fit-content;
+  border-radius: 20px;
+  background: var(--surface2);
+  padding: 3px 9px;
+  font-size: .83rem;
+}
+.campo-visita-conteudo { border-top: 1px solid var(--border); margin-inline: 14px; padding: 8px 0 4px; }
+.campo-visita p { margin: 5px 0; color: var(--text2); }
+.campo-visita .campo-visita-editar { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.campo-visita[data-status="devolvido"] .campo-visita-situacao {
+  background: color-mix(in srgb, var(--red, #af414e) 14%, var(--surface));
+  font-weight: 700;
+}
+#campo-visitas-paginacao { align-items: center; justify-content: space-between; margin-top: 16px; }
+@media (min-width: 760px) {
+  .campo-visitas-filtros { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

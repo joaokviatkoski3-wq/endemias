@@ -22,7 +22,7 @@ def tipos(usuario):
     return allowed
 
 
-def _resumo(payload, tipo, definicoes, agentes):
+def resumir(payload, tipo, definicoes, agentes):
     if tipo == "rg_atualizacao":
         return dict(localidade=payload.get("localidade"), quadra=payload.get("quarteirao"),
                     data=payload.get("data_atualizacao"), endereco="",
@@ -100,7 +100,7 @@ def listar(target, usuario, args):
             " FROM formularios WHERE "+" AND ".join(where)+" ORDER BY id_formulario DESC",params)
         total=0
         for row in rows:
-            resumo=_resumo(json.loads(row["payload_json"]),row["tipo_formulario"],definicoes,agentes)
+            resumo=resumir(json.loads(row["payload_json"]),row["tipo_formulario"],definicoes,agentes)
             dia=resumo.get("data") or (row["enviado_em"] or "")[:10]
             if ((filtros["inicio"] and dia<filtros["inicio"]) or
                 (filtros["fim"] and dia>filtros["fim"])):

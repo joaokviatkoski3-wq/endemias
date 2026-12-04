@@ -57,6 +57,11 @@
   </details>
 
   {% if offline %}
+  <a class="campo-cartao campo-acesso-visitas" href="{{ url_for('formularios_kobo.minhas_visitas_page') }}">
+    <span class="campo-cartao-icone"><img class="icon-svg" src="/static/icons/relogio.svg" alt=""></span>
+    <span>Minhas visitas<small>Histórico, revisão e registros devolvidos</small></span>
+    <span class="campo-cartao-seta" aria-hidden="true">›</span>
+  </a>
   <details class="campo-painel" id="campo-dispositivo">
     <summary>Instalação e uso offline</summary>
     <p id="campo-offline-status" role="status">Verificando este aparelho…</p>

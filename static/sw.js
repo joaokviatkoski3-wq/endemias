@@ -8,8 +8,9 @@ const FIELD_IDENTITY = '/__endemias_campo_user';
 const FORMS_HOME = '/formularios';
 const FIELD_HOME = '/formularios/campo-offline';
 const FIELD_NOTICES = FIELD_HOME + '/avisos';
+const FIELD_VISITS = FIELD_HOME + '/minhas-visitas';
 const DIARY = /^\/formularios\/kobo\/[A-Z_]+$/;
-const isFieldPage = path => path === FIELD_HOME || path === RG || DIARY.test(path);
+const isFieldPage = path => path === FIELD_HOME || path === FIELD_VISITS || path === RG || DIARY.test(path);
 const TTL = 24*60*60*1000;
 let pageEpoch=0,fieldEpoch=0;
 self.addEventListener('install', event => event.waitUntil(
@@ -93,7 +94,7 @@ async function storeField(user) {
   const home=await fetchPage(FIELD_HOME);
   const html=await home.clone().text();
   const links=Array.from(html.matchAll(/href=["'](\/formularios\/[^"']+)["']/g), match=>match[1]);
-  const diaries=[...new Set(links.filter(path=>path===RG||DIARY.test(path)))];
+  const diaries=[...new Set(links.filter(path=>path!==FIELD_HOME&&isFieldPage(path)))];
   const responses=[home,...await Promise.all(diaries.map(fetchPage))];
   const validade=Date.now()+TTL, keys=[FIELD_HOME,...diaries].map(path=>fieldKey(path,pack));
   try{

@@ -351,6 +351,7 @@
           await sync();
         }catch(e){failure(e);}
       }else {connection('Sem internet');await checkOfflineAccess();}
+      if(new URLSearchParams(location.search).get('aba')==='envios')await view('envios');
     }catch(e){
       message(e.message,true);connection('Armazenamento indisponível');$('rgc-sync').disabled=true;
       if($('rgc-baixar'))$('rgc-baixar').disabled=true;

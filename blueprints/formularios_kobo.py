@@ -6,7 +6,7 @@ from flask import Blueprint,jsonify,render_template,request,current_app,redirect
 from app_core import auth,blueprint_helpers as bh,formularios as forms,formularios_kobo as core
 from app_core import audit,db,permissoes,setores,campo_protocolo,formulario_campo,formulario_fluxo,formulario_piloto
 from app_core.formulario_revisao import versao as etag
-from app_core import ajuda, campo_push, campo_release
+from app_core import ajuda, campo_push, campo_release, minhas_visitas
 
 bp=Blueprint('formularios_kobo',__name__)
 
@@ -116,6 +116,30 @@ def campo_offline():
     return response
 
 
+@bp.get('/formularios/campo-offline/minhas-visitas')
+def minhas_visitas_page():
+    usuario = user()
+    if not formulario_piloto.habilitado(usuario):
+        return render_template("403.html"), 403
+    response = current_app.make_response(render_template(
+        "minhas_visitas.html", central_campo=True, atividades=minhas_visitas.atividades(usuario),
+        situacoes=minhas_visitas.SITUACOES, rg=setores.atual() != "ambiental",
+        avisos_campo=mostrar_avisos_campo(usuario), avisos_push_campo=campo_push.modo(usuario),
+        ajuda_campo=ajuda.orientacoes_campo(),
+    ))
+    response.headers["X-Endemias-Campo-Offline"] = "1"
+    return response
+
+
+@bp.get('/api/formularios/campo/minhas-visitas')
+def minhas_visitas_dados():
+    usuario = user()
+    if not formulario_piloto.habilitado(usuario):
+        return jsonify({"erro": "Minhas visitas está disponível para contas de campo."}), 403
+    return jsonify({"usuario": usuario["id_usuario"],
+                    **minhas_visitas.pesquisar(bh.db_target(), usuario, request.args)})
+
+
 @bp.get('/api/formularios/kobo/pacote-offline')
 def pacote_offline():
     usuario = user()
@@ -129,7 +153,8 @@ def pacote_offline():
     referencias = (formulario_piloto.catalogos(bh.db_target())
                    if setores.atual() != 'ambiental' else {})
     return jsonify({'usuario': usuario['id_usuario'], 'esquemas': definitions,
-                    'release': campo_release.atual(), 'referencias': referencias})
+                    'release': campo_release.atual(), 'referencias': referencias,
+                    'minhas_visitas': minhas_visitas.pacote(bh.db_target(), usuario)})
 
 
 @bp.get('/api/formularios/kobo/versao-offline')
