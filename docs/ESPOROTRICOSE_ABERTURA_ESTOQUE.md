@@ -115,10 +115,10 @@ a quantidade entregue e o limite restante.
 
 A compensação reduz o saldo municipal e credita a mesma quantidade à
 SESA. A quantidade total entregue é debitada da SESA e segue o processo
-usual de baixa ZooMed. O extrato registra a compensação separadamente
-da entrada por recebimento e da saída da receita. A auditoria mantém o
-responsável e o histórico das correções. A opção desaparece ao esgotar
-o limite. Reduzir ou estornar uma entrega devolve a parte correspondente
+usual de baixa ZooMed. A lista de saídas exibe somente a entrega SESA.
+No extrato, a compensação fica em **Ajustes de estoque**. A auditoria
+mantém o responsável e o histórico das correções. A opção e o contador
+desaparecem ao esgotar o limite. Reduzir ou estornar uma entrega devolve a parte correspondente
 ao limite, e transferir a entrega para o Município estorna sua compensação.
 
 ## Referência do corte

@@ -231,7 +231,6 @@ function render(){
       <div class="doe-entregas">${(r.entregas || []).map(e => `
         <div class="doe-entrega-row" id="entrega-${Number(e.id_entrega)}">
         <span class="doe-chip">${data(e.data_entrega)} · ${num(e.quantidade)} cápsula(s) · ${esc(e.fonte_medicacao || 'SESA')} · Baixa ZooMed ${zoomedBadge(e.baixa_zoomed)}</span>
-        ${e.compensacao_municipio ? `<span class="muted">${num(e.compensacao_municipio)} cápsulas compensadas do Município</span>` : ''}
         ${podeOperar && e.estoque_novo ? `
           <button class="btn btn-outline btn-sm" type="button" data-acao-baixa
                   onclick="alterarBaixa(${e.id_entrega}, ${e.baixa_zoomed !== 'Sim'}, this)">

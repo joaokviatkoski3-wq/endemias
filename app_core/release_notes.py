@@ -4,6 +4,13 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.40.4": {
+        "areas": ("ambiental",),
+        "titulo": "Saídas de medicação e ajustes de estoque",
+        "mudancas": [
+            "A lista de saídas mostra a entrega SESA. A compensação fica em Ajustes de estoque, no extrato.",
+        ],
+    },
     "2.40.3": {
         "areas": ("ambiental",),
         "titulo": "Compensação de estoque da Esporotricose",

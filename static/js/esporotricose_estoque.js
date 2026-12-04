@@ -45,8 +45,7 @@ async function carregarEspEstoque() {
           <div><dt>Saldo</dt><dd class="${item.saldo < 0 ? 'esporo-stock-negativo' : 'esporo-stock-saldo'}">${fmtNum(item.saldo)}</dd></div>
         </dl>
         <p class="esporo-stock-referencia">Saídas · ${fmtNum(item.saidas)} no período · ${fmtNum(item.historico_zoomed)} anteriores no ZooMed${item.historico_vsatt ? ` · ${fmtNum(item.historico_vsatt)} anteriores no VSATT` : ''}</p>
-        ${item.fonte === 'Município' && compensacao ? `<p class="esporo-stock-referencia">Compensação para a SESA · ${fmtNum(compensacao.aplicada)} de ${fmtNum(compensacao.limite)} cápsulas · <strong>${compensacao.restante ? `Restam ${fmtNum(compensacao.restante)}` : 'Concluída'}</strong></p>` : ''}
-        ${item.compensacao > 0 ? `<p class="esporo-stock-referencia">Compensação do Município · +${fmtNum(item.compensacao)} cápsulas</p>` : ''}
+        ${item.fonte === 'Município' && compensacao?.restante > 0 ? `<p class="esporo-stock-referencia">Compensação para a SESA · ${fmtNum(compensacao.aplicada)} de ${fmtNum(compensacao.limite)} cápsulas · <strong>Restam ${fmtNum(compensacao.restante)}</strong></p>` : ''}
         <button class="btn btn-outline btn-sm" type="button" data-est-fonte="${escapeHtml(item.fonte)}">Ver extrato de ${escapeHtml(item.fonte)}</button>
       </article>`).join('');
     const pendentes = document.getElementById('est-pendentes');
@@ -86,10 +85,8 @@ async function carregarSaidasEstoque(pagina = 1) {
         : (item.baixa_zoomed === 'Sim' ? 'Histórico ZooMed' : 'Histórico VSATT');
       const confirmacao = item.baixa_confirmada_por
         ? `<br><small class="muted">Confirmada por ${escapeHtml(item.baixa_confirmada_por)}</small>` : '';
-      const compensada = item.compensacao_municipio
-        ? `<br><small class="muted">${fmtNum(item.compensacao_municipio)} cápsulas compensadas do Município</small>` : '';
       return [item.data ? fmtDate(item.data) : 'Sem data', estoqueAnimal(item.id_animal_doente, item.animal, item.id_entrega),
-        escapeHtml(item.fonte), fmtNum(item.quantidade), registro + confirmacao + compensada, estoqueAutoria(item.registrado_por)];
+        escapeHtml(item.fonte), fmtNum(item.quantidade), registro + confirmacao, estoqueAutoria(item.registrado_por)];
     }), 'Nenhuma saída encontrada neste recorte.');
     document.getElementById('est-saidas-pagina').textContent =
       dados.pagina + ' / ' + dados.paginas + ' · ' + fmtNum(dados.total) + ' entregas';
@@ -118,12 +115,19 @@ async function mostrarExtratoEstoque(fonte, focar = true) {
     const dados = await apiGet(ESP_ESTOQUE_URL + '/extrato?' + new URLSearchParams({fonte}));
     if (consulta !== espExtratoConsulta) return;
     const ref = dados.abertura;
+    const movimentos = dados.movimentos.filter(item => ['Entrada', 'Saída'].includes(item.tipo));
+    const ajustes = dados.movimentos.filter(item => item.tipo.startsWith('Compensação'));
     conteudo.innerHTML = `<p>Abertura em ${fmtDate(ref.corte.slice(0, 10))} · ${fmtNum(ref.quantidade)} cápsulas · ${escapeHtml(ref.responsavel)}</p>
       ${estoqueTabela(['Data', 'Movimento', 'Cápsulas', 'Referência', 'Baixa ZooMed', 'Registrado por'],
-        dados.movimentos.map(item => [fmtDate(item.data), escapeHtml(item.tipo), fmtNum(item.quantidade),
+        movimentos.map(item => [fmtDate(item.data), escapeHtml(item.tipo), fmtNum(item.quantidade),
           estoqueAnimal(item.id_animal_doente, item.referencia, item.id_entrega),
           item.baixa_zoomed === 'Sim' ? 'Confirmada' : item.baixa_zoomed ? 'Pendente' : '—',
-          item.id_entrega ? estoqueAutoria(item.registrado_por) : '—']), 'Nenhum movimento desde a abertura.')}
+          item.id_entrega ? estoqueAutoria(item.registrado_por) : '—']), 'Nenhuma entrada ou saída desde a abertura.')}
+      ${ajustes.length ? `<details class="esporo-stock-historico"><summary>Ajustes de estoque</summary>
+        ${estoqueTabela(['Data', 'Ajuste', 'Cápsulas', 'Referência', 'Registrado por'], ajustes.map(item =>
+          [fmtDate(item.data), escapeHtml(item.tipo), fmtNum(item.quantidade),
+            estoqueAnimal(item.id_animal_doente, item.referencia, item.id_entrega), estoqueAutoria(item.registrado_por)]), '')}
+      </details>` : ''}
       <details open class="esporo-stock-historico"><summary>Saídas anteriores à abertura · ${fmtNum(dados.quantidade_historica)} cápsulas</summary>
         ${estoqueTabela(['Data', 'Animal', 'Cápsulas', 'Registro', 'Registrado por'], dados.historico.map(item =>
           [item.data ? fmtDate(item.data) : 'Sem data', estoqueAnimal(item.id_animal_doente, item.animal, item.id_entrega),
