@@ -6,7 +6,7 @@ from flask import Blueprint,jsonify,render_template,request,current_app,redirect
 from app_core import auth,blueprint_helpers as bh,formularios as forms,formularios_kobo as core
 from app_core import audit,db,permissoes,setores,campo_protocolo,formulario_campo,formulario_fluxo,formulario_piloto
 from app_core.formulario_revisao import versao as etag
-from app_core import ajuda, campo_push, campo_release, minhas_visitas
+from app_core import ajuda, campo_push, campo_release, minhas_visitas, rg_consulta_campo
 
 bp=Blueprint('formularios_kobo',__name__)
 
@@ -108,8 +108,9 @@ def campo_offline():
     response = current_app.make_response(render_template(
         'formularios_offline.html', formularios=catalogo, offline=offline, central_campo=True,
         rg=setores.atual() != 'ambiental' and not usuario.get('somente_laboratorio'),
+        rg_consulta=rg_consulta_campo.permitido(usuario),
         avisos_campo=mostrar_avisos_campo(usuario), avisos_push_campo=campo_push.modo(usuario),
-        ajuda_campo=ajuda.orientacoes_campo() if offline else None,
+        ajuda_campo=ajuda.orientacoes_campo(rg_consulta=rg_consulta_campo.permitido(usuario)) if offline else None,
     ))
     if offline:
         response.headers['X-Endemias-Campo-Offline'] = '1'
@@ -140,6 +141,46 @@ def minhas_visitas_dados():
                     **minhas_visitas.pesquisar(bh.db_target(), usuario, request.args)})
 
 
+@bp.get('/formularios/campo-offline/registro-geografico')
+def rg_consulta_page():
+    usuario = user()
+    if not rg_consulta_campo.permitido(usuario):
+        return render_template("403.html"), 403
+    response = current_app.make_response(render_template(
+        "rg_consulta_campo.html", central_campo=True, avisos_campo=mostrar_avisos_campo(usuario),
+        avisos_push_campo=campo_push.modo(usuario), ajuda_campo=ajuda.orientacoes_campo(rg_consulta=True),
+    ))
+    response.headers["X-Endemias-Campo-Offline"] = "1"
+    return response
+
+
+@bp.get('/api/formularios/campo/rg')
+def rg_consulta_indice():
+    usuario = user()
+    if not rg_consulta_campo.permitido(usuario):
+        return jsonify({"erro": "Consulta ao RG disponível para contas de campo do Endemias."}), 403
+    return jsonify({"usuario": usuario["id_usuario"], "blocos": rg_consulta_campo.indice(bh.db_target())})
+
+
+@bp.get('/api/formularios/campo/rg/<int:ident>')
+def rg_consulta_detalhe(ident):
+    usuario = user()
+    if not rg_consulta_campo.permitido(usuario):
+        return jsonify({"erro": "Consulta ao RG disponível para contas de campo do Endemias."}), 403
+    bloco = rg_consulta_campo.detalhe(bh.db_target(), ident)
+    if bloco is None:
+        return jsonify({"erro": "Quarteirão não encontrado no RG."}), 404
+    return jsonify({"usuario": usuario["id_usuario"], **bloco})
+
+
+@bp.get('/api/formularios/campo/rg/pacote-offline')
+def rg_consulta_pacote():
+    usuario = user()
+    if not rg_consulta_campo.permitido(usuario):
+        return jsonify({"erro": "Consulta ao RG disponível para contas de campo do Endemias."}), 403
+    return jsonify({"usuario": usuario["id_usuario"], **rg_consulta_campo.pacote(bh.db_target())})
+
+
 @bp.get('/api/formularios/kobo/pacote-offline')
 def pacote_offline():
     usuario = user()
@@ -154,7 +195,8 @@ def pacote_offline():
                    if setores.atual() != 'ambiental' else {})
     return jsonify({'usuario': usuario['id_usuario'], 'esquemas': definitions,
                     'release': campo_release.atual(), 'referencias': referencias,
-                    'minhas_visitas': minhas_visitas.pacote(bh.db_target(), usuario)})
+                    'minhas_visitas': minhas_visitas.pacote(bh.db_target(), usuario),
+                    'rg_consulta': rg_consulta_campo.permitido(usuario)})
 
 
 @bp.get('/api/formularios/kobo/versao-offline')

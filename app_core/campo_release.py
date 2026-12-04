@@ -6,6 +6,10 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.46.0": [
+        "O card Registro Geográfico (RG) abre uma consulta dos imóveis por quarteirão.",
+        "Busque pelo número ou navegue por localidade. Prepare a Central para baixar a tabela e usá-la offline.",
+    ],
     "2.45.1": [
         "Minhas visitas agora aparece no mesmo padrão de card azul dos Diários de campo.",
     ],

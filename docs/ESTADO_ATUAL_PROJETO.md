@@ -3,6 +3,14 @@
 Atualizado em 04/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Preparado para homologação
+
+- **2.46.0** acrescenta à Central de Endemias o card azul de consulta ao
+  Registro Geográfico. A busca por número e a navegação por localidade
+  abrem a tabela de imóveis em modo somente leitura. A preparação da
+  Central baixa os quarteirões do RG por conta, com a mesma validade
+  de 24 horas do pacote offline. O diário de atualização fica separado.
+
 ## Produção confirmada
 
 - **2.45.1**, release `31129e8`, ativa desde 04/12/2026. Minhas visitas

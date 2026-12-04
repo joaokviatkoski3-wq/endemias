@@ -7,7 +7,7 @@ from werkzeug.exceptions import HTTPException
 
 from app_core import ajuda as ajuda_core
 from app_core import blueprint_helpers as bh
-from app_core import formulario_piloto, setores
+from app_core import formulario_piloto, rg_consulta_campo, setores
 from app_core import modules, permissoes
 from app_core.auth import login_required
 
@@ -38,6 +38,8 @@ def api_ajuda():
             return True
         if endpoint == "formularios_kobo.minhas_visitas_page":
             return formulario_piloto.habilitado(usuario)
+        if endpoint == "formularios_kobo.rg_consulta_page":
+            return rg_consulta_campo.permitido(usuario)
         if permissoes.central_campo_exclusiva(usuario):
             return endpoint in {"formularios_kobo.campo_offline", "formularios.rg_campo_page"}
         candidates = [m for m in modules.MODULES if endpoint in m.endpoints

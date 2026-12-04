@@ -299,6 +299,54 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in copia["itens"]],
                          [item["id"] for item in primeira["itens"][:2]])
 
+    def test_rg_consulta_distingue_quarteiroes_e_prepara_os_mesmos_dados_offline(self):
+        base = "/api/formularios/campo/rg"
+        consulta = "/formularios/campo-offline/registro-geografico"
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        self.f.sql("INSERT INTO localidades(id_localidade,nome,cod_localidade) VALUES(2,'Outra localidade fictícia',778)")
+        self.f.sql("""INSERT INTO registro_geografico_quarteiroes
+            (id_quarteirao,id_localidade,localidade,quarteirao,criado_em,atualizado_em)
+            VALUES(2,2,'Outra localidade fictícia','0001','2026-06-01','2026-06-01')""")
+        self.f.sql("""UPDATE registro_geografico_imoveis
+                      SET sequencia='03', observacao='Entrada ao lado do portão.', data_atualizacao='2026-06-04'
+                      WHERE id_imovel=1""")
+        self.f.sql("INSERT INTO registro_geografico_imovel_agentes(id_imovel,id_agente) VALUES (1,2)")
+
+        html = self.client.get("/formularios/campo-offline").get_data(as_text=True)
+        self.assertIn('href="' + consulta + '"', html)
+        self.assertIn("Atualização de RG", html)
+        self.assertEqual(self.client.get(consulta).headers["X-Endemias-Campo-Offline"], "1")
+        indice = self.client.get(base)
+        self.assertEqual(indice.status_code, 200)
+        self.assertIn("no-store", indice.headers["Cache-Control"])
+        blocos = indice.json["blocos"]
+        self.assertEqual({(b["id"], b["id_localidade"], b["quarteirao"], b["imoveis"]) for b in blocos},
+                         {(1, 1, "1", 1), (2, 2, "1", 0)})
+        detalhe = self.client.get(base + "/1").json
+        linha, = detalhe["linhas"]
+        self.assertEqual((linha["logradouro"], linha["numero"], linha["lado"], linha["sequencia"]),
+                         ("Rua Ficticia", "10", "1", "03"))
+        self.assertEqual(linha["condominio"], 4)
+        self.assertEqual(linha["observacao"], "Entrada ao lado do portão.")
+        self.assertEqual(linha["data_atualizacao"], "2026-06-04")
+        self.assertIn("Agente Ficticio", linha["agentes"])
+        self.assertNotIn("Outro Agente", linha["agentes"])
+        self.assertIn("Outro Agente", self.f.client("endemias").get(base + "/1").json["linhas"][0]["agentes"])
+        self.assertEqual(self.client.get(base + "/2").json["linhas"], [])
+        self.assertEqual(self.client.get(base + "/999").status_code, 404)
+        self.assertEqual(self.client.post(base + "/1", json={}).status_code, 403)
+        copia = self.client.get(base + "/pacote-offline").json
+        self.assertEqual(copia["blocos"], blocos)
+        self.assertEqual(copia["linhas"], {"1": detalhe["linhas"], "2": []})
+        self.assertTrue(self.client.get("/api/formularios/kobo/pacote-offline").json["rg_consulta"])
+
+        ambiental = self.f.client("ambiental", 4)
+        self.assertNotIn(consulta, ambiental.get("/formularios/campo-offline").get_data(as_text=True))
+        self.assertFalse(ambiental.get("/api/formularios/kobo/pacote-offline").json["rg_consulta"])
+        for rota in (consulta, base, base + "/1", base + "/pacote-offline"):
+            self.assertEqual(ambiental.get(rota).status_code, 403)
+            self.assertEqual(self.f.client("endemias", 2).get(rota).status_code, 403)
+
     def test_pacote_offline_dos_diarios_permitidos_por_conta_e_setor(self):
         route = '/api/formularios/kobo/pacote-offline'
         endemias = {'PE', 'PE_CADASTRO', 'TB', 'TBO', 'PVE', 'BRI', 'RECOLHIMENTO', 'LIRAA'}
