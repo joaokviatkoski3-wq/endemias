@@ -5,9 +5,11 @@ o administrador ou superadmin pode definir o início da fila, enviar e conciliar
 As migrações PostgreSQL 0060 e 0061 preparam as tabelas de controle. Os registros de visita
 e seus códigos SisPNCD permanecem independentes da fila.
 
-1. Abra os grupos de 01/12/2026 e identifique pelo histórico o único grupo
-   pendente. Confirme a escolha. Os demais grupos do dia ficam no histórico
-   manual e as datas anteriores ficam fora do recorte.
+1. A fila começa em 01/12/2026. A definição do primeiro grupo libera a
+   operação. A aba **Pendentes** reúne os grupos que ainda precisam de envio
+   ou revisão. **Enviados** reúne os aceitos pela API, os conciliados e os
+   registrados como enviados manualmente. Grupos da mesma data são
+   classificados separadamente.
 2. Abra **Conferir**, revise as visitas e clique em **Enviar ao Conta Ovos**.
    O VSATT prepara automaticamente o código municipal e o contorno da malha
    ativa. O Conta Ovos usa o quarteirão com esse código ou cadastra um novo

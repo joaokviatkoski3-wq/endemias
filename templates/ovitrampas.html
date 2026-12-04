@@ -209,8 +209,11 @@ body.ovi-diario-is-dragging{cursor:grabbing!important;user-select:none!important
 <section class="ovi-panel" id="ovi-panel-envios-tbo" hidden>
   <div class="chart-card">
     <div class="chart-hd"><div class="chart-title">Visitas TBO por data e quarteirão</div></div>
-    <p class="ovi-source-note">A fila começa no grupo pendente de 01/12/2026 escolhido pelo administrador. Os demais grupos desse dia ficam no histórico. Cada envio reúne as visitas da mesma data, localidade e quarteirão.</p>
-    <button class="btn btn-outline btn-sm" type="button" id="ovi-tbo-atualizar">Atualizar lista</button>
+    <div class="ovi-route-buttons" role="group" aria-label="Situação dos envios TBO">
+      <button class="ovi-tab active" type="button" data-tbo-filtro="pendentes" aria-pressed="true">Pendentes</button>
+      <button class="ovi-tab" type="button" data-tbo-filtro="enviados" aria-pressed="false">Enviados</button>
+      <button class="btn btn-outline btn-sm" type="button" id="ovi-tbo-atualizar">Atualizar lista</button>
+    </div>
     <div class="table-scroll">
       <table><thead><tr><th>Data</th><th>Localidade</th><th>Quarteirão</th><th>Visitas</th><th>Situação</th><th>Ação</th></tr></thead>
         <tbody id="ovi-tbo-grupos"></tbody>
@@ -1802,7 +1805,7 @@ const tboAdmin = {{ 'true' if tem_permissao('gestao') else 'false' }};
 const tboStatus = {
   aguardando_inicio: 'Aguardando definição do primeiro grupo',
   territorio_incompleto: 'Localidade ou quarteirão ausente',
-  historico: 'Histórico manual', misto: 'Status antigos divergentes', pendente: 'Pendente',
+  historico: 'Enviado manualmente', misto: 'Status antigos divergentes', pendente: 'Pendente',
   enviando: 'Envio em andamento ou interrompido', aceito: 'Aceito pela API · conferir registro',
   confirmado: 'Conciliado', conflito: 'Já existe no Conta Ovos · conferir',
   incerto: 'Retorno incerto · conferir', recusado: 'Recusado pela API'
@@ -1815,35 +1818,66 @@ async function tboOperar(acao, dados) {
   });
 }
 
+const tboEnviados = new Set(['aceito', 'confirmado', 'historico']);
+let tboFiltro = 'pendentes';
+let tboGrupos = [];
+
+function renderizarTboGrupos() {
+  const tbody = document.getElementById('ovi-tbo-grupos');
+  document.getElementById('ovi-tbo-previa').hidden = true;
+  tbody.replaceChildren();
+  const enviados = tboGrupos.filter(grupo => tboEnviados.has(grupo.status)).length;
+  document.querySelectorAll('[data-tbo-filtro]').forEach(botao => {
+    const filtro = botao.dataset.tboFiltro;
+    const selecionado = filtro === tboFiltro;
+    botao.classList.toggle('active', selecionado);
+    botao.setAttribute('aria-pressed', String(selecionado));
+    botao.textContent = filtro === 'enviados'
+      ? `Enviados (${enviados})` : `Pendentes (${tboGrupos.length - enviados})`;
+  });
+  const grupos = tboGrupos.filter(grupo => tboEnviados.has(grupo.status) === (tboFiltro === 'enviados'));
+  for (const grupo of grupos) {
+    const tr = tbody.insertRow();
+    for (const value of [fmtDate(grupo.data), grupo.localidade || 'Não informada',
+      grupo.quarteirao ?? 'Não informado', grupo.visitas,
+      (tboStatus[grupo.status] || grupo.status) + (grupo.alterado ? ' · visitas alteradas após o envio' : '')]) {
+      tr.insertCell().textContent = value;
+    }
+    const cell = tr.insertCell();
+    if (grupo.status !== 'territorio_incompleto') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-outline btn-sm';
+      button.textContent = 'Conferir';
+      button.onclick = () => abrirTboPrevia(grupo).catch(error => toast(error.message, 'error'));
+      cell.append(button);
+    }
+  }
+  if (!tbody.rows.length) {
+    tbody.insertRow().insertCell().textContent = tboFiltro === 'enviados'
+      ? 'Nenhum grupo enviado.' : 'Nenhum grupo pendente.';
+    tbody.rows[0].cells[0].colSpan = 6;
+  }
+}
+
 async function carregarTboGrupos() {
   const tbody = document.getElementById('ovi-tbo-grupos');
   document.getElementById('ovi-tbo-previa').hidden = true;
   tbody.innerHTML = '<tr><td colspan="6">Carregando...</td></tr>';
   try {
     const data = await oviFetchJson(tboBase + 'grupos');
-    tbody.replaceChildren();
-    for (const grupo of data.grupos) {
-      const tr = tbody.insertRow();
-      for (const value of [fmtDate(grupo.data), grupo.localidade || 'Não informada',
-        grupo.quarteirao ?? 'Não informado', grupo.visitas,
-        (tboStatus[grupo.status] || grupo.status) + (grupo.alterado ? ' · visitas alteradas após o envio' : '')]) {
-        tr.insertCell().textContent = value;
-      }
-      if (grupo.status !== 'territorio_incompleto') {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'btn btn-outline btn-sm';
-        button.textContent = 'Conferir';
-        button.onclick = () => abrirTboPrevia(grupo).catch(error => toast(error.message, 'error'));
-        tr.insertCell().append(button);
-      }
-    }
-    if (!tbody.rows.length) tbody.innerHTML = '<tr><td colspan="6">Nenhum grupo no período.</td></tr>';
+    tboGrupos = data.grupos;
+    renderizarTboGrupos();
   } catch (error) {
     tbody.innerHTML = '<tr><td colspan="6">Não foi possível carregar os grupos.</td></tr>';
     throw error;
   }
 }
+
+document.querySelectorAll('[data-tbo-filtro]').forEach(botao => botao.addEventListener('click', () => {
+  tboFiltro = botao.dataset.tboFiltro;
+  renderizarTboGrupos();
+}));
 
 async function abrirTboPrevia(grupo) {
   const dados = {data: grupo.data, localidade: grupo.id_localidade, quarteirao: grupo.quarteirao};
@@ -1900,7 +1934,7 @@ async function abrirTboPrevia(grupo) {
 
   if (grupo.data === '2026-12-01' && grupo.status === 'aguardando_inicio') {
     botao('Definir como primeiro grupo', async () => {
-      if (!confirm(`Definir ${rotulo} como o primeiro grupo pendente? Os outros grupos de 01/12/2026 serão tratados como histórico manual. Confira antes de confirmar.`)) return;
+      if (!confirm(`Definir ${rotulo} como o primeiro grupo pendente? Isso libera a fila para os grupos pendentes a partir desta data.`)) return;
       return tboOperar('iniciar', {...dados, confirmado: true});
     });
   }
@@ -1919,6 +1953,7 @@ async function abrirTboPrevia(grupo) {
       const resposta = await tboOperar('enviar', {
         ...dados, ...destino, hash: previa.hash, confirmado: true
       });
+      if (resposta.status === 'aceito') tboFiltro = 'enviados';
       toast(tboStatus[resposta.status], resposta.status === 'aceito' ? 'success' : 'info');
       return true;
     });

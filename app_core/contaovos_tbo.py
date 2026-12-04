@@ -104,10 +104,7 @@ def _apresentar(conn, grupo, inicio):
         grupo["alterado"] = mudou
     elif grupo["visitas"] == grupo["pendentes"] + grupo["sem_status"]:
         if inicio:
-            manual = chave[0] == DATA_INICIAL and chave[1:] != (
-                inicio["id_localidade"], inicio["quarteirao"],
-            )
-            grupo["status"] = "historico" if manual else "pendente"
+            grupo["status"] = "pendente"
     else:
         grupo["status"] = "historico" if not (grupo["pendentes"] + grupo["sem_status"]) else "misto"
     return grupo
@@ -262,11 +259,8 @@ def enviar(target, data, localidade, quarteirao, block_id, hash_previa, operador
         destino = "codigo:" + cadastro["block_group_id"]
     conn = _conectar(target)
     try:
-        inicio = _inicio(conn)
-        if not inicio or (chave[0] == DATA_INICIAL and chave[1:] != (
-            inicio["id_localidade"], inicio["quarteirao"],
-        )):
-            raise ValueError("Grupo fora do recorte autorizado para envio.")
+        if not _inicio(conn):
+            raise ValueError("Defina o primeiro grupo antes de iniciar os envios.")
         grupo = _previa(conn, chave)
         if grupo["hash"] != hash_previa:
             raise ValueError("As visitas mudaram. Abra a prévia novamente.")

@@ -79,12 +79,9 @@ class EnvioTboTest(unittest.TestCase):
         with patch.object(contaovos_tbo.contaovos_client, "send_action", return_value={
             "ok": False, "status_code": 409,
         }) as post:
-            with self.assertRaisesRegex(ValueError, "recorte"):
+            with self.assertRaisesRegex(ValueError, "primeiro grupo"):
                 self.enviar(self.chave, previa["hash"])
             contaovos_tbo.iniciar(self.path, 1, 10, "gestor")
-            self.assertEqual(contaovos_tbo.grupos(self.path)[1]["status"], "historico")
-            with self.assertRaisesRegex(ValueError, "recorte"):
-                self.enviar(("2026-12-01", 2, 10), previa["hash"])
             self.assertEqual(self.enviar(self.chave, previa["hash"])["status"], "conflito")
             with self.assertRaisesRegex(ValueError, "Já existe"):
                 self.enviar(self.chave, previa["hash"])
@@ -94,6 +91,34 @@ class EnvioTboTest(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as conn, conn:
             estados = conn.execute("SELECT SISPNCD, CONTAOVOS_STATUS FROM visitas ORDER BY id_visita").fetchall()
         self.assertEqual(estados, [(None, 0), (None, 0), ("0000/0000", 0), (None, 0)])
+
+    def test_libera_outro_grupo_do_mesmo_dia_e_preserva_envio_manual(self):
+        segundo = ("2026-12-01", 2, 10)
+        manual = ("2026-12-02", 1, 10)
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.execute("UPDATE visitas SET CONTAOVOS_STATUS=1 WHERE id_visita='d'")
+
+        contaovos_tbo.iniciar(self.path, 1, 10, "gestor")
+        previa_primeira = contaovos_tbo.previa(self.path, *self.chave)
+        previa_segunda = contaovos_tbo.previa(self.path, *segundo)
+        previa_manual = contaovos_tbo.previa(self.path, *manual)
+        with patch.object(contaovos_tbo.contaovos_client, "send_action", return_value={
+            "ok": True, "status_code": 200,
+        }) as post:
+            self.assertEqual(self.enviar(self.chave, previa_primeira["hash"])["status"], "aceito")
+            contaovos_tbo.conciliar(self.path, *self.chave, "447728", "gestor")
+            estados = [grupo["status"] for grupo in contaovos_tbo.grupos(self.path)]
+            self.assertEqual(estados, ["confirmado", "pendente", "historico"])
+            with patch.object(contaovos_tbo, "consultar_bloco", return_value={"block_id": 43}):
+                with self.assertRaisesRegex(ValueError, "lançadas manualmente"):
+                    self.enviar(manual, previa_manual["hash"])
+                resposta = contaovos_tbo.enviar(
+                    self.path, *segundo, 43, previa_segunda["hash"], "gestor", "teste",
+                )
+            self.assertEqual(resposta["status"], "aceito")
+            self.assertEqual(post.call_count, 2)
+        estados = [grupo["status"] for grupo in contaovos_tbo.grupos(self.path)]
+        self.assertEqual(estados, ["confirmado", "aceito", "historico"])
 
     def test_previa_obsoleta_e_envio_incerto(self):
         contaovos_tbo.iniciar(self.path, 1, 10, "gestor")
