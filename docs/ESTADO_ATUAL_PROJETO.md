@@ -5,6 +5,16 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.43.0**, release `926564a`, ativa desde 04/12/2026. A Central de
+  campo reúne os formulários e restringe a navegação do perfil `usuario`
+  no servidor. Nos formulários compatíveis, a próxima ficha abre no topo
+  depois de salvar ou enviar, com o contexto do último envio. O piloto
+  mantém a preparação e a sincronização no endereço já instalado.
+  O ensaio em tela de celular cobriu captura online, fila offline e
+  sincronização. A ativação preservou 121 tabelas, dispensou migração
+  e restabeleceu a automação Kobo. Relatório em
+  `C:/ProgramData/EndemiasWeb/ativacao-central-campo2430-resultado.json`.
+
 - **2.42.2**, release `027e863`, ativa desde 04/12/2026. A fila TBO tem
   abas Pendentes e Enviados. Cada grupo de 01/12 é classificado pela
   situação registrada. Em produção, 1398 ficou conciliado e 1399, 1400
@@ -252,17 +262,8 @@ regras de trabalho e isolamento de testes.
 
 ## Projetos futuros
 
-- **Central de campo**. Implementação em homologação na branch
-  `codex/central-de-campo`, versão candidata 2.43.0. O perfil `usuario`
-  entra pela Central, com acesso a formulários e funções de conta. O
-  servidor aplica o mesmo limite no acesso por URL. Os formulários de
-  visita compatíveis abrem a próxima ficha após salvar ou enviar. O
-  contexto vem do último envio do mesmo tipo, com hora e dados do
-  imóvel em branco. O rascunho fica disponível para retomada.
-  O piloto continua com preparação e sincronização no mesmo endereço do
-  aplicativo instalado. A captura no navegador foi conferida com tela
-  de celular, incluindo fila e sincronização sem depender de dados reais.
-  Consultas resumidas de visitas e tubitos ficam para uma próxima etapa.
+- **Central de campo**. Ampliar a tela com consultas resumidas de visitas
+  e tubitos disponíveis para o próprio agente.
 
 - **GeoVSATT** (`geo.vsatt.com.br`). Na 2.20.0, a composição A4 permite escolher
   o recorte, o layout, as camadas e a base. A folha inclui legenda, escala,
