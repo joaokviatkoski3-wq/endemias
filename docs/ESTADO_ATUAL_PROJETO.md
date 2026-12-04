@@ -3,16 +3,16 @@
 Atualizado em 04/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
-## Preparado para homologação
-
-- **2.45.0** acrescenta Minhas visitas à Central de campo, com filtros de
-  período, atividade e situação, busca por logradouro, quarteirão e número
-  do envio e contagem de devolvidos. Os detalhes de visitas oficiais incluem
-  endereço e situação do imóvel quando disponíveis. Após o reenvio de uma
-  correção, a Central retorna à consulta de origem. A preparação offline
-  inclui até 100 resumos recentes.
-
 ## Produção confirmada
+
+- **2.45.0**, release `95f7cbb`, ativa desde 04/12/2026. A Central ganhou
+  Minhas visitas para consultar o histórico e as situações de revisão.
+  Os filtros ficam recolhidos e oferecem busca por logradouro,
+  quarteirão e número do envio. Os devolvidos têm contagem no atalho.
+  Depois do reenvio, a lista recupera a consulta e a posição quando
+  disponíveis. A ativação preservou 121 tabelas, dispensou migração e
+  restabeleceu o Kobo. Relatório em
+  `C:/ProgramData/EndemiasWeb/ativacao-minhas-visitas2450-resultado.json`.
 
 - **2.44.0**, release `fade7c4`, ativa desde 04/12/2026. A Central reúne os
   Diários de campo em um card recolhível e oferece instalação,
