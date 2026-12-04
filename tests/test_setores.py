@@ -58,9 +58,12 @@ class SetoresTests(unittest.TestCase):
                            sessao_id=sessoes.criar(str(self.path), user))
         return client
 
-    def test_ficha_esporotricose_pdf_no_ambiental_sem_anexos(self):
+    def test_ficha_esporotricose_pdf_no_ambiental_com_anexos_em_a4(self):
         from app_core import esporotricose
 
+        anexos_dir = self.directory / "anexos"
+        anexos_dir.mkdir()
+        self.apps["ambiental"].config["ANEXOS_DIR"] = str(anexos_dir)
         animal = esporotricose.salvar_doente(self.path, {
             "nome": "Gato de ensaio", "tutor": "Tutor fictício", "especie": "Gato",
             "status": "Em tratamento", "localidade": "Sede", "bloqueio": "Realizado",
@@ -79,16 +82,30 @@ class SetoresTests(unittest.TestCase):
             esporotricose.salvar_entrega_doente(self.path, receita, {
                 "data_entrega": data, "quantidade": 30, "fonte_medicacao": fonte, "baixa_zoomed": baixa,
             })
-        self.sql("""INSERT INTO esporotricose_doentes_anexos
-                      (id_animal_doente, nome_original, nome_arquivo, caminho_rel, tamanho, criado_em)
-                    VALUES (?, 'receita-ficticia.pdf', 'arquivo.pdf', 'arquivo.pdf', 10, '2026-11-13')""", (animal,))
-
         ficha = f"/esporotricose/doentes/{animal}"
         url = f"{ficha}/ficha.pdf"
         ambiental = self.client("ambiental")
         self.assertEqual(self.client("endemias").get(url).status_code, 403)
         self.assertEqual(self.apps["ambiental"].test_client().get(url).status_code, 302)
         self.assertEqual(ambiental.get("/esporotricose/doentes/2147483647/ficha.pdf").status_code, 404)
+
+        with pymupdf.open(stream=ambiental.get(url).data, filetype="pdf") as sem_anexos:
+            quantidade_paginas_ficha = sem_anexos.page_count
+        with pymupdf.open() as anexo:
+            for numero, rotacao in ((1, 0), (2, 90)):
+                pagina = anexo.new_page(width=224, height=320)
+                pagina.draw_rect(pagina.rect + (1, 1, -1, -1), color=None, fill=(0.85, 0.91, 0.86))
+                pagina.insert_text((25, 55), f"Página de ensaio {numero}")
+                if rotacao:
+                    pagina.set_rotation(rotacao)
+            anexo.save(anexos_dir / "arquivo.pdf")
+        for nome, caminho, data in (
+            ("receita-ficticia.pdf", "arquivo.pdf", "2026-11-15"),
+            ("foto & teste.pdf", "indisponivel.pdf", "2026-11-14"),
+        ):
+            self.sql("""INSERT INTO esporotricose_doentes_anexos
+                          (id_animal_doente, nome_original, nome_arquivo, caminho_rel, tamanho, criado_em)
+                        VALUES (?, ?, ?, ?, 10, ?)""", (animal, nome, caminho, caminho, data))
         pagina = ambiental.get(ficha).get_data(as_text=True)
         self.assertIn(url, pagina)
         self.assertIn("Imprimir / baixar PDF", pagina)
@@ -100,8 +117,19 @@ class SetoresTests(unittest.TestCase):
         self.assertIn("inline", resposta.headers["Content-Disposition"])
         self.assertIn("no-store", resposta.headers["Cache-Control"])
         with pymupdf.open(stream=resposta.data, filetype="pdf") as pdf:
-            texto = "".join(pagina.get_text() for pagina in pdf)
+            self.assertEqual(pdf.page_count, quantidade_paginas_ficha + 3)
             self.assertEqual(pdf.embfile_count(), 0)
+            texto = "".join(pdf[i].get_text() for i in range(quantidade_paginas_ficha))
+            for indice, tamanho in enumerate(((595.28, 841.89), (841.89, 595.28)), start=1):
+                folha = pdf[quantidade_paginas_ficha + indice - 1]
+                self.assertIn(f"Página de ensaio {indice}", folha.get_text())
+                self.assertAlmostEqual(folha.rect.width, tamanho[0], places=2)
+                self.assertAlmostEqual(folha.rect.height, tamanho[1], places=2)
+                arte = folha.get_drawings()[0]["rect"]
+                self.assertAlmostEqual(arte.x0 + arte.x1, folha.rect.width, places=2)
+                self.assertAlmostEqual(arte.y0 + arte.y1, folha.rect.height, places=2)
+            self.assertIn("foto & teste.pdf", pdf[-1].get_text())
+            self.assertIn("Anexo indisponível", pdf[-1].get_text())
         self.assertIn("Casa A & B <referência>", texto)
         self.assertIn("Tutor fictício", texto)
         self.assertIn("Situação do bloqueio", texto)
@@ -109,8 +137,7 @@ class SetoresTests(unittest.TestCase):
         receita_antiga = texto.index("Receita de 13/10/2026")
         self.assertIn("Pendente", texto[receita_recente:receita_antiga])
         self.assertIn("Confirmada", texto[receita_antiga:])
-        self.assertNotIn("receita-ficticia.pdf", texto)
-        self.assertNotIn("Anexos", texto)
+        self.assertNotIn("Página de ensaio", texto)
 
     def test_campo_sessao_conta_setor_e_proprios(self):
         self.assertIn(self.apps['endemias'].test_client().get('/api/formularios/campo-sessao').status_code, (302, 401))

@@ -174,11 +174,15 @@ def page_doente_detalhe(id_animal):
 @bp.route("/esporotricose/doentes/<int:id_animal>/ficha.pdf")
 @login_required
 def page_doente_ficha_pdf(id_animal):
-    animal = esporotricose_core.obter_doente(bh.db_target(), id_animal, incluir_anexos=False)
+    animal = esporotricose_core.obter_doente(bh.db_target(), id_animal)
     if not animal:
         abort(404)
+    anexos = [
+        (anexo["nome_original"], _resolver_caminho_anexo(anexo["caminho_rel"]))
+        for anexo in animal["anexos"]
+    ]
     resposta = send_file(
-        ficha_pdf.gerar(_redigir_agentes(animal)),
+        ficha_pdf.gerar(_redigir_agentes(animal), anexos=anexos),
         mimetype="application/pdf",
         download_name=f"ficha-esporotricose-{id_animal}.pdf",
     )
@@ -839,10 +843,15 @@ def _doente_anexos_dir(id_animal):
     return caminho
 
 
-def _path_anexo(caminho_rel):
+def _resolver_caminho_anexo(caminho_rel):
     base = _anexos_base_dir()
     caminho = (base / caminho_rel).resolve()
-    if base not in caminho.parents and caminho != base:
+    return caminho if base in caminho.parents or caminho == base else None
+
+
+def _path_anexo(caminho_rel):
+    caminho = _resolver_caminho_anexo(caminho_rel)
+    if caminho is None:
         abort(404)
     return caminho
 

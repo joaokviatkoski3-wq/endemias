@@ -4,6 +4,11 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.47.1": {
+        "areas": ("ambiental",),
+        "titulo": "Anexos na ficha de Esporotricose",
+        "mudancas": ["O PDF da ficha inclui os anexos em páginas A4 separadas, depois das informações do animal."],
+    },
     "2.47.0": {
         "areas": ("ambiental",),
         "titulo": "Ficha de Esporotricose em PDF",

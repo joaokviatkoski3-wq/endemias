@@ -9,6 +9,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Table, TableStyle
 
+from app_core.esporotricose_anexos_pdf import adicionar_anexos
+
 
 VERDE = HexColor("#176441")
 FUNDO = HexColor("#EDF5F0")
@@ -123,7 +125,7 @@ def _margens(canvas, doc):
     canvas.drawRightString(direita, 27, f"Página {doc.page}")
 
 
-def gerar(animal):
+def gerar(animal, *, anexos=()):
     arquivo = BytesIO()
     doc = SimpleDocTemplate(arquivo, pagesize=A4, leftMargin=32, rightMargin=32,
                             topMargin=52, bottomMargin=49, title="Ficha do animal - Esporotricose",
@@ -163,4 +165,4 @@ def gerar(animal):
         conteudo.append(Paragraph("Nenhuma receita cadastrada.", CORPO))
     doc.build(conteudo, onFirstPage=_margens, onLaterPages=_margens)
     arquivo.seek(0)
-    return arquivo
+    return adicionar_anexos(arquivo, anexos) if anexos else arquivo
