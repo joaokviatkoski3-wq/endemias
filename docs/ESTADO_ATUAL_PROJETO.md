@@ -5,6 +5,15 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.41.1**, release `97eb333`, ativa desde 04/12/2026. A importação
+  TBO lê a situação pelo nome exato da pergunta e aceita somente situações
+  válidas. Foram recuperadas as situações de 105 visitas de Tamboara de
+  01/12/2026 usando o Kobo e os formulários oficializados no VSATT. A
+  correção atualizou somente a situação e registrou auditoria. As prévias
+  dos quatro quarteirões passaram na validação. A ativação preservou 121
+  tabelas e está registrada em
+  `C:/ProgramData/EndemiasWeb/ativacao-tbo2411-resultado.json`.
+
 - **2.41.0**, release `5611f28`, ativa desde 04/12/2026. A migração `0060`
   criou o controle da fila **Envios TBO** em Ovitrampas. A ativação validou
   os backups, preservou 119 tabelas existentes e restabeleceu o Kobo. O
