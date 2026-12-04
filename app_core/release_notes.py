@@ -4,6 +4,13 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.47.0": {
+        "areas": ("ambiental",),
+        "titulo": "Ficha de Esporotricose em PDF",
+        "mudancas": [
+            "Abra a ficha do animal e use Imprimir / baixar PDF. O documento inclui as receitas, as entregas e os dados do bloqueio, sem os anexos.",
+        ],
+    },
     "2.46.0": {
         "areas": ("endemias",),
         "titulo": "Consulta ao RG na Central de campo",
