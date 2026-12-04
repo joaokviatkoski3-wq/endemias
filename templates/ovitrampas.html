@@ -1905,94 +1905,25 @@ async function abrirTboPrevia(grupo) {
     });
   }
   if (['pendente', 'recusado'].includes(grupo.status) && !previa.erros.length) {
-    if (grupo.status === 'pendente' || grupo.codigo_remoto) {
-      const amostra = document.createElement('div');
-      acoes.append(amostra);
-      let cadastro;
-      botao('Conferir no cadastro do VSATT', async () => {
-        cadastro = null;
-        amostra.replaceChildren();
-        cadastro = await tboOperar('territorio', dados);
-        const bloco = cadastro.dados;
-        const texto = document.createElement('p');
-        texto.textContent = `Código ${bloco.block_group_id} · ${bloco.block_address_district} · ${bloco.block_lat}, ${bloco.block_lng}`;
-        const pontos = JSON.parse(bloco.block_coordinates);
-        const latitudes = pontos.map(([lat]) => lat);
-        const longitudes = pontos.map(([, lng]) => lng);
-        const norte = Math.max(...latitudes), oeste = Math.min(...longitudes);
-        const cosseno = Math.cos(bloco.block_lat * Math.PI / 180);
-        const escala = 96 / Math.max(norte - Math.min(...latitudes),
-          (Math.max(...longitudes) - oeste) * cosseno);
-        const ns = 'http://www.w3.org/2000/svg';
-        const desenho = document.createElementNS(ns, 'svg');
-        desenho.setAttribute('viewBox', '0 0 104 104');
-        desenho.setAttribute('width', '104');
-        desenho.setAttribute('height', '104');
-        desenho.setAttribute('role', 'img');
-        desenho.setAttribute('aria-label', 'Contorno do quarteirão a enviar');
-        const poligono = document.createElementNS(ns, 'polygon');
-        poligono.setAttribute('points', pontos.map(([lat, lng]) =>
-          `${4 + (lng - oeste) * cosseno * escala},${4 + (norte - lat) * escala}`).join(' '));
-        poligono.setAttribute('fill', '#bbf7d0');
-        poligono.setAttribute('stroke', '#15803d');
-        desenho.append(poligono);
-        amostra.append(texto, desenho);
-      }, false);
-      botao('Enviar com código municipal', async () => {
-        if (!cadastro) throw new Error('Confira o cadastro do VSATT primeiro.');
-        const bloco = cadastro.dados;
-        const msg = [
-          `Enviar ${rotulo} com o código municipal ${bloco.block_group_id}?`,
-          'O Conta Ovos reutiliza um quarteirão com o mesmo código. Se o código estiver livre, cadastra o quarteirão junto com a ação.',
-          'Confirme se o código corresponde a este território.'
-        ].join('\n');
-        if (!confirm(msg)) return;
-        const resposta = await tboOperar('enviar', {
-          ...dados, modo: 'codigo', hash_territorio: cadastro.hash,
-          hash: previa.hash, confirmado: true
-        });
-        toast(tboStatus[resposta.status], resposta.status === 'aceito' ? 'success' : 'info');
-        return true;
-      });
-    }
-    if (!grupo.codigo_remoto) {
-      const label = document.createElement('label');
-      label.textContent = 'ID interno do quarteirão no Conta Ovos ';
-      const input = document.createElement('input');
-      input.type = 'number';
-      input.min = '1';
-      if (grupo.status === 'recusado') {
-        input.value = grupo.bloco_remoto;
-        input.readOnly = true;
+    botao('Enviar ao Conta Ovos', async () => {
+      let destino;
+      if (grupo.status === 'recusado' && grupo.bloco_remoto && !grupo.codigo_remoto) {
+        // Tentativas antigas foram reservadas por ID interno.
+        destino = {bloco: grupo.bloco_remoto};
+      } else {
+        const cadastro = await tboOperar('territorio', dados);
+        destino = {modo: 'codigo', hash_territorio: cadastro.hash};
       }
-      label.append(input);
-      acoes.append(label);
-      const destino = document.createElement('p');
-      acoes.append(destino);
-      let conferido;
-      input.oninput = () => { conferido = null; destino.textContent = ''; };
-      botao('Conferir quarteirão remoto', async () => {
-        const id = input.value;
-        const bloco = await tboOperar('bloco', {bloco: id});
-        if (input.value !== id) return;
-        conferido = bloco;
-        destino.textContent = [
-          `ID remoto ${bloco.block_id}`, bloco.block_group_id, bloco.action_address_district,
-          bloco.action_address_sector, [bloco.latitude, bloco.longitude].filter(v => v != null).join(', ')
-        ].filter(Boolean).join(' · ');
-      }, false);
-      botao(grupo.status === 'recusado' ? 'Tentar novamente' : 'Enviar ao Conta Ovos', async () => {
-        if (!conferido) throw new Error('Confira o quarteirão remoto primeiro.');
-        if (!confirm(`Enviar ${rotulo} ao quarteirão remoto abaixo? Confirme se é o mesmo território.\n${destino.textContent}`)) return;
-        const resposta = await tboOperar('enviar', {
-          ...dados, bloco: conferido.block_id, hash: previa.hash, confirmado: true
-        });
-        toast(tboStatus[resposta.status], resposta.status === 'aceito' ? 'success' : 'info');
-        return true;
+      const mensagem = `Enviar o grupo de ${rotulo} ao Conta Ovos?`;
+      if (!confirm(mensagem)) return;
+      const resposta = await tboOperar('enviar', {
+        ...dados, ...destino, hash: previa.hash, confirmado: true
       });
-    }
+      toast(tboStatus[resposta.status], resposta.status === 'aceito' ? 'success' : 'info');
+      return true;
+    });
   }
-  if (!grupo.alterado && ['aceito', 'conflito', 'incerto', 'recusado', 'enviando'].includes(grupo.status)) {
+  if (!grupo.alterado && ['aceito', 'conflito', 'incerto', 'enviando'].includes(grupo.status)) {
     const nota = document.createElement('p');
     nota.textContent = `Confira no Conta Ovos se a ação no bloco remoto ${grupo.codigo_remoto || grupo.bloco_remoto} corresponde à data e aos totais desta prévia.`;
     acoes.append(nota);

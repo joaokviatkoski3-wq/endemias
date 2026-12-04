@@ -8,13 +8,11 @@ e seus códigos SisPNCD permanecem independentes da fila.
 1. Abra os grupos de 01/12/2026 e identifique pelo histórico o único grupo
    pendente. Confirme a escolha. Os demais grupos do dia ficam no histórico
    manual e as datas anteriores ficam fora do recorte.
-2. Confira as visitas e os totais. Use **Conferir no cadastro do VSATT**
-   para ver o código municipal, a localidade e o contorno. **Enviar com
-   código municipal** usa o quarteirão existente no Conta Ovos se o código
-   já estiver cadastrado ou cria o quarteirão junto com a ação. Confira se o
-   código remoto corresponde ao mesmo território. Quando houver código
-   ambíguo ou geometria incompatível, use o ID interno de um quarteirão
-   conferido no Conta Ovos.
+2. Abra **Conferir**, revise as visitas e clique em **Enviar ao Conta Ovos**.
+   O VSATT prepara automaticamente o código municipal e o contorno da malha
+   ativa. O Conta Ovos usa o quarteirão com esse código ou cadastra um novo
+   junto com a ação. Se houver código ambíguo ou geometria incompatível,
+   confira o cadastro territorial antes de enviar.
 3. Confirme o envio de um grupo por vez. A fila guarda o operador, horário,
    destino, visitas, valores transmitidos e código HTTP. Dois grupos locais
    não podem reservar o mesmo bloco remoto na mesma data.

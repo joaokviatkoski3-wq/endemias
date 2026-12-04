@@ -55,7 +55,7 @@ def preparar(target, base_dir, usuario, localidade, numero):
 
     territorios = {territorio for territorio, _ in encontrados}
     if any(territorio != chave for territorio in territorios):
-        raise ValueError("Esse número aparece em outro território. Identifique o destino pelo ID interno.")
+        raise ValueError("Esse número aparece em outro território. Confira o cadastro do quarteirão antes de enviar.")
     if len(encontrados) != 1:
         raise ValueError("Não foi encontrado um único contorno para esse quarteirão na malha ativa.")
 
