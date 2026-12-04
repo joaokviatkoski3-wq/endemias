@@ -3,15 +3,16 @@
 Atualizado em 04/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
-## Preparado para homologação
-
-- **2.46.0** acrescenta à Central de Endemias o card azul de consulta ao
-  Registro Geográfico. A busca por número e a navegação por localidade
-  abrem a tabela de imóveis em modo somente leitura. A preparação da
-  Central baixa os quarteirões do RG por conta, com a mesma validade
-  de 24 horas do pacote offline. O diário de atualização fica separado.
-
 ## Produção confirmada
+
+- **2.46.0**, release `e8393c2`, ativa desde 04/12/2026. A Central do
+  Endemias tem o card Registro Geográfico (RG) com busca por número,
+  navegação por localidade e tabela somente para consulta. O pacote
+  de 24 horas incluiu 1.413 quarteirões na conferência da ativação.
+  A atualização do RG fica no diário próprio. A ativação preservou
+  121 tabelas, dispensou migração e restabeleceu a automação Kobo.
+  Relatório em
+  `C:/ProgramData/EndemiasWeb/ativacao-consulta-rg2460-resultado.json`.
 
 - **2.45.1**, release `31129e8`, ativa desde 04/12/2026. Minhas visitas
   usa o mesmo card azul de Diários de campo. Os cards das novas ferramentas
