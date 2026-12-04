@@ -10,6 +10,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
+import pymupdf
+
 import app
 from app_core import auth, db, dominios, import_history, sessoes, usuarios
 from scripts.preparar_massa_web_teste import preparar
@@ -55,6 +57,60 @@ class SetoresTests(unittest.TestCase):
             session.update(uid=uid, nome=user['nome'], auth_token=auth.token_sessao(user['senha_hash']),
                            sessao_id=sessoes.criar(str(self.path), user))
         return client
+
+    def test_ficha_esporotricose_pdf_no_ambiental_sem_anexos(self):
+        from app_core import esporotricose
+
+        animal = esporotricose.salvar_doente(self.path, {
+            "nome": "Gato de ensaio", "tutor": "Tutor fictício", "especie": "Gato",
+            "status": "Em tratamento", "localidade": "Sede", "bloqueio": "Realizado",
+            "data_bloqueio": "2026-10-13", "observacoes_entomologica": "Casa A & B <referência>",
+        })
+        antiga = esporotricose.salvar_receita_doente(self.path, animal, {
+            "data_receita": "2026-10-13", "capsulas_total": 30,
+        })
+        recente = esporotricose.salvar_receita_doente(self.path, animal, {
+            "data_receita": "2026-11-13", "capsulas_total": 60,
+        })
+        for receita, data, fonte, baixa in (
+            (antiga, "2026-10-14", "Município", "Sim"),
+            (recente, "2026-11-14", "SESA", "Não"),
+        ):
+            esporotricose.salvar_entrega_doente(self.path, receita, {
+                "data_entrega": data, "quantidade": 30, "fonte_medicacao": fonte, "baixa_zoomed": baixa,
+            })
+        self.sql("""INSERT INTO esporotricose_doentes_anexos
+                      (id_animal_doente, nome_original, nome_arquivo, caminho_rel, tamanho, criado_em)
+                    VALUES (?, 'receita-ficticia.pdf', 'arquivo.pdf', 'arquivo.pdf', 10, '2026-11-13')""", (animal,))
+
+        ficha = f"/esporotricose/doentes/{animal}"
+        url = f"{ficha}/ficha.pdf"
+        ambiental = self.client("ambiental")
+        self.assertEqual(self.client("endemias").get(url).status_code, 403)
+        self.assertEqual(self.apps["ambiental"].test_client().get(url).status_code, 302)
+        self.assertEqual(ambiental.get("/esporotricose/doentes/2147483647/ficha.pdf").status_code, 404)
+        pagina = ambiental.get(ficha).get_data(as_text=True)
+        self.assertIn(url, pagina)
+        self.assertIn("Imprimir / baixar PDF", pagina)
+        self.assertIn("receita-ficticia.pdf", pagina)
+
+        resposta = ambiental.get(url)
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.mimetype, "application/pdf")
+        self.assertIn("inline", resposta.headers["Content-Disposition"])
+        self.assertIn("no-store", resposta.headers["Cache-Control"])
+        with pymupdf.open(stream=resposta.data, filetype="pdf") as pdf:
+            texto = "".join(pagina.get_text() for pagina in pdf)
+            self.assertEqual(pdf.embfile_count(), 0)
+        self.assertIn("Casa A & B <referência>", texto)
+        self.assertIn("Tutor fictício", texto)
+        self.assertIn("Situação do bloqueio", texto)
+        receita_recente = texto.index("Receita de 13/11/2026")
+        receita_antiga = texto.index("Receita de 13/10/2026")
+        self.assertIn("Pendente", texto[receita_recente:receita_antiga])
+        self.assertIn("Confirmada", texto[receita_antiga:])
+        self.assertNotIn("receita-ficticia.pdf", texto)
+        self.assertNotIn("Anexos", texto)
 
     def test_campo_sessao_conta_setor_e_proprios(self):
         self.assertIn(self.apps['endemias'].test_client().get('/api/formularios/campo-sessao').status_code, (302, 401))

@@ -83,6 +83,7 @@
   <div class="doe-actions">
     <a class="btn btn-outline" href="/esporotricose#doentes">Voltar</a>
     <a class="btn btn-primary" href="/esporotricose/doentes/{{ animal.id_animal_doente }}/editar"><img src="/static/icons/editar.svg" alt="" class="icon-svg"> Editar</a>
+    <a class="btn btn-outline" href="{{ url_for('esporotricose.page_doente_ficha_pdf', id_animal=animal.id_animal_doente) }}" target="_blank" rel="noopener"><img src="/static/icons/imprimir.svg" alt="" class="icon-svg"> Imprimir / baixar PDF</a>
     {% if animal.whatsapp_documentos %}<a class="btn btn-outline" target="_blank" rel="noopener" href="{{ animal.whatsapp_documentos }}"><img src="/static/icons/whatsapp.svg" alt="" class="icon-svg"> Pedir documentos</a>{% endif %}
     {% if animal.whatsapp_retirada %}<a class="btn btn-outline" target="_blank" rel="noopener" href="{{ animal.whatsapp_retirada }}"><img src="/static/icons/whatsapp.svg" alt="" class="icon-svg"> Avisar retirada</a>{% endif %}
   </div>

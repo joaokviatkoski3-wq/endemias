@@ -2145,7 +2145,7 @@ def listar_doentes_csv(target, filtros=None):
     ]
 
 
-def obter_doente(target, id_animal_doente):
+def obter_doente(target, id_animal_doente, *, incluir_anexos=True):
     conn = db_core.connect(target)
     try:
         ensure_schema(conn)
@@ -2182,12 +2182,13 @@ def obter_doente(target, id_animal_doente):
                 item['saldo_observacao'] = f"Histórico: {item['capsulas_entregues']} cápsula(s) entregue(s); sem pendência ativa."
             receitas.append(item)
         animal["receitas"] = receitas
-        animal["anexos"] = [_anexo_doente_dict(row) for row in conn.execute(
-            """SELECT * FROM esporotricose_doentes_anexos
-                WHERE id_animal_doente=?
-                ORDER BY criado_em DESC, id_anexo DESC""",
-            (id_animal_doente,),
-        ).fetchall()]
+        if incluir_anexos:
+            animal["anexos"] = [_anexo_doente_dict(row) for row in conn.execute(
+                """SELECT * FROM esporotricose_doentes_anexos
+                    WHERE id_animal_doente=?
+                    ORDER BY criado_em DESC, id_anexo DESC""",
+                (id_animal_doente,),
+            ).fetchall()]
         animal["origens_visita"] = [db_core.serialize_row(row) for row in conn.execute(
             f"""SELECT origem.id_animal_visita, origem.vinculado_em,
                        v.data, v.localidade, v.quarteirao, v.logradouro, v.numero,

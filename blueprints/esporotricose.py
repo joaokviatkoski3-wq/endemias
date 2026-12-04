@@ -21,6 +21,7 @@ from app_core import esporotricose as esporotricose_core
 from app_core import esporotricose_bloqueio as bloqueio_core
 from app_core import esporotricose_exportacao as exportacao_core
 from app_core import esporotricose_estoque as estoque_core
+from app_core import esporotricose_ficha_pdf as ficha_pdf
 from app_core import geovsatt as geo
 from app_core import geovsatt_bloqueios as bloqueios_geo
 from app_core import utils as utils_core
@@ -168,6 +169,21 @@ def page_doente_detalhe(id_animal):
         status_class=_status_doente_class(animal.get("status")),
         pode_operar=usuario.get("nivel") in {"operador", "admin", "superadmin"},
     )
+
+
+@bp.route("/esporotricose/doentes/<int:id_animal>/ficha.pdf")
+@login_required
+def page_doente_ficha_pdf(id_animal):
+    animal = esporotricose_core.obter_doente(bh.db_target(), id_animal, incluir_anexos=False)
+    if not animal:
+        abort(404)
+    resposta = send_file(
+        ficha_pdf.gerar(_redigir_agentes(animal)),
+        mimetype="application/pdf",
+        download_name=f"ficha-esporotricose-{id_animal}.pdf",
+    )
+    resposta.cache_control.no_store = True
+    return resposta
 
 
 @bp.route("/esporotricose/doentes/<int:id_animal>/editar")
