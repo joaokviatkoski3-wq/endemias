@@ -72,6 +72,55 @@ def api_tbo_grupos():
     return jsonify({"grupos": contaovos_tbo.grupos(_db_path())})
 
 
+@bp.get("/api/ovitrampas/tbo/previa")
+@login_required
+@nivel_min("operador")
+def api_tbo_previa():
+    try:
+        return jsonify(contaovos_tbo.previa(
+            _db_path(), request.args.get("data"), request.args.get("localidade"),
+            request.args.get("quarteirao"),
+        ))
+    except ValueError as exc:
+        return jsonify({"erro": str(exc)}), 400
+
+
+@bp.post("/api/ovitrampas/tbo/<acao>")
+@login_required
+@nivel_min("admin")
+def api_tbo_operar(acao):
+    if acao not in {"iniciar", "bloco", "enviar", "conciliar"}:
+        abort(404)
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify({"erro": "Dados inválidos."}), 400
+    usuario = str(_usuario_atual()["id_usuario"])
+    territorio = (dados.get("localidade"), dados.get("quarteirao"))
+    grupo = (dados.get("data"), *territorio)
+    try:
+        if acao == "iniciar" and dados.get("confirmado") is True:
+            if grupo[0] != contaovos_tbo.DATA_INICIAL:
+                raise ValueError("Selecione um grupo de 01/12/2026.")
+            contaovos_tbo.iniciar(_db_path(), *territorio, usuario)
+        elif acao == "bloco":
+            return jsonify(contaovos_tbo.consultar_bloco(
+                contaovos_credencial.read_key(), dados.get("bloco"),
+            ))
+        elif acao == "enviar" and dados.get("confirmado") is True:
+            return jsonify(contaovos_tbo.enviar(
+                _db_path(), *grupo, dados.get("bloco"), dados.get("hash"),
+                usuario, contaovos_credencial.read_key(),
+            ))
+        elif acao == "conciliar" and dados.get("confirmado") is True:
+            contaovos_tbo.conciliar(_db_path(), *grupo, dados.get("referencia"), usuario)
+        else:
+            raise ValueError("Confirme a operação.")
+    except (ValueError, contaovos_client.ContaOvosError,
+            contaovos_credencial.ContaOvosCredentialError) as exc:
+        return jsonify({"erro": str(exc)}), 400
+    return jsonify({"ok": True})
+
+
 @bp.get("/ovitrampas/mapa-bloqueio/<leitura>")
 @login_required
 def page_mapa_bloqueio(leitura):

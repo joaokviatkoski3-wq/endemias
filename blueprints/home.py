@@ -54,9 +54,6 @@ def page():
                 """,
                 (limite_foco_atrasado,),
             ).fetchone()[0],
-            "conta_ovos_pendente": conn.execute(
-                "SELECT COUNT(*) FROM visitas WHERE tipo='TBO' AND COALESCE(CONTAOVOS_STATUS,0)=0"
-            ).fetchone()[0],
             "agentes_ativos": conn.execute(
                 "SELECT COUNT(DISTINCT id_agente) FROM visita_agentes va "
                 "JOIN visitas v ON v.id_visita=va.id_visita WHERE v.data>=?",

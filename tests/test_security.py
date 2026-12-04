@@ -6756,13 +6756,13 @@ class MainApisSmokeTests(unittest.TestCase):
         self.assertEqual(consulta["laboratorio"]["quarteiroes_albopictus_lista"], [11, 12])
         self.assertEqual(consulta["laboratorio"]["quarteiroes_ambas_lista"], [12])
 
-    def test_conta_ovos_pendencias_sao_clicaveis_para_filtrar(self):
+    def test_sispncd_pendencias_continuam_clicaveis_sem_espelho_conta_ovos(self):
         client = _client_logado()
         resp = client.get("/conta-ovos-sispncd")
 
         self.assertEqual(resp.status_code, 200)
         html = resp.data.decode("utf-8")
-        self.assertIn("selecionarPendenciaContaOvos", html)
+        self.assertNotIn("selecionarPendenciaContaOvos", html)
         self.assertIn("selecionarPendenciaSisPNCD", html)
         self.assertIn("data-localidade-id", html)
         self.assertIn("sis-bri", html)
@@ -6771,7 +6771,7 @@ class MainApisSmokeTests(unittest.TestCase):
         self.assertNotIn("sis-bri-carga", html)
         self.assertIn("sis-total-depositos-inspecionados", html)
         self.assertIn("Depósitos tratados", html)
-        self.assertIn("await buscarContaOvos()", html)
+        self.assertNotIn("await buscarContaOvos()", html)
         self.assertIn("await buscarSisPNCD()", html)
 
     def test_api_visitas_tem_campos_de_paginacao(self):

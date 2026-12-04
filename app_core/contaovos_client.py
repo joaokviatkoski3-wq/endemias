@@ -267,6 +267,10 @@ def send_counting(
     automaticas (evita duplicidade em POST). A chave vai na query string; os
     dados no corpo. Se a rede estiver bloqueada (teste), recusa a chamada.
     """
+    return _post_form("postcounting", key, payload, timeout=timeout, opener=opener, base_url=base_url)
+
+
+def _post_form(endpoint, key, payload, *, timeout, opener=None, base_url=None):
     if opener is None and os.environ.get(TEST_NETWORK_GUARD) == "1":
         raise ContaOvosError(
             "Chamadas reais ao Conta Ovos estao bloqueadas durante os testes.",
@@ -274,7 +278,7 @@ def send_counting(
         )
     opener = request.urlopen if opener is None else opener
     base = (base_url or BASE_URL).rstrip("/")
-    url = f"{base}/postcounting?{parse.urlencode({'key': key})}"
+    url = f"{base}/{endpoint}?{parse.urlencode({'key': key})}"
     corpo = parse.urlencode(payload).encode("utf-8")
     req = request.Request(
         url,
@@ -340,3 +344,18 @@ def send_ovitrap_edit(
         return {"ok": False, "status_code": int(exc.code), "message": body}
     except (error.URLError, TimeoutError, OSError) as exc:
         return {"ok": False, "status_code": -1, "message": f"Erro de rede: {exc}"}
+
+
+def private_blocks_page(key, page):
+    data = _open_json(
+        _private_url("getmunicipalityblocks", key, {"page": page}),
+        timeout=10, max_attempts=1,
+    )
+    if not isinstance(data, list):
+        raise ContaOvosError("A API não retornou uma lista de visitas em quarteirões.")
+    return data
+
+
+def send_action(key, payload, *, opener=None):
+    """Envia uma ação uma única vez, sem retentativas."""
+    return _post_form("postaction", key, payload, timeout=30, opener=opener)

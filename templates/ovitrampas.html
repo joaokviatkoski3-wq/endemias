@@ -209,9 +209,14 @@ body.ovi-diario-is-dragging{cursor:grabbing!important;user-select:none!important
 <section class="ovi-panel" id="ovi-panel-envios-tbo" hidden>
   <div class="chart-card">
     <div class="chart-hd"><div class="chart-title">Visitas TBO por data e quarteirão</div></div>
-    <p class="ovi-source-note">Consulta inicial a partir de 01/12/2026. O primeiro grupo pendente desse dia ainda precisa ser identificado; os demais podem já ter sido lançados manualmente. Esta tela ainda não envia dados e não altera os registros.</p>
+    <p class="ovi-source-note">A fila começa no grupo pendente de 01/12/2026 escolhido pelo administrador. Os demais grupos desse dia ficam no histórico. Cada envio reúne as visitas da mesma data, localidade e quarteirão.</p>
     <button class="btn btn-outline btn-sm" type="button" id="ovi-tbo-atualizar">Atualizar lista</button>
-    <div class="table-scroll"><table><thead><tr><th>Data</th><th>Localidade</th><th>Quarteirão</th><th>Visitas</th><th>Status antigo pendente</th><th>Sem status</th></tr></thead><tbody id="ovi-tbo-grupos"><tr><td colspan="6">Abra esta aba para carregar.</td></tr></tbody></table></div>
+    <div class="table-scroll">
+      <table><thead><tr><th>Data</th><th>Localidade</th><th>Quarteirão</th><th>Visitas</th><th>Situação</th><th>Ação</th></tr></thead>
+        <tbody id="ovi-tbo-grupos"></tbody>
+      </table>
+    </div>
+    <div id="ovi-tbo-previa" class="ovi-lab-admin-detail" hidden></div>
   </div>
 </section>
 {% endif %}
@@ -1792,11 +1797,163 @@ async function enviarOviLabContaOvos(id){
     alert(`Não foi possível enviar o diário ao Conta Ovos.\n\n${err.message}\n\nO que fazer: confira se a credencial do Conta Ovos está configurada (Central do Sistema) e se o lote está concluído; depois tente novamente.`);
   }
 }
-async function carregarTboGrupos(){
-  const tbody=document.getElementById('ovi-tbo-grupos');
-  tbody.innerHTML='<tr><td colspan="6">Carregando...</td></tr>';
-  const data=await oviFetchJson('/api/ovitrampas/tbo/grupos');
-  tbody.innerHTML=(data.grupos || []).map(g => `<tr><td>${oviEscape(String(g.data || '').slice(0,10))}</td><td>${oviEscape(g.localidade || 'Não informada')}${g.id_localidade == null ? ' (sem código)' : ` · ${oviEscape(String(g.id_localidade))}`}</td><td>${oviEscape(g.quarteirao == null ? 'Não informado' : String(g.quarteirao))}</td><td>${oviFmt.format(g.visitas || 0)}</td><td>${oviFmt.format(g.pendentes || 0)}</td><td>${oviFmt.format(g.sem_status || 0)}</td></tr>`).join('') || '<tr><td colspan="6">Nenhuma visita TBO encontrada a partir de 01/12/2026.</td></tr>';
+const tboBase = '/api/ovitrampas/tbo/';
+const tboAdmin = {{ 'true' if tem_permissao('gestao') else 'false' }};
+const tboStatus = {
+  aguardando_inicio: 'Aguardando definição do primeiro grupo',
+  territorio_incompleto: 'Localidade ou quarteirão ausente',
+  historico: 'Histórico manual', misto: 'Status antigos divergentes', pendente: 'Pendente',
+  enviando: 'Envio em andamento ou interrompido', aceito: 'Aceito pela API · conferir registro',
+  confirmado: 'Conciliado', conflito: 'Já existe no Conta Ovos · conferir',
+  incerto: 'Retorno incerto · conferir', recusado: 'Recusado pela API'
+};
+
+async function tboOperar(acao, dados) {
+  return oviFetchJson(tboBase + acao, {
+    method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+    body: JSON.stringify(dados)
+  });
+}
+
+async function carregarTboGrupos() {
+  const tbody = document.getElementById('ovi-tbo-grupos');
+  document.getElementById('ovi-tbo-previa').hidden = true;
+  tbody.innerHTML = '<tr><td colspan="6">Carregando...</td></tr>';
+  try {
+    const data = await oviFetchJson(tboBase + 'grupos');
+    tbody.replaceChildren();
+    for (const grupo of data.grupos) {
+      const tr = tbody.insertRow();
+      for (const value of [fmtDate(grupo.data), grupo.localidade || 'Não informada',
+        grupo.quarteirao ?? 'Não informado', grupo.visitas,
+        (tboStatus[grupo.status] || grupo.status) + (grupo.alterado ? ' · visitas alteradas após o envio' : '')]) {
+        tr.insertCell().textContent = value;
+      }
+      if (grupo.status !== 'territorio_incompleto') {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-outline btn-sm';
+        button.textContent = 'Conferir';
+        button.onclick = () => abrirTboPrevia(grupo).catch(error => toast(error.message, 'error'));
+        tr.insertCell().append(button);
+      }
+    }
+    if (!tbody.rows.length) tbody.innerHTML = '<tr><td colspan="6">Nenhum grupo no período.</td></tr>';
+  } catch (error) {
+    tbody.innerHTML = '<tr><td colspan="6">Não foi possível carregar os grupos.</td></tr>';
+    throw error;
+  }
+}
+
+async function abrirTboPrevia(grupo) {
+  const dados = {data: grupo.data, localidade: grupo.id_localidade, quarteirao: grupo.quarteirao};
+  const previa = await oviFetchJson(tboBase + 'previa?' + new URLSearchParams(dados));
+  const area = document.getElementById('ovi-tbo-previa');
+  const rotulo = `${fmtDate(grupo.data)} · ${grupo.localidade || 'Localidade sem nome'} · quarteirão ${grupo.quarteirao}`;
+  area.innerHTML = `<h3>${oviEscape(rotulo)}</h3>
+    ${previa.erros.map(erro => `<p role="alert">${oviEscape(erro)}</p>`).join('')}
+    <div class="table-scroll"><table><thead><tr><th>Visita</th><th>Endereço</th><th>Tipo</th><th>Situação</th><th>Coleta</th><th>Tratamento</th></tr></thead>
+    <tbody>${previa.visitas.map(item => `<tr><td>${oviEscape(item.id)}</td>
+      <td>${oviEscape([item.logradouro, item.numero].filter(Boolean).join(', '))}</td>
+      <td>${oviEscape(item.tipo)}</td><td>${oviEscape(item.situacao)}</td>
+      <td>${item.positiva ? 'Sim' : 'Não'}</td><td>${item.tratada ? 'Sim' : 'Não'}</td></tr>`).join('')}</tbody></table></div>
+    <details><summary>Totais para o Conta Ovos (larvicida em gramas)</summary>
+      <div class="table-scroll"><table><thead><tr><th>Tipo de imóvel</th><th>Visitados</th><th>Pendentes</th><th>Com coleta</th><th>Tratados</th></tr></thead>
+        <tbody>${Object.entries({residence: 'Residência', commercial: 'Comércio', empty: 'Terreno baldio',
+          strategy: 'Ponto estratégico', special: 'Imóvel especial', another: 'Outros'}).map(([tipo, nome]) =>
+          `<tr><td>${nome}</td><td>${previa.payload['block_land_' + tipo]}</td>${['out', 'breedings', 'treated'].map(campo =>
+            `<td>${previa.payload['action_land_' + tipo + '_' + campo]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>Depósito</th><th>Inspecionados</th><th>Eliminados</th><th>Tratados</th><th>Larvicida (g)</th></tr></thead>
+        <tbody>${['a1', 'a2', 'b', 'c', 'd1', 'd2', 'e'].map(tipo =>
+          `<tr><td>${tipo.toUpperCase()}</td>${['quantity', 'eliminated', 'treated', 'larvicid'].map(campo =>
+            `<td>${oviEscape(previa.payload['action_deposit_' + tipo + '_' + campo])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    </details>
+    ${previa.enviado ? `<details><summary>Dados reservados para o envio</summary>
+      <p>Registrado em ${oviEscape(previa.registrado_em)} · HTTP ${oviEscape(grupo.http ?? 'sem retorno')}</p>
+      <pre>${oviEscape(JSON.stringify(previa.enviado.payload, null, 2))}</pre></details>` : ''}
+    ${previa.revisao ? `<p>Conciliação registrada: ${oviEscape(previa.revisao.referencia)}</p>` : ''}
+    <div class="ovi-route-buttons"></div>`;
+  area.hidden = false;
+  area.scrollIntoView({block: 'nearest'});
+  if (!tboAdmin) return;
+  const acoes = area.querySelector('.ovi-route-buttons');
+
+  function botao(label, executar, recarregar = true) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-outline btn-sm';
+    btn.textContent = label;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        if (await executar() && recarregar) {
+          await carregarTboGrupos();
+        }
+      } catch (error) {
+        toast(error.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    acoes.append(btn);
+  }
+
+  if (grupo.data === '2026-12-01' && grupo.status === 'aguardando_inicio') {
+    botao('Definir como primeiro grupo', async () => {
+      if (!confirm(`Definir ${rotulo} como o primeiro grupo pendente? Os outros grupos de 01/12/2026 serão tratados como histórico manual. Confira antes de confirmar.`)) return;
+      return tboOperar('iniciar', {...dados, confirmado: true});
+    });
+  }
+  if (['pendente', 'recusado'].includes(grupo.status) && !previa.erros.length) {
+    const label = document.createElement('label');
+    label.textContent = 'ID interno do quarteirão no Conta Ovos ';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '1';
+    if (grupo.status === 'recusado') {
+      input.value = grupo.bloco_remoto;
+      input.readOnly = true;
+    }
+    label.append(input);
+    acoes.append(label);
+    const destino = document.createElement('p');
+    acoes.append(destino);
+    let conferido;
+    input.oninput = () => { conferido = null; destino.textContent = ''; };
+    botao('Conferir quarteirão remoto', async () => {
+      const id = input.value;
+      const bloco = await tboOperar('bloco', {bloco: id});
+      if (input.value !== id) return;
+      conferido = bloco;
+      destino.textContent = [
+        `ID remoto ${bloco.block_id}`, bloco.block_group_id, bloco.action_address_district,
+        bloco.action_address_sector, [bloco.latitude, bloco.longitude].filter(v => v != null).join(', ')
+      ].filter(Boolean).join(' · ');
+    }, false);
+    botao(grupo.status === 'recusado' ? 'Tentar novamente' : 'Enviar ao Conta Ovos', async () => {
+      if (!conferido) throw new Error('Confira o quarteirão remoto primeiro.');
+      if (!confirm(`Enviar ${rotulo} ao quarteirão remoto abaixo? Confirme se é o mesmo território.\n${destino.textContent}`)) return;
+      const resposta = await tboOperar('enviar', {
+        ...dados, bloco: conferido.block_id, hash: previa.hash, confirmado: true
+      });
+      toast(tboStatus[resposta.status], resposta.status === 'aceito' ? 'success' : 'info');
+      return true;
+    });
+  }
+  if (!grupo.alterado && ['aceito', 'conflito', 'incerto', 'recusado', 'enviando'].includes(grupo.status)) {
+    const nota = document.createElement('p');
+    nota.textContent = `Confira no Conta Ovos se a ação no bloco remoto ${grupo.bloco_remoto} corresponde à data e aos totais desta prévia.`;
+    acoes.append(nota);
+    botao('Registrar conciliação', async () => {
+      const referencia = prompt('Após conferir a ação no Conta Ovos, informe a referência do registro correspondente.');
+      if (!referencia?.trim()) return;
+      return tboOperar('conciliar', {...dados, referencia, confirmado: true});
+    });
+  }
+}
+
+if (new URLSearchParams(location.search).get('aba') === 'envios-tbo') {
+  document.addEventListener('DOMContentLoaded', () => document.querySelector('[data-ovi-tab="envios-tbo"]')?.click());
 }
 document.getElementById('ovi-tbo-atualizar')?.addEventListener('click', () => carregarTboGrupos().catch(e => toast('Erro ao carregar grupos TBO: ' + e.message, 'error')));
 document.querySelectorAll('[data-ovi-tab]').forEach(btn => btn.addEventListener('click', () => {

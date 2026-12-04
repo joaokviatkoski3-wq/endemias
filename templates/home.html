@@ -52,10 +52,12 @@
       <strong>{{ kpis.focos_atrasados }}</strong>
       <span>notificações pendentes há 7+ dias</span>
     </a>
-    <a class="ops-alert {{ 'warn' if kpis.conta_ovos_pendente else 'ok' }}" href="/conta-ovos-sispncd">
-      <strong>{{ kpis.conta_ovos_pendente }}</strong>
-      <span>leituras TBO com conta-ovos pendente</span>
+    {% if usuario_atual and usuario_atual.nivel in ['superadmin', 'admin', 'operador'] %}
+    <a class="ops-alert" href="/ovitrampas?aba=envios-tbo">
+      <strong>TBO</strong>
+      <span>Conferir envios ao Conta Ovos</span>
     </a>
+    {% endif %}
     <a class="ops-alert {{ 'danger' if clima_alerta and clima_alerta.nivel == 'critico' else 'warn' if clima_alerta else '' }}" href="{{ '/agenda' if clima_alerta else '/meteorologia' }}">
       {% if clima_alerta %}
       <strong>!</strong>

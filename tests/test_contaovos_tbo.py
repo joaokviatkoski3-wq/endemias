@@ -2,6 +2,8 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
+from unittest.mock import patch
 
 from app_core import contaovos_tbo
 
@@ -35,6 +37,96 @@ class GruposTboTest(unittest.TestCase):
             self.assertEqual(conn.execute('SELECT COUNT(*) FROM visitas').fetchone()[0], len(rows))
             self.assertEqual(conn.execute("SELECT CONTAOVOS_STATUS FROM visitas WHERE id_visita='a'").fetchone()[0], 0)
             conn.close()
+
+
+class EnvioTboTest(unittest.TestCase):
+    def setUp(self):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.path = os.path.join(pasta.name, "teste.db")
+        self.chave = ("2026-12-01", 1, 10)
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.executescript("""
+                CREATE TABLE visitas (id_visita TEXT PRIMARY KEY, data TEXT, id_localidade INTEGER,
+                    localidade TEXT, quarteirao INTEGER, tipo TEXT, CONTAOVOS_STATUS INTEGER,
+                    logradouro TEXT, numero TEXT, visita TEXT, tipo_imovel TEXT, SISPNCD TEXT);
+                CREATE TABLE coletas (id_visita TEXT);
+                CREATE TABLE depositos_inspecionados (id_visita TEXT, tipo_deposito TEXT,
+                    inspecionado INTEGER, eliminado INTEGER, tratado INTEGER, qtd_carga REAL);
+                INSERT INTO visitas VALUES
+                    ('a','2026-12-01',1,'A',10,'TBO',0,'Rua A','1','Normal','residencia',NULL),
+                    ('b','2026-12-01',1,'A',10,'TBO',0,'Rua A','2','Fechado','terreno_baldio',NULL),
+                    ('c','2026-12-01',2,'B',10,'TBO',0,'Rua B','3','Normal','comercio','0000/0000'),
+                    ('d','2026-12-02',1,'A',10,'TBO',0,'Rua A','4','Normal','residencia',NULL);
+                INSERT INTO coletas VALUES ('a');
+                INSERT INTO depositos_inspecionados VALUES ('a','A1',2,1,1,1.5);
+            """)
+        bloco = patch.object(contaovos_tbo.contaovos_client, "private_blocks_page", return_value=[
+            {"block_id": 42, "municipality_code": "4100400", "state_code": "PR"},
+        ])
+        bloco.start()
+        self.addCleanup(bloco.stop)
+
+    def enviar(self, chave, hash_previa):
+        return contaovos_tbo.enviar(self.path, *chave, 42, hash_previa, "gestor", "teste")
+
+    def test_corte_confirmacao_conflito_e_conciliacao(self):
+        previa = contaovos_tbo.previa(self.path, *self.chave)
+        self.assertEqual(previa["payload"]["action_deposit_a1_larvicid"], "1.5")
+        self.assertEqual(previa["payload"]["action_land_empty_out"], 1)
+        self.assertEqual(previa["payload"]["action_land_residence_breedings"], 1)
+        with patch.object(contaovos_tbo.contaovos_client, "send_action", return_value={
+            "ok": False, "status_code": 409,
+        }) as post:
+            with self.assertRaisesRegex(ValueError, "recorte"):
+                self.enviar(self.chave, previa["hash"])
+            contaovos_tbo.iniciar(self.path, 1, 10, "gestor")
+            self.assertEqual(contaovos_tbo.grupos(self.path)[1]["status"], "historico")
+            with self.assertRaisesRegex(ValueError, "recorte"):
+                self.enviar(("2026-12-01", 2, 10), previa["hash"])
+            self.assertEqual(self.enviar(self.chave, previa["hash"])["status"], "conflito")
+            with self.assertRaisesRegex(ValueError, "Já existe"):
+                self.enviar(self.chave, previa["hash"])
+            post.assert_called_once()
+        contaovos_tbo.conciliar(self.path, *self.chave, "ação 123", "gestor")
+        self.assertEqual(contaovos_tbo.grupos(self.path)[0]["status"], "confirmado")
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            estados = conn.execute("SELECT SISPNCD, CONTAOVOS_STATUS FROM visitas ORDER BY id_visita").fetchall()
+        self.assertEqual(estados, [(None, 0), (None, 0), ("0000/0000", 0), (None, 0)])
+
+    def test_previa_obsoleta_e_envio_incerto(self):
+        contaovos_tbo.iniciar(self.path, 1, 10, "gestor")
+        previa = contaovos_tbo.previa(self.path, *self.chave)
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.execute("UPDATE depositos_inspecionados SET qtd_carga=2 WHERE id_visita='a'")
+        with patch.object(contaovos_tbo.contaovos_client, "send_action", return_value={
+            "ok": False, "status_code": -1,
+        }) as post:
+            with self.assertRaisesRegex(ValueError, "mudaram"):
+                self.enviar(self.chave, previa["hash"])
+            atual = contaovos_tbo.previa(self.path, *self.chave)
+            self.assertEqual(self.enviar(self.chave, atual["hash"])["status"], "incerto")
+            with self.assertRaisesRegex(ValueError, "Já existe"):
+                self.enviar(self.chave, atual["hash"])
+            post.assert_called_once()
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.execute("UPDATE depositos_inspecionados SET qtd_carga=3 WHERE id_visita='a'")
+        self.assertTrue(contaovos_tbo.grupos(self.path)[0]["alterado"])
+        with self.assertRaisesRegex(ValueError, "mudaram"):
+            contaovos_tbo.conciliar(self.path, *self.chave, "ação 123", "gestor")
+
+
+    def test_recusa_explicita_permite_nova_confirmacao_com_auditoria(self):
+        contaovos_tbo.iniciar(self.path, 1, 10, "gestor")
+        previa = contaovos_tbo.previa(self.path, *self.chave)
+        with patch.object(contaovos_tbo.contaovos_client, "send_action", side_effect=[
+            {"ok": False, "status_code": 400}, {"ok": True, "status_code": 200},
+        ]) as post:
+            self.assertEqual(self.enviar(self.chave, previa["hash"])["status"], "recusado")
+            self.assertEqual(self.enviar(self.chave, previa["hash"])["status"], "aceito")
+            self.assertEqual(post.call_count, 2)
+        resultado = contaovos_tbo.previa(self.path, *self.chave)
+        self.assertEqual(resultado["recusas_anteriores"][0]["http"], 400)
 
 
 if __name__ == '__main__':

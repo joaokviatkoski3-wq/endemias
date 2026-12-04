@@ -129,7 +129,7 @@ MODULES: Tuple[AppModule, ...] = (
         endpoint="conta_ovos_sispncd.page",
         icon="fichario.svg",
         nav_section="Analise",
-        description="Consolidado SisPNCD e contingencia do boletim TBO manual.",
+        description="Consolidado e pendências de registro do SisPNCD.",
         tags=("SisPNCD", "TBO"),
     ),
     AppModule(
