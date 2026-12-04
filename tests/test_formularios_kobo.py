@@ -225,6 +225,12 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertIn("no-store", response.headers["Cache-Control"])
         item, = response.json["itens"]
         self.assertEqual((item["id"], item["data"], item["motivo"]), (id_bri, "2026-06-03", "Confira a carga."))
+        self.assertEqual(response.json["devolvidos"], 1)
+        for busca in ("ENVIO #" + str(id_bri), "00042", "Quarteirão 0042", "Rua Ficticia"):
+            consulta = self.client.get(url, query_string={"busca": busca, "status": "devolvido"})
+            self.assertEqual([row["id"] for row in consulta.json["itens"]], [id_bri], busca)
+        bairro = self.client.get(url, query_string={"busca": "qualquer outra rua"})
+        self.assertEqual((bairro.json["total"], bairro.json["devolvidos"]), (0, 0))
         self.assertEqual(item["href"], f"/formularios/kobo/BRI?envio={id_bri}")
         self.assertEqual(self.client.get(f"/api/formularios/kobo/BRI/{outro}").status_code, 404)
         self.assertEqual(self.client.get(url, query_string={"inicio": "2026-06-04",
@@ -233,6 +239,11 @@ class ApiFormularioTests(unittest.TestCase):
         oficiais = self.client.get(url + "?status=oficializado").json["itens"]
         self.assertEqual([row["id"] for row in oficiais], ["ficticio-visitas"])
         self.assertEqual(oficiais[0]["tipo"], "kobo_TB")
+        self.assertEqual(oficiais[0]["endereco"], "Rua Ficticia, 10")
+        self.assertEqual(oficiais[0]["situacao_imovel"], "normal")
+        consulta = self.client.get(url, query_string={"busca": "QUADRA 0001", "status": "oficializado"})
+        self.assertEqual((consulta.json["total"], consulta.json["devolvidos"]), (1, 0))
+        self.assertEqual(self.client.get(url + "?status=oficializado").json["devolvidos"], 1)
         self.f.sql("UPDATE visitas SET data='2026-06-01 12:00:00' WHERE id_visita='ficticio-visitas'")
         self.assertEqual(self.client.get(url + "?inicio=2026-06-01&fim=2026-06-01").json["total"], 1)
         uuid_tb = str(uuid4())
@@ -252,8 +263,25 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertNotIn(b'Confira a carga.', page.data)
         copia = self.client.get("/api/formularios/kobo/pacote-offline").json["minhas_visitas"]
         self.assertEqual(copia["total"], 2)
-        self.assertTrue(all("motivo" not in row and "href" not in row and "payload" not in row
+        self.assertTrue(all(not ({"motivo", "href", "payload", "endereco", "situacao_imovel"} & row.keys())
                             for row in copia["itens"]))
+
+    def test_minhas_visitas_mantem_devolucao_ate_o_reenvio(self):
+        resposta = self.send()
+        self.assertEqual(resposta.status_code, 200, resposta.json)
+        ident = resposta.json["id"]
+        self.f.sql("UPDATE formularios SET status='devolvido' WHERE id_formulario=?", (ident,))
+        original = self.client.get(f"/api/formularios/kobo/BRI/{ident}").json
+        captura = original["captura"]
+        campos = {**original["payload"], "values": {**original["payload"]["values"], "group_pt6ft99/N_mero": "8"}}
+        for revisao, status in ((2, "rascunho"), (3, "enviado")):
+            resposta = self.client.post("/api/formularios/kobo/BRI", json={
+                "usuario": 5, "uuid": original["uuid"], "status": status, "payload": campos,
+                "captura": {"versao": 1, "revisao": revisao, "dispositivo": captura["dispositivo"]},
+            })
+            self.assertEqual(resposta.status_code, 200, resposta.json)
+            dados = self.client.get("/api/formularios/campo/minhas-visitas?status=devolvido").json
+            self.assertEqual(dados["devolvidos"], 1 if status == "rascunho" else 0)
 
     def test_minhas_visitas_pagina_sem_perder_o_historico(self):
         for _ in range(22):

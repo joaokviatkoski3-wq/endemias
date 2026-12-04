@@ -9,7 +9,8 @@ RELEASES = {
         "titulo": "Minhas visitas na Central de campo",
         "mudancas": [
             "Consulte seus diários e as visitas vinculadas ao seu cadastro de agente.",
-            "Filtre por período, atividade e situação e encontre os diários devolvidos para correção.",
+            "Filtre por período, atividade e situação ou busque por logradouro, quarteirão e número do envio.",
+            "Confira a contagem dos devolvidos e retorne à lista depois de reenviar uma correção.",
         ],
     },
     "2.44.0": {

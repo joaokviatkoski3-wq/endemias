@@ -9,6 +9,17 @@
   let schema,current,busy=false,dirty=false,seq=0,listRequest=0,geoRequest=0,geoTimer;
   let localPack=null,referenceCatalog=null,deviceLocked=false;
   const fieldStore=window.CampoOffline;
+  const retorno = !review ? fieldStore?.retornoVisitas?.() : null;
+  if (retorno) {
+    $('fk-voltar-campo').href = retorno.voltar;
+    $('fk-voltar-campo').textContent = 'Voltar a Minhas visitas';
+  }
+  function urlEnvio(id) {
+    const params = new URLSearchParams({envio:id});
+    if (embedded) params.set('embutido', '1');
+    if (retorno?.envio === id) params.set('retorno', retorno.voltar);
+    return location.pathname + '?' + params;
+  }
   const useLocal=()=>Boolean(fieldStore && localPack && !deviceLocked && (localPack.validade>Date.now() || navigator.onLine));
   const geoCache=new Map();
   let ultimoEnvio=null;
@@ -94,8 +105,9 @@
       if(receipt.revisao!==request.captura.revisao)throw Error('Revisão não confirmada. Confira seus envios.');
       if(current!==active)return true;
       if(current.status==='novo')current.apagavel=true;
-      current.id=receipt.id;current.captura.revisao=receipt.revisao;current.status='rascunho';
-      history.replaceState(null,'',location.pathname+'?envio='+receipt.id);
+      current.id=receipt.id;current.captura.revisao=receipt.revisao;
+      if(current.status!=='devolvido')current.status='rascunho';
+      history.replaceState(null,'',urlEnvio(receipt.id));
       pendingSave=null;dirty=serial!==editSerial;
       saveMessage(dirty?'Há novas alterações aguardando gravação.':'Rascunho salvo no servidor às '+new Date().toLocaleTimeString('pt-BR'));
       return true;
@@ -342,7 +354,7 @@
     if(schema.versao!==current.payload.versao){
       schema=await api(base+'/esquema?envio='+encodeURIComponent(id));
     }
-    if(!review&&['rascunho','devolvido'].includes(current.status)&&!current.payload.responsavel)current.payload.responsavel=schema.responsavel;dirty=false;render();history.replaceState(null,'',location.pathname+'?envio='+id+(embedded?'&embutido=1':''));
+    if(!review&&['rascunho','devolvido'].includes(current.status)&&!current.payload.responsavel)current.payload.responsavel=schema.responsavel;dirty=false;render();history.replaceState(null,'',urlEnvio(id));
     status('Envio carregado do servidor.');
   }
   async function apagarRascunho(id=null,versao=null){
@@ -453,6 +465,10 @@
           if(receipt.revisao!==revision||!receipt.id)throw Error('Revisão não confirmada. Preserve a tela e confira os envios.');
           dirty=false;current.captura.revisao=revision;
           if(envio&&sequencia)usarContexto(contextoDaVisita(current.payload.fim));
+          if (envio && retorno?.envio === receipt.id) {
+            location.replace(retorno.confirmado);
+            return;
+          }
           mensagem=envio?'Visita enviada para revisão.':'Rascunho salvo em Meus envios.';
           if(!sequencia)await open(receipt.id);
         }

@@ -8,7 +8,8 @@ from app_core.version import APP_VERSION
 RESUMOS = {
     "2.45.0": [
         "Abra Minhas visitas para consultar seu histórico, acompanhar a revisão e localizar os diários devolvidos.",
-        "Depois de preparar a Central, você pode consultar também os resumos recentes sem internet.",
+        "Busque por logradouro, quarteirão ou número do envio. O botão Ver devolvidos mostra a quantidade encontrada.",
+        "Ao reenviar uma correção, você volta à consulta anterior. Os resumos recentes ficam disponíveis depois de preparar a Central para uso offline.",
     ],
     "2.44.0": [
         "Abra o card Diários de campo para ver os formulários. A Central tem um atalho próprio de instalação e uso offline.",

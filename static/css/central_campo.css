@@ -122,7 +122,22 @@
 .campo-acesso-visitas small { display: block; margin-top: 3px; color: var(--text2); font-weight: 400; }
 .campo-visitas { gap: 22px; }
 .campo-visitas-consulta { display: grid; gap: 12px; }
-#campo-visitas-devolvidos[aria-pressed="true"] { color: var(--primary); border-color: currentColor; font-weight: 700; }
+.campo-visitas-consulta > .campo-painel-acoes { gap: 10px; }
+.campo-visitas-consulta > .campo-painel-acoes .btn { border-radius: 22px; }
+#campo-visitas-devolvidos[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--surface2);
+  border-color: var(--brand);
+}
+.campo-visitas-contagem {
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--text);
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
 .campo-visitas-filtros {
   display: grid;
   padding: 14px;
@@ -139,7 +154,15 @@
   min-height: 44px;
   margin-top: 4px;
 }
-.campo-visitas-filtros .campo-painel-acoes { grid-column: 1 / -1; }
+.campo-visitas-filtros .campo-painel-acoes, .campo-visitas-busca { grid-column: 1 / -1; }
+.campo-visitas-confirmacao {
+  margin: 0 0 10px;
+  color: var(--text);
+  border-inline-start: 3px solid var(--brand);
+  padding: 8px 10px;
+  background: var(--surface2);
+  border-radius: 6px;
+}
 .campo-visitas h2 { font-size: 1.15rem; margin: 0 0 12px; }
 .campo-visitas-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .campo-visita {
@@ -169,7 +192,10 @@ summary.campo-visita-resumo { cursor: pointer; border-radius: 14px; }
   font-size: .83rem;
 }
 .campo-visita-conteudo { border-top: 1px solid var(--border); margin-inline: 14px; padding: 8px 0 4px; }
-.campo-visita p { margin: 5px 0; color: var(--text2); }
+.campo-visita-ficha { display: grid; row-gap: 8px; margin: 8px 0; }
+.campo-visita-ficha dt { color: var(--text2); font-size: .82rem; }
+.campo-visita-ficha dd { margin: 2px 0 0; }
+.campo-visita-motivo { color: var(--text); margin: 5px 0 12px; }
 .campo-visita .campo-visita-editar { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 .campo-visita[data-status="devolvido"] .campo-visita-situacao {
   background: color-mix(in srgb, var(--red, #af414e) 14%, var(--surface));

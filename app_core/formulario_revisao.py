@@ -64,6 +64,7 @@ def resumir(payload, tipo, definicoes, agentes):
         elif name in {"numero","nmero","vsattnumero"} and not result["numero"]:
             result["numero"]=value
     result["equipe"]=list(dict.fromkeys(result["equipe"]))
+    result["logradouro"] = result["endereco"]
     if result["endereco"] and result["numero"]:
         result["endereco"]=f'{result["endereco"]}, {result["numero"]}'
     return result

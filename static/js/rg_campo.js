@@ -6,6 +6,12 @@
   const $=id=>document.getElementById(id), store=window.RGCampoOffline;
   const context=JSON.parse($('rgc-contexto').textContent), owner=Number(document.querySelector('meta[name="offline-user"]')?.content);
   const piloto=root.dataset.piloto==='1';
+  const retorno = window.CampoOffline?.retornoVisitas?.();
+  if (retorno) {
+    const voltar = $('rgc-voltar-campo');
+    voltar.href = retorno.voltar;
+    voltar.textContent = 'Voltar a Minhas visitas';
+  }
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const quadra=value=>/^\d+$/.test(String(value).trim())?String(value).trim().padStart(4,'0'):String(value).trim();
   const key=p=>`${p.id_localidade}:${quadra(p.quarteirao)}`;
@@ -141,12 +147,13 @@
       numero:String(line.numero??''),sequencia:String(line.sequencia??''),
       condominio:String(line.condominio??0),observacao:String(line.observacao??'')})):[newHouse()];
   }
-  async function open(){
+  async function open(correcao=null){
     if(state.current&&(state.dirty||state.saving))await flush();if(state.saveError)return;
-    const ref=state.refs.find(item=>key(item)===$('rgc-quadra').value);
+    const selecao=correcao?key(correcao.payload):$('rgc-quadra').value;
+    const ref=state.refs.find(item=>key(item)===selecao);
     if(!ref)return;
     await localRows();
-    const old=state.rows.filter(r=>key(r.payload)===key(ref)).sort((a,b)=>String(b.atualizado_em||b.criado_em).localeCompare(String(a.atualizado_em||a.criado_em)))[0];
+    const old=correcao||state.rows.filter(r=>key(r.payload)===key(ref)).sort((a,b)=>String(b.atualizado_em||b.criado_em).localeCompare(String(a.atualizado_em||a.criado_em)))[0];
     if(old&&!old.pendente_envio&&['enviado','aprovado','oficializado','em_revisao'].includes(old.servidor_status||old.status)){
       message('Este quarteirão já tem um formulário recebido para revisão. Acompanhe-o em Envios; solicite devolução para corrigir.');await view('envios');return;
     }
@@ -220,7 +227,12 @@
     const warning=$('rgc-envio-erro');warning.hidden=true;
     try{validate();}catch(error){warning.textContent=error.message;warning.hidden=false;return;}
     if(!await confirmacaoDupla('Enviar este RG para a revisão do administrador?'))return;
+    const uuid = state.current.uuid;
     await flush('enviado');if(state.saveError)return;await view('envios');await sync();
+    if (retorno && state.rows.some(row => row.uuid === uuid && row.servidor_id === retorno.envio
+        && !row.pendente_envio && row.servidor_status === 'enviado')) {
+      location.replace(retorno.confirmado);
+    }
   }
   async function syncBody(){
     if(state.current&&(state.dirty||state.saving))await flush();if(state.saveError)return;
@@ -351,7 +363,13 @@
           await sync();
         }catch(e){failure(e);}
       }else {connection('Sem internet');await checkOfflineAccess();}
-      if(new URLSearchParams(location.search).get('aba')==='envios')await view('envios');
+      const correcao = retorno && state.rows.find(row => row.servidor_id === retorno.envio
+        && row.servidor_status === 'devolvido');
+      if (correcao && state.refs.some(ref => key(ref) === key(correcao.payload))) {
+        await open(correcao);
+      } else if (new URLSearchParams(location.search).get('aba') === 'envios') {
+        await view('envios');
+      }
     }catch(e){
       message(e.message,true);connection('Armazenamento indisponível');$('rgc-sync').disabled=true;
       if($('rgc-baixar'))$('rgc-baixar').disabled=true;

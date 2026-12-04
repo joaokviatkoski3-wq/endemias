@@ -17,9 +17,14 @@
               aria-expanded="false" aria-controls="campo-visitas-filtros">
         <img class="icon-svg" src="/static/icons/busca.svg" alt=""> <span id="campo-visitas-filtros-rotulo">Filtros</span>
       </button>
-      <button class="btn btn-outline" id="campo-visitas-devolvidos" type="button" aria-pressed="false">Ver devolvidos</button>
+      <button class="btn btn-outline" id="campo-visitas-devolvidos" type="button" aria-pressed="false">
+        Ver devolvidos <span id="campo-visitas-devolvidos-total" class="campo-visitas-contagem" hidden></span>
+      </button>
     </div>
     <form class="campo-visitas-filtros" id="campo-visitas-filtros" hidden>
+      <label class="campo-visitas-busca">Buscar visita
+        <input type="search" name="busca" maxlength="120" placeholder="Logradouro, quarteirão ou envio">
+      </label>
       <label>De <input name="inicio" type="date"></label>
       <label>Até <input name="fim" type="date"></label>
       <label>Atividade <select name="tipo">
@@ -42,6 +47,7 @@
   </details>
   <section class="campo-visitas-historico" aria-labelledby="campo-visitas-historico-titulo">
     <h2 id="campo-visitas-historico-titulo">Histórico</h2>
+    <p id="campo-visitas-confirmacao" class="campo-visitas-confirmacao" role="status" hidden>Diário reenviado para revisão.</p>
     <p id="campo-visitas-status" role="status">Carregando suas visitas…</p>
     <ul class="campo-visitas-lista" id="campo-visitas-itens"></ul>
     <nav id="campo-visitas-paginacao" class="campo-painel-acoes" aria-label="Páginas das visitas" hidden>

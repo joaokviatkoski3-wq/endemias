@@ -9,7 +9,7 @@
   <p id="fk-save-status" role="status" class="sub"></p>
   <div id="fk-status" tabindex="-1" role="status" class="rgc-notice">Carregando definições…</div>
   <a id="fk-login" class="btn btn-outline" href="{{ url_for('auth.login', next='/formularios') }}" target="_blank" rel="noopener" hidden>Entrar novamente em outra aba</a>
-  <div class="rgc-actions" {% if embutido %}hidden{% endif %}><a class="btn btn-outline" href="{{ '/formularios/campo-offline' if not revisao else '/formularios' }}">{{ 'Central de campo' if not revisao else 'Formulários' }}</a><button id="fk-listar" class="btn btn-outline" type="button" disabled>{{ 'Envios para revisão' if revisao else 'Meus envios' }}</button></div>
+  <div class="rgc-actions" {% if embutido %}hidden{% endif %}><a id="fk-voltar-campo" class="btn btn-outline" href="{{ '/formularios/campo-offline' if not revisao else '/formularios' }}">{{ 'Central de campo' if not revisao else 'Formulários' }}</a><button id="fk-listar" class="btn btn-outline" type="button" disabled>{{ 'Envios para revisão' if revisao else 'Meus envios' }}</button></div>
   <div id="fk-lista"></div>
   {% if revisao %}<label class="fk-field" {% if embutido %}hidden{% endif %}>Situação dos envios<select id="fk-filtro"><option value="enviado">Enviados para revisão</option><option value="aprovado">Aprovados aguardando aplicação</option><option value="devolvido">Devolvidos para correção</option><option value="rascunho">Rascunhos</option><option value="oficializado">Aplicados</option><option value="">Todos</option></select></label>{% endif %}
   <div id="fk-editor" hidden>

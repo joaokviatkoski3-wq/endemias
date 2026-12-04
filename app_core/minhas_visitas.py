@@ -1,9 +1,11 @@
 """Histórico pessoal dos diários e das visitas oficiais vinculadas ao agente."""
 from datetime import date, datetime
 import json
+import re
 
 from app_core import db, escopo_agente, formulario_revisao, formularios, formularios_kobo, setores
 from app_core import visitas_integradas, work_types
+from app_core.formulario_campo import chave
 
 
 POR_PAGINA = 20
@@ -42,7 +44,7 @@ def _diarios(conn, ident, tipos, status):
     params = [ident, *tipos]
     where = ""
     if status:
-        where = " AND status=?"
+        where = " AND status IN (?, 'devolvido')"
         params.append(status)
     rows = conn.execute(
         f"""SELECT id_formulario, tipo_formulario, status, criado_em, enviado_em,
@@ -53,7 +55,12 @@ def _diarios(conn, ident, tipos, status):
     definicoes = {}
     for row in rows:
         tipo = row["tipo_formulario"]
-        resumo = formulario_revisao.resumir(json.loads(row["payload_json"]), tipo, definicoes, {})
+        payload = json.loads(row["payload_json"])
+        resumo = formulario_revisao.resumir(payload, tipo, definicoes, {})
+        logradouro = resumo.get("logradouro")
+        if tipo == RG:
+            ruas = (linha["logradouro"] for linha in payload.get("linhas", []) if linha.get("logradouro"))
+            logradouro = " · ".join(dict.fromkeys(ruas))
         ident_form = row["id_formulario"]
         href = ("/formularios/rg-campo?aba=envios" if tipo == RG else
                 f"/formularios/kobo/{tipo.removeprefix(formularios_kobo.KIND_PREFIX)}?envio={ident_form}")
@@ -64,6 +71,8 @@ def _diarios(conn, ident, tipos, status):
             "data": _data(resumo.get("data") or row["enviado_em"] or row["criado_em"]),
             "localidade": resumo.get("localidade"),
             "quarteirao": resumo.get("quadra"),
+            "logradouro": logradouro,
+            "endereco": resumo.get("endereco"),
             "motivo": row["motivo_devolucao"] if row["status"] == "devolvido" else None,
             "href": href,
         }
@@ -95,7 +104,7 @@ def _oficiais(conn, target, usuario, tipos, inicio, fim):
         )""")
         params.append(usuario["id_usuario"])
     rows = visitas_integradas.integrar(conn).execute(f"""
-        SELECT v.id_visita, v.tipo, v.data, v.localidade, v.quarteirao
+        SELECT v.id_visita, v.tipo, v.data, v.localidade, v.quarteirao, v.logradouro, v.numero, v.visita
         FROM visitas v
         WHERE EXISTS (SELECT 1 FROM visita_agentes a WHERE a.id_visita=v.id_visita AND a.id_agente=?)
           AND {" AND ".join(where)}
@@ -109,8 +118,27 @@ def _oficiais(conn, target, usuario, tipos, inicio, fim):
             "data": _data(row["data"]),
             "localidade": row["localidade"],
             "quarteirao": row["quarteirao"],
+            "logradouro": row["logradouro"],
+            "endereco": ", ".join(str(valor) for valor in (row["logradouro"], row["numero"]) if valor),
+            "situacao_imovel": row["visita"],
             "origem": "cadastro",
         }
+
+
+def _corresponde(item, termo):
+    if not termo:
+        return True
+    numero = re.fullmatch(r"(quarteirao|quadra|envio)?([0-9]+)", termo)
+    if numero:
+        categoria, valor = numero.groups()
+        campos = []
+        if categoria != "envio":
+            campos.append(item.get("quarteirao"))
+        if categoria not in {"quarteirao", "quadra"} and not item.get("origem"):
+            campos.append(item["id"])
+        return any(str(campo).isdigit() and str(campo).lstrip("0") == valor.lstrip("0")
+                   for campo in campos)
+    return any(termo in chave(item.get(campo)) for campo in ("logradouro", "localidade", "id"))
 
 
 def pesquisar(target, usuario, args, *, copia=False):
@@ -129,14 +157,22 @@ def pesquisar(target, usuario, args, *, copia=False):
     if inicio and fim and inicio > fim:
         raise ValueError("A data inicial deve ser anterior ou igual à data final.")
     tipos = [tipo] if tipo else list(catalogo)
+    termo = chave(str(args.get("busca") or "")[:120])
     itens = []
+    devolvidos = 0
     if tipos:
         conn = db.connect(target)
         try:
-            itens = [item for item in _diarios(conn, usuario["id_usuario"], tipos, status)
-                     if (not inicio or item["data"] >= inicio) and (not fim or item["data"] <= fim)]
+            for item in _diarios(conn, usuario["id_usuario"], tipos, status):
+                if ((inicio and item["data"] < inicio) or (fim and item["data"] > fim)
+                        or not _corresponde(item, termo)):
+                    continue
+                devolvidos += item["status"] == "devolvido"
+                if not status or item["status"] == status:
+                    itens.append(item)
             if not status or status == "oficializado":
-                itens.extend(_oficiais(conn, target, usuario, tipos, inicio, fim))
+                itens.extend(item for item in _oficiais(conn, target, usuario, tipos, inicio, fim)
+                             if _corresponde(item, termo))
         finally:
             conn.close()
     itens.sort(key=lambda item: (item["data"], "origem" not in item,
@@ -146,9 +182,10 @@ def pesquisar(target, usuario, args, *, copia=False):
     visiveis = itens[inicio_pagina:inicio_pagina + tamanho]
     if copia:
         for item in visiveis:
-            item.pop("motivo", None)
-            item.pop("href", None)
-    return {"itens": visiveis, "total": len(itens), "pagina": pagina, "por_pagina": tamanho}
+            for campo in ("motivo", "href", "endereco", "situacao_imovel"):
+                item.pop(campo, None)
+    return {"itens": visiveis, "total": len(itens), "devolvidos": devolvidos,
+            "pagina": pagina, "por_pagina": tamanho}
 
 
 def pacote(target, usuario):

@@ -5,11 +5,15 @@
   const owner = Number(root.dataset.usuario);
   const $ = id => document.getElementById('campo-visitas-' + id);
   const form = $('filtros');
-  const filtros = ['inicio', 'fim', 'tipo', 'status'];
+  const filtros = ['inicio', 'fim', 'tipo', 'status', 'busca'];
   const atividades = new Map(Array.from(form.elements.tipo.options, o => [o.value, o.text]));
   const situacoes = new Map(Array.from(form.elements.status.options, o => [o.value, o.text]));
   const rg = 'rg_atualizacao';
   const inicio = new URLSearchParams(location.search);
+  const chavePosicao = 'campo-minhas-visitas-posicao-' + owner;
+  const areasRolagem = [document.scrollingElement, root.closest('.app'), root.closest('.page')].filter(Boolean);
+  let restaurarPosicao = inicio.get('reenviado') === '1';
+  $('confirmacao').hidden = !restaurarPosicao;
   for (const campo of filtros) form.elements[campo].value = inicio.get(campo) || '';
   let pagina = Math.max(Number.parseInt(inicio.get('pagina'), 10) || 1, 1);
   let controle;
@@ -21,10 +25,25 @@
       + '-' + String(data.getDate()).padStart(2, '0');
   }
 
+  const normalizar = valor => String(valor ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  function correspondeBusca(item, busca) {
+    if (!busca) return true;
+    const numero = busca.match(/^(quarteirao|quadra|envio)?([0-9]+)$/);
+    if (numero) {
+      const [, categoria, valor] = numero;
+      const campos = [];
+      if (categoria !== 'envio') campos.push(item.quarteirao);
+      if (categoria !== 'quarteirao' && categoria !== 'quadra' && !item.origem) campos.push(item.id);
+      return campos.some(campo => /^\d+$/.test(String(campo)) &&
+        String(campo).replace(/^0+/, '') === valor.replace(/^0+/, ''));
+    }
+    return [item.logradouro, item.localidade, item.id].some(campo => normalizar(campo).includes(busca));
+  }
+
   function resumoLocal(row, pacote) {
     const payload = row.payload || {};
-    const normalizar = campo => campo.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase().replace(/[^a-z0-9]/g, '');
     const valores = Object.entries(payload.values || {});
     const obter = re => valores.find(([campo, valor]) =>
       valor && re.test(normalizar(campo.split('/').at(-1))))?.[1];
@@ -32,6 +51,7 @@
       return { id: row.servidor_id, tipo: rg, data: payload.data_atualizacao || dataLocal(row.atualizado_em),
         status: row.pendente_envio ? (row.erro ? 'corrigir' : row.status === 'enviado' ? 'fila' : 'rascunho')
           : row.servidor_status || row.status, localidade: payload.localidade, quarteirao: payload.quarteirao,
+        logradouro: [...new Set((payload.linhas || []).map(linha => linha.logradouro).filter(Boolean))].join(' · '),
         href: '/formularios/rg-campo?aba=envios' };
     }
 
@@ -45,6 +65,7 @@
       status: row.status === 'recebido' ? 'enviado' : row.status,
       localidade: payload.referencia_campo?.localidade || obter(/^(vsatt)?localidade/),
       quarteirao: payload.referencia_campo?.quarteirao || obter(/^(vsatt)?quarteir/),
+      logradouro: payload.referencia_campo?.logradouro || obter(/^(vsatt)?logradouro/),
       href: row.status === 'recebido' ? null : '/formularios/kobo/' + encodeURIComponent(row.tipo)
         + '?local=' + encodeURIComponent(row.uuid) };
   }
@@ -63,7 +84,8 @@
   function card(item) {
     const li = elemento('li', '', 'campo-visita');
     li.dataset.status = item.status;
-    const expansivel = Boolean(item.motivo || item.id != null || item.href);
+    const endereco = item.tipo === rg ? '' : item.endereco || item.logradouro;
+    const expansivel = Boolean(item.motivo || item.id != null || item.href || endereco || item.situacao_imovel);
     const detalhes = expansivel ? document.createElement('details') : li;
     if (expansivel) {
       detalhes.setAttribute('name', 'campo-minhas-visitas-detalhes');
@@ -86,14 +108,39 @@
     if (!expansivel) return li;
     const corpo = elemento('div', '', 'campo-visita-conteudo');
     detalhes.append(corpo);
-    if (item.motivo) corpo.append(elemento('p', 'Motivo da devolução — ' + item.motivo));
-    if (item.id != null) corpo.append(elemento('p', (item.origem === 'cadastro' ? 'Visita ' : 'Envio #') + item.id));
+    if (item.motivo) corpo.append(elemento('p', item.motivo, 'campo-visita-motivo'));
+    const campos = [
+      ['Endereço', endereco],
+      ['Situação do imóvel', item.situacao_imovel],
+      [item.origem === 'cadastro' ? 'Visita' : 'Número do envio', item.id],
+    ];
+    const ficha = elemento('dl', '', 'campo-visita-ficha');
+    for (const [rotulo, valor] of campos) {
+      if (!valor) continue;
+      const linha = document.createElement('div');
+      linha.append(elemento('dt', rotulo), elemento('dd', valor));
+      ficha.append(linha);
+    }
+    if (ficha.childElementCount) corpo.append(ficha);
     if (item.href) {
       const label = item.tipo === rg ? 'Abrir envios de RG'
         : item.status === 'devolvido' ? 'Corrigir diário'
         : item.status === 'rascunho' || item.status === 'corrigir' ? 'Continuar diário' : 'Abrir diário';
       const link = elemento('a', label, 'campo-visita-editar');
       link.href = item.href;
+      if (item.status === 'devolvido' && item.id != null) {
+        const destino = new URL(item.href, location.origin);
+        const origem = location.pathname + location.search;
+        destino.searchParams.set('envio', item.id);
+        destino.searchParams.set('retorno', origem);
+        link.href = destino.pathname + destino.search;
+        link.addEventListener('click', () => {
+          try {
+            const posicoes = areasRolagem.map(area => area.scrollTop);
+            sessionStorage.setItem(chavePosicao, JSON.stringify({origem, posicoes}));
+          } catch { /* Os filtros e a página continuam preservados pela URL. */ }
+        });
+      }
       corpo.append(link);
     }
     return li;
@@ -134,7 +181,7 @@
     const [diarios, registros] = await Promise.all([filaDiarios, filaRg]);
     return [...diarios.filter(row => row.status !== 'recebido' || !online && !idsBaixados.has(row.id)),
       ...registros.filter(row => row.pendente_envio || !online && !idsBaixados.has(row.servidor_id))]
-      .map(row => resumoLocal(row, pacote)).filter(corresponde)
+      .map(row => resumoLocal(row, pacote)).filter(item => corresponde(item))
       .sort((a, b) => b.data.localeCompare(a.data));
   }
 
@@ -145,6 +192,7 @@
     if (bloqueado) return;
     const filtrosAtuais = Object.fromEntries(filtros.map(key => [key, form.elements[key].value]));
     const {inicio, fim, tipo, status} = filtrosAtuais;
+    const busca = normalizar(filtrosAtuais.busca.slice(0, 120));
     const params = new URLSearchParams(Object.entries(filtrosAtuais).filter(([, valor]) => valor));
     if (pagina > 1) params.set('pagina', pagina);
     history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
@@ -157,9 +205,9 @@
       $('status').textContent = 'A data inicial deve ser anterior ou igual à data final.';
       return;
     }
-    const corresponde = item => atividades.has(item.tipo)
-      && (!tipo || item.tipo === tipo) && (!status || item.status === status)
-      && (!inicio || item.data >= inicio) && (!fim || item.data <= fim);
+    const corresponde = (item, ignorarSituacao = false) => atividades.has(item.tipo)
+      && (!tipo || item.tipo === tipo) && (ignorarSituacao || !status || item.status === status)
+      && (!inicio || item.data >= inicio) && (!fim || item.data <= fim) && correspondeBusca(item, busca);
     try {
       const servidor = await buscarServidor(params, signal);
       const pacote = await window.CampoOffline.pacote(owner).catch(() => null);
@@ -171,7 +219,12 @@
       const noAparelho = await locais(pacote, Boolean(servidor), idsBaixados, corresponde);
       if (signal.aborted) return;
 
-      const baixados = (copia?.itens || []).filter(corresponde);
+      const baixados = (copia?.itens || []).filter(item => corresponde(item));
+      const devolvidos = servidor?.devolvidos ?? (copia?.itens || []).filter(item =>
+        item.status === 'devolvido' && corresponde(item, true)).length;
+      const contador = $('devolvidos-total');
+      contador.hidden = !devolvidos;
+      contador.textContent = devolvidos ? String(devolvidos) : '';
       const porPagina = servidor?.por_pagina || 20;
       const total = servidor?.total ?? baixados.length;
       const ultima = Math.max(1, Math.ceil(total / porPagina));
@@ -194,8 +247,23 @@
       $('pagina').textContent = 'Página ' + pagina + ' de ' + ultima;
       $('anterior').disabled = pagina <= 1;
       $('proxima').disabled = pagina >= ultima;
+      if (restaurarPosicao) {
+        restaurarPosicao = false;
+        try {
+          const posicao = JSON.parse(sessionStorage.getItem(chavePosicao) || 'null');
+          sessionStorage.removeItem(chavePosicao);
+          if (posicao?.origem === location.pathname + location.search && Array.isArray(posicao.posicoes)) {
+            requestAnimationFrame(() => areasRolagem.forEach((area, indice) => {
+              area.scrollTo({top: posicao.posicoes[indice], behavior: 'instant'});
+            }));
+          }
+        } catch { /* A lista continua acessível na página preservada. */ }
+      }
     } catch (error) {
-      if (!signal.aborted) $('status').textContent = error.message || 'Não foi possível consultar as visitas.';
+      if (!signal.aborted) {
+        $('devolvidos-total').hidden = true;
+        $('status').textContent = error.message || 'Não foi possível consultar as visitas.';
+      }
     }
   }
 
@@ -236,6 +304,8 @@
     bloqueado = true;
     controle?.abort();
     limparResultados();
+    $('devolvidos-total').hidden = true;
+    $('confirmacao').hidden = true;
     $('status').textContent = 'Entre novamente na sua conta para consultar as visitas.';
   });
   carregar();

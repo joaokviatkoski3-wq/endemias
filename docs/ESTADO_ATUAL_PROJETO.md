@@ -6,10 +6,11 @@ regras de trabalho e isolamento de testes.
 ## Preparado para homologação
 
 - **2.45.0** acrescenta Minhas visitas à Central de campo, com filtros de
-  período, atividade e situação e acesso aos diários devolvidos. A consulta
-  usa a autoria da conta e, no Endemias, o vínculo confirmado com o agente.
-  A preparação offline inclui até 100 resumos recentes, sem o conteúdo
-  dos formulários nem os motivos da devolução.
+  período, atividade e situação, busca por logradouro, quarteirão e número
+  do envio e contagem de devolvidos. Os detalhes de visitas oficiais incluem
+  endereço e situação do imóvel quando disponíveis. Após o reenvio de uma
+  correção, a Central retorna à consulta de origem. A preparação offline
+  inclui até 100 resumos recentes.
 
 ## Produção confirmada
 

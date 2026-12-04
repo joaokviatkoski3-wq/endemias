@@ -147,13 +147,15 @@ def salvar(target, tipo, payload, usuario, uuid_cliente=None, status=STATUS_ENVI
                     return existente["id_formulario"]
                 if existente["tipo_formulario"] != tipo or existente["status"] not in (STATUS_RASCUNHO, STATUS_ENVIADO, STATUS_DEVOLVIDO):
                     raise campo_protocolo.ConflitoCampo("Formulario em revisao ou oficializado nao pode ser sobrescrito.")
+                estado = (STATUS_DEVOLVIDO if status == STATUS_RASCUNHO
+                          and existente["status"] == STATUS_DEVOLVIDO else status)
                 result = conn.execute(
                     """UPDATE formularios
                           SET payload_json=?, status=?, agente_nome=COALESCE(?, agente_nome),
                               enviado_em=COALESCE(enviado_em, ?)
                         WHERE id_formulario=? AND usuario_id=?
                           AND status IN ('rascunho','enviado','devolvido')""",
-                    (payload_json, status, agente_nome, agora if status==STATUS_ENVIADO else None, existente["id_formulario"], usuario.get("id_usuario")),
+                    (payload_json, estado, agente_nome, agora if status==STATUS_ENVIADO else None, existente["id_formulario"], usuario.get("id_usuario")),
                 )
                 if result.rowcount != 1:
                     raise campo_protocolo.ConflitoCampo("Formulario alterado durante o envio. Recarregue e confira.")
