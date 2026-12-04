@@ -8,11 +8,17 @@ const FIELD_IDENTITY = '/__endemias_campo_user';
 const FORMS_HOME = '/formularios';
 const FIELD_HOME = '/formularios/campo-offline';
 const FIELD_NOTICES = FIELD_HOME + '/avisos';
-const FIELD_PAGES = [FIELD_HOME,RG,...['PE','PE_CADASTRO','TB','TBO','PVE','BRI','RECOLHIMENTO']
-  .map(type=>'/formularios/kobo/'+type)];
+const DIARY = /^\/formularios\/kobo\/[A-Z_]+$/;
+const isFieldPage = path => path === FIELD_HOME || path === RG || DIARY.test(path);
 const TTL = 24*60*60*1000;
 let pageEpoch=0,fieldEpoch=0;
-self.addEventListener('install', event => event.waitUntil(navigation(new Request(RG,{credentials:'same-origin'}),RG)));
+self.addEventListener('install', event => event.waitUntil(
+  self.clients.matchAll({type:'window',includeUncontrolled:true}).then(clients=>{
+    if(clients.some(client=>new URL(client.url).pathname===RG)){
+      return navigation(new Request(RG,{credentials:'same-origin'}),RG);
+    }
+  })
+));
 // Uma atualização espera o usuário salvar e tocar em Atualizar aplicativo.
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('endemias-formularios-') && ![CACHE,FIELD_CACHE].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 async function clearPages(cache) { pageEpoch++; await cache.delete(RG); await cache.delete(IDENTITY); }
@@ -77,14 +83,19 @@ async function prepareField(user){
 async function storeField(user) {
   const epoch=fieldEpoch,cache=await caches.open(FIELD_CACHE),assets=await caches.open(CACHE);
   const previous=await fieldIdentity(cache),pack=crypto.randomUUID();
-  const responses=await Promise.all(FIELD_PAGES.map(async path=>{
+  const fetchPage = async path => {
     const response=await fetch(path,{cache:'no-store',credentials:'same-origin',redirect:'error'});
     if(!response.ok || response.headers.get('X-Endemias-User')!==String(user) ||
        response.headers.get('X-Endemias-Campo-Offline')!=='1')throw new Error('Conta ou página indisponível');
     await cachePageAssets(assets,response);
     return response;
-  }));
-  const validade=Date.now()+TTL, keys=FIELD_PAGES.map(path=>fieldKey(path,pack));
+  };
+  const home=await fetchPage(FIELD_HOME);
+  const html=await home.clone().text();
+  const links=Array.from(html.matchAll(/href=["'](\/formularios\/[^"']+)["']/g), match=>match[1]);
+  const diaries=[...new Set(links.filter(path=>path===RG||DIARY.test(path)))];
+  const responses=[home,...await Promise.all(diaries.map(fetchPage))];
+  const validade=Date.now()+TTL, keys=[FIELD_HOME,...diaries].map(path=>fieldKey(path,pack));
   try{
     const writes = await Promise.allSettled(responses.map((response,i)=>cache.put(keys[i],response)));
     if(epoch!==fieldEpoch || writes.some(write=>write.status==='rejected'))throw new Error('Preparação interrompida');
@@ -94,7 +105,11 @@ async function storeField(user) {
     await Promise.allSettled(keys.map(key=>cache.delete(key)));
     throw error;
   }
-  await Promise.allSettled(FIELD_PAGES.map(path=>cache.delete(fieldKey(path,previous?.pack))));
+  const oldPages=(await cache.keys()).filter(request=>{
+    const url=new URL(request.url);
+    return isFieldPage(url.pathname) && url.searchParams.get('offline')===(previous?.pack??null);
+  });
+  await Promise.allSettled(oldPages.map(request=>cache.delete(request)));
   return validade;
 }
 async function cachePageAssets(cache,response) {
@@ -112,14 +127,16 @@ function unavailable(logout=false) {
 }
 async function fallback(cache,path) {
   const fieldPath=path===FORMS_HOME||path===FIELD_NOTICES?FIELD_HOME:path;
-  if(FIELD_PAGES.includes(fieldPath)){
+  if(isFieldPage(fieldPath)){
     const field=await caches.open(FIELD_CACHE),identity=await fieldIdentity(field);
     if(identity && Date.now()<identity.validade){
       const page=await field.match(fieldKey(fieldPath,identity.pack));
       if(page && page.headers.get('X-Endemias-User')===identity.usuario)return page;
     }
-    if(path!==RG)return new Response('Conecte-se e prepare os formulários para o trabalho offline.',{status:503,
-      headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
+    if(path!==RG)return new Response(
+      '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Central de campo</title><h1>Conecte-se para usar a Central de campo</h1><p>Abra Instalação e uso offline para preparar ou renovar o acesso neste aparelho.</p><a href="/formularios/campo-offline">Abrir Central de campo</a></html>',
+      {status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
+        'Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
   }
   if(path !== RG) throw new Error('Página disponível somente online');
   const stored=await cache.match(IDENTITY), identity=stored ? await stored.json().catch(()=>null) : null;
@@ -131,7 +148,7 @@ async function fallback(cache,path) {
 async function navigation(request,path) {
   const cache=await caches.open(CACHE); let response,epoch=pageEpoch;
   try {response=await fetch(request);} catch(e) {return fallback(cache,path);}
-  if(response.status>=500) return path===RG || path===FORMS_HOME || path===FIELD_NOTICES || FIELD_PAGES.includes(path) ? fallback(cache,path) : response;
+  if(response.status>=500) return path===FORMS_HOME || path===FIELD_NOTICES || isFieldPage(path) ? fallback(cache,path) : response;
   if(epoch!==pageEpoch)return response;
   const user=response.headers.get('X-Endemias-User'), previous=await cache.match(IDENTITY);
   if(user){
@@ -139,7 +156,7 @@ async function navigation(request,path) {
     if(pushOwner&&await pushOwner.text()!==user)await clearPush(cache);
   }
   const field=await fieldIdentity(await caches.open(FIELD_CACHE));
-  if(field && (field.usuario!==user || FIELD_PAGES.includes(path) &&
+  if(field && (field.usuario!==user || isFieldPage(path) &&
       response.headers.get('X-Endemias-Campo-Offline')!=='1'))await clearField();
   const identity=previous ? await previous.json().catch(()=>null) : null;
   if(!user || (identity && identity.usuario!==user)) {await clearPages(cache);epoch=pageEpoch;}

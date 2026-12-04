@@ -24,6 +24,7 @@ from app_core import modules as modules_core
 from app_core import utils as utils_core
 from app_core import version as version_core
 from app_core import work_types
+from app_core.web_security import APP_ASSET_ENDPOINTS
 
 
 _glob_cache = {}
@@ -256,7 +257,7 @@ def _chaves_agente_proprio_atual(usuario):
 def register_response_redaction(app):
     @app.after_request
     def redigir_identidade_agente(response):
-        if not getattr(response, "is_json", False):
+        if request.endpoint in APP_ASSET_ENDPOINTS or not response.is_json:
             return response
         if response.status_code != 200:
             return response

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Central de campo{% endblock %}
-{% block page_title %}Central de campo{% endblock %}
+{% block page_title %}VSATT{% endblock %}
 {% block extra_css %}
 {% if offline %}
 <link rel="manifest" href="/manifest-campo.webmanifest">
@@ -12,54 +12,71 @@
 {% endblock %}
 {% block content %}
 <section class="campo-central" {% if offline %}id="campo-offline" data-usuario="{{ usuario_atual.id_usuario }}"{% endif %}>
-  <header class="campo-central-intro">
-    <div>
-      <h1>Central de campo</h1>
-      <p>Abra o formulário da atividade que você vai registrar.</p>
-    </div>
+  <header class="campo-central-titulo">
+    <h1>Central de campo</h1>
     {% if not CENTRAL_CAMPO_EXCLUSIVA %}<a class="btn btn-outline" href="/formularios">Voltar à gestão</a>{% endif %}
   </header>
 
-  <section class="campo-central-formularios" aria-labelledby="campo-formularios-titulo">
-    <h2 id="campo-formularios-titulo">Formulários</h2>
-    <ul class="campo-central-grade">
-      {% for form in formularios %}
-      {% set tipo = form.tipo.removeprefix('kobo_') %}
-      <li><a class="campo-cartao" data-form="{{ tipo }}" href="{{ form.href_campo }}">
-        <span class="campo-cartao-icone"><img src="/static/icons/{{ 'ovitrampa.svg' if tipo == 'TBO' else 'prancheta.svg' }}" alt=""></span>
-        <span>{{ 'Bloqueio de Ovitrampa' if tipo == 'TBO' else form.titulo }}</span>
-        <span class="campo-cartao-seta" aria-hidden="true">›</span>
-      </a></li>
-      {% endfor %}
-      {% if rg %}
-      <li><a class="campo-cartao" href="/formularios/rg-campo">
-        <span class="campo-cartao-icone"><img src="/static/icons/fichario.svg" alt=""></span>
-        <span>Registro Geográfico (RG)</span>
-        <span class="campo-cartao-seta" aria-hidden="true">›</span>
-      </a></li>
+  {% set icones = {
+    'PE': 'pneu', 'PE_CADASTRO': 'mais', 'TB': 'casas', 'TBO': 'ovitrampa',
+    'PVE': 'busca', 'LIRAA': 'mosquito', 'BRI': 'borrifador',
+    'RECOLHIMENTO': 'balde', 'ESPOROTRICOSE': 'gato_doente', 'AMOSTRA_ANIMAIS': 'amostra_animal'
+  } %}
+  <details class="campo-central-diarios" id="diarios">
+    <summary class="campo-central-resumo">
+      <span><strong>Diários de campo</strong><small>Abra o diário da atividade que você vai registrar.</small></span>
+      <span class="campo-central-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="campo-central-conteudo">
+      <ul class="campo-central-grade">
+        {% for form in formularios %}
+        {% set tipo = form.tipo.removeprefix('kobo_') %}
+        <li><a class="campo-cartao" data-form="{{ tipo }}" href="{{ form.href_campo }}">
+          <span class="campo-cartao-icone"><img class="icon-svg" src="/static/icons/{{ icones.get(tipo, 'prancheta') }}.svg" alt=""></span>
+          <span>{{ 'Bloqueio de Ovitrampa' if tipo == 'TBO' else form.titulo }}</span>
+          <span class="campo-cartao-seta" aria-hidden="true">›</span>
+        </a></li>
+        {% endfor %}
+        {% if rg %}
+        <li><a class="campo-cartao" href="/formularios/rg-campo">
+          <span class="campo-cartao-icone"><img class="icon-svg" src="/static/icons/registro_geografico.svg" alt=""></span>
+          <span>Registro Geográfico (RG)</span>
+          <span class="campo-cartao-seta" aria-hidden="true">›</span>
+        </a></li>
+        {% endif %}
+      </ul>
+      {% if not formularios and not rg %}<p>Nenhum diário está disponível para esta conta.</p>{% endif %}
+
+      {% if offline %}
+      <details id="campo-offline-rascunhos" class="campo-painel">
+        <summary>Rascunhos e envios deste aparelho <span id="campo-offline-contagem" hidden></span></summary>
+        <ul id="campo-offline-fila" class="campo-lista-fila"></ul>
+      </details>
       {% endif %}
-    </ul>
-    {% if not formularios and not rg %}<p>Nenhum formulário está disponível para esta conta.</p>{% endif %}
-  </section>
+    </div>
+  </details>
 
   {% if offline %}
-  <section class="campo-central-dispositivo" aria-label="Formulários neste aparelho">
-    <details id="campo-offline-rascunhos" class="campo-painel">
-      <summary>Rascunhos e envios deste aparelho <span id="campo-offline-contagem" hidden></span></summary>
-      <ul id="campo-offline-fila" class="campo-lista-fila"></ul>
-    </details>
-    <details class="campo-painel">
-      <summary>Uso offline e sincronização</summary>
-      <p id="campo-offline-status" role="status">Verificando este aparelho…</p>
-      <div class="campo-painel-acoes">
-        <button class="btn btn-primary" id="campo-offline-preparar" type="button">Preparar para uso offline</button>
-        <button class="btn btn-outline" id="campo-offline-sincronizar" type="button">Sincronizar envios</button>
-        <button class="btn btn-outline" id="campo-offline-instalar" type="button" hidden>Instalar aplicativo</button>
-        <button class="btn btn-outline" id="campo-offline-ver-atualizacao" type="button" hidden>Atualização disponível</button>
-      </div>
-    </details>
-  </section>
-  <dialog id="campo-offline-atualizacao" aria-labelledby="campo-offline-atualizacao-titulo">
+  <details class="campo-painel" id="campo-dispositivo">
+    <summary>Instalação e uso offline</summary>
+    <p id="campo-offline-status" role="status">Verificando este aparelho…</p>
+    <div class="campo-painel-acoes">
+      <button class="btn btn-outline" id="campo-offline-instalar" type="button">Instalar aplicativo</button>
+      <button class="btn btn-primary" id="campo-offline-preparar" type="button">Preparar para uso offline</button>
+      <button class="btn btn-outline" id="campo-offline-sincronizar" type="button">Sincronizar envios</button>
+      <button class="btn btn-outline" id="campo-offline-ver-atualizacao" type="button" hidden>Atualização disponível</button>
+    </div>
+  </details>
+  <dialog id="campo-instalar-instrucoes" class="campo-dialogo" aria-labelledby="campo-instalar-titulo">
+    <div class="campo-atualizacao-corpo">
+      <h2 id="campo-instalar-titulo">Instalar Central de campo</h2>
+      <p><strong>Android.</strong> No menu do Chrome, escolha <strong>Instalar e criar atalho</strong> e toque em <strong>Instalar</strong>.</p>
+      <p><strong>iPhone.</strong> No Safari, use <strong>Compartilhar</strong> e <strong>Adicionar à Tela de Início</strong>. Ative <strong>Abrir como App da Web</strong> se aparecer.</p>
+      <p>Para usar sem internet, abra o app instalado com conexão e toque em <strong>Preparar para uso offline</strong>.</p>
+      <form method="dialog"><button class="btn btn-outline">Fechar</button></form>
+    </div>
+  </dialog>
+  <dialog id="campo-offline-atualizacao" class="campo-dialogo" aria-labelledby="campo-offline-atualizacao-titulo">
     <div class="campo-atualizacao-corpo">
       <h2 id="campo-offline-atualizacao-titulo">Atualização disponível</h2>
       <p id="campo-offline-atualizacao-versao"></p>

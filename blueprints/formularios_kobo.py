@@ -6,12 +6,16 @@ from flask import Blueprint,jsonify,render_template,request,current_app,redirect
 from app_core import auth,blueprint_helpers as bh,formularios as forms,formularios_kobo as core
 from app_core import audit,db,permissoes,setores,campo_protocolo,formulario_campo,formulario_fluxo,formulario_piloto
 from app_core.formulario_revisao import versao as etag
-from app_core import campo_release
+from app_core import ajuda, campo_push, campo_release
 
 bp=Blueprint('formularios_kobo',__name__)
 
 
 def user():return bh.usuario_atual() or {}
+
+
+def mostrar_avisos_campo(usuario):
+    return setores.atual() in (None, "endemias") and not usuario.get("somente_laboratorio")
 
 
 def tree(tipo,payload=None):
@@ -46,10 +50,12 @@ def conflict(error):return jsonify({'erro':str(error)}),409
 def campo(tipo):
     if tipo=='LARVAS':
         return redirect(url_for('laboratorio_lancamentos.page'))
-    offline=tipo in formulario_piloto.TIPOS and formulario_piloto.habilitado(user())
+    usuario = user()
+    offline = formulario_piloto.habilitado(usuario)
     response=current_app.make_response(render_template(
         'formulario_kobo.html',tipo=tipo,titulo=core.TITULOS[tipo],revisao=False,offline=offline,
-        avisos_campo=offline))
+        avisos_campo=mostrar_avisos_campo(usuario), avisos_push_campo=campo_push.modo(usuario),
+        ajuda_campo=ajuda.orientacoes_campo() if offline else None))
     if offline:response.headers['X-Endemias-Campo-Offline']='1'
     return response
 
@@ -102,7 +108,8 @@ def campo_offline():
     response = current_app.make_response(render_template(
         'formularios_offline.html', formularios=catalogo, offline=offline, central_campo=True,
         rg=setores.atual() != 'ambiental' and not usuario.get('somente_laboratorio'),
-        avisos_campo=offline,
+        avisos_campo=mostrar_avisos_campo(usuario), avisos_push_campo=campo_push.modo(usuario),
+        ajuda_campo=ajuda.orientacoes_campo() if offline else None,
     ))
     if offline:
         response.headers['X-Endemias-Campo-Offline'] = '1'
@@ -111,21 +118,24 @@ def campo_offline():
 
 @bp.get('/api/formularios/kobo/pacote-offline')
 def pacote_offline():
-    if not formulario_piloto.habilitado(user()):
-        return jsonify({'erro':'Conta fora do piloto offline.'}),403
+    usuario = user()
+    if not formulario_piloto.habilitado(usuario):
+        return jsonify({'erro': 'Uso offline indisponível para esta conta.'}), 403
     try:
-        definitions={tipo:tree(tipo) for tipo in formulario_piloto.TIPOS}
-    except (OSError, KeyError):
-        return jsonify({'erro':'As definições de campo estão indisponíveis.'}),503
-    return jsonify({'usuario':user()['id_usuario'],'esquemas':definitions,
-                    'release':campo_release.atual(),
-                    'referencias':formulario_piloto.catalogos(bh.db_target())})
+        tipos = (form['tipo'].removeprefix(core.KIND_PREFIX) for form in core.catalogo(usuario))
+        definitions = {tipo: core.esquema(tipo, usuario, bh.db_target()) for tipo in tipos}
+    except (OSError, KeyError, ValueError):
+        return jsonify({'erro': 'Os diários de campo estão indisponíveis para preparação.'}), 503
+    referencias = (formulario_piloto.catalogos(bh.db_target())
+                   if setores.atual() != 'ambiental' else {})
+    return jsonify({'usuario': usuario['id_usuario'], 'esquemas': definitions,
+                    'release': campo_release.atual(), 'referencias': referencias})
 
 
 @bp.get('/api/formularios/kobo/versao-offline')
 def versao_offline():
     if not formulario_piloto.habilitado(user()):
-        return jsonify({'erro':'Conta fora do piloto offline.'}),403
+        return jsonify({'erro': 'Uso offline indisponível para esta conta.'}), 403
     info=campo_release.atual()
     if 'desde' in request.args:
         info['atualizacoes']=campo_release.historico(request.args['desde'])

@@ -6,7 +6,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request, sen
 from app_core import auth as auth_core
 from app_core import blueprint_helpers as bh
 from app_core import formularios as formularios_core
-from app_core import campo_push, rg_formulario
+from app_core import ajuda, campo_push, rg_formulario
 from app_core import audit, avisos_campo, campo_protocolo, escopo_agente, formulario_piloto, formulario_revisao, permissoes, setores
 
 
@@ -272,15 +272,18 @@ def api_excluir(id_formulario):
 def rg_campo_page():
     usuario = bh.usuario_atual() or {}
     contexto = rg_formulario.contexto(bh.db_target(), usuario)
-    piloto = formulario_piloto.habilitado(usuario)
+    offline_campo = formulario_piloto.habilitado(usuario)
     response = current_app.make_response(render_template(
         "rg_campo.html",
         agente_proprio=contexto["agente_proprio"],
         agentes=contexto["agentes"],
-        piloto_campo=piloto,
+        piloto_campo=formulario_piloto.rg_simplificado(usuario),
+        offline_campo=offline_campo,
         avisos_campo=setores.atual() != "ambiental",
+        avisos_push_campo=campo_push.modo(usuario),
+        ajuda_campo=ajuda.orientacoes_campo() if offline_campo else None,
     ))
-    if piloto:
+    if offline_campo:
         response.headers["X-Endemias-Campo-Offline"] = "1"
     return response
 

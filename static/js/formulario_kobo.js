@@ -55,7 +55,7 @@
   function editable(){return current&&!review&&!deviceLocked&&['novo','rascunho','devolvido'].includes(current.status);}
   function scheduleSave(delay=useLocal()?450:1800){clearTimeout(autoTimer);if(editable()&&dirty&&!busy&&!saveBlocked)autoTimer=setTimeout(()=>autoSave(),delay);}
   async function saveDevice(statusName){
-    if(!useLocal() || current.id)throw Error('Prepare o aparelho com internet ou sincronize pela página Campo offline.');
+    if(!useLocal() || current.id)throw Error('Prepare o aparelho com internet ou sincronize pela Central de campo.');
     const queued=statusName==='fila',revision=(current.captura.revisao||0)+1;
     const payload=structuredClone(current.payload);
     payload.fim=timestamp();
@@ -580,7 +580,7 @@
   window.addEventListener('campo-bloqueado',()=>{
     deviceLocked=true;referenceCatalog=null;localPack=null;
     $('fk-editor').hidden=true;$('fk-campos').replaceChildren();$('fk-lista').replaceChildren();
-    status('Entre novamente na conta do piloto para continuar.',true);
+    status('Entre novamente na Central de campo para continuar.',true);
   });
   (async()=>{
     const params=new URL(location.href).searchParams,id=Number(params.get('envio')),local=params.get('local');

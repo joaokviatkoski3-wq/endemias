@@ -335,7 +335,7 @@
     try{
       if(!store?.disponivel())throw new Error('Para usar o RG neste aparelho, entre no endereço HTTPS oficial em um navegador com armazenamento local disponível.');
       state.validade=await store.obterMeta('autorizacao')||0;
-      const pacote=piloto?await window.CampoOffline.pacote(owner):null;
+      const pacote=root.dataset.pacoteCampo==='1'?await window.CampoOffline.pacote(owner):null;
       if(pacote?.referencias?.rg){
         state.catalog=pacote.referencias;
         state.validade=Math.max(state.validade,pacote.validade);

@@ -57,7 +57,7 @@
     registration=await navigator.serviceWorker.getRegistration();
     const workerVersion=registration?.active && new URL(registration.active.scriptURL).searchParams.get('v');
     if(workerVersion!==document.documentElement.dataset.versao){
-      dizer('Atualize o aplicativo em Formulários de campo para ativar os avisos.');
+      dizer('Na Central de campo, abra Diários de campo e atualize o aplicativo para ativar os avisos.');
       return;
     }
     subscription=await registration.pushManager.getSubscription();

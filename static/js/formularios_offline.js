@@ -42,7 +42,7 @@
   const obter=(usuario,id)=>operation('formularios','readonly',s=>s.get([usuario,id]));
   const rascunhoApagavel=row=>['rascunho','corrigir'].includes(row?.status);
   async function apagarRascunho(usuario,tipo,uuid,versao){
-    if(blocked)throw Error('Entre novamente na conta do piloto.');
+    if(blocked)throw Error('Entre novamente na sua conta da Central de campo.');
     const db=await database();
     return new Promise((resolve,reject)=>{
       const tx=db.transaction('formularios','readwrite'),store=tx.objectStore('formularios');
@@ -62,7 +62,7 @@
     });
   }
   async function salvar(record,expected=0){
-    if(blocked)throw Error('Entre novamente na conta do piloto.');
+    if(blocked)throw Error('Entre novamente na sua conta da Central de campo.');
     const db=await database();
     return new Promise((resolve,reject)=>{
       const tx=db.transaction('formularios','readwrite'),store=tx.objectStore('formularios');
@@ -86,7 +86,7 @@
     });
     const data=await response.json().catch(()=>null);
     if(!response.ok || !data){
-      const e=Error(data?.erro||'Entre novamente na conta do piloto e tente sincronizar.');
+      const e=Error(data?.erro||'Entre novamente na Central de campo e tente sincronizar.');
       e.http=response.status;throw e;
     }
     return data;
@@ -94,13 +94,13 @@
   const endpoint=tipo=>'/api/formularios/kobo/'+encodeURIComponent(tipo);
   async function session(usuario,tipo){
     const result=await json(endpoint(tipo)+'/sessao');
-    if(result.usuario!==usuario || !result.offline)throw Error('Entre na conta autorizada para este piloto.');
+    if(result.usuario!==usuario || !result.offline)throw Error('Entre novamente na mesma conta para sincronizar.');
     return result;
   }
   async function prepare(usuario){
     if(!window.isSecureContext || !navigator.serviceWorker)throw Error('Abra o sistema pelo endereço HTTPS.');
     const data=await json('/api/formularios/kobo/pacote-offline');
-    if(data.usuario!==usuario || !data.referencias?.rg)throw Error('Confira a conta e a versão do servidor.');
+    if(data.usuario!==usuario || !data.esquemas)throw Error('Confira a conta e a versão do servidor.');
     const script='/sw.js?v='+encodeURIComponent(data.release.versao);
     const registration=await navigator.serviceWorker.register(script,{updateViaCache:'none'});
     await registration.update();
@@ -138,7 +138,9 @@
       };
       active.postMessage({type:'PREPARAR_CAMPO',user:usuario},[channel.port2]);
     });
-    await session(usuario,'PE');
+    if ((await json('/api/formularios/kobo/versao-offline')).usuario !== usuario) {
+      throw Error('A conta mudou. Reabra a Central de campo.');
+    }
     blocked=false;
     await operation('pacotes','readwrite',store=>store.put({...data,validade}));
     return {...data,validade};
@@ -146,7 +148,7 @@
   async function sync(usuario,uuid=null){
     if(syncPromise)return syncPromise;
     syncPromise=(async()=>{
-      if(blocked)throw Error('Reabra a área offline com a conta do piloto.');
+      if(blocked)throw Error('Reabra a Central de campo com a sua conta.');
       const rows=(await listar(usuario)).filter(row=>row.status==='fila'&&(!uuid||row.uuid===uuid));
       const errors=[];
       let sent=0;
@@ -185,17 +187,38 @@
   const installButton=document.getElementById('campo-offline-instalar');
   const updateButton=document.getElementById('campo-offline-ver-atualizacao');
   const updateDialog=document.getElementById('campo-offline-atualizacao');
+  const abrirInstalacao=()=>{
+    if(location.hash==='#campo-dispositivo')document.getElementById('campo-dispositivo').open=true;
+  };
+  abrirInstalacao();
+  window.addEventListener('hashchange',abrirInstalacao);
   let versionShown=null;
   let installPrompt;
+  installButton.hidden=window.matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
   window.addEventListener('beforeinstallprompt',event=>{
     event.preventDefault();
-    installPrompt=event;installButton.hidden=false;
+    installPrompt=event;
   });
+  window.addEventListener('appinstalled',()=>{installButton.hidden=true;});
   installButton.onclick=async()=>{
-    if(!installPrompt)return;
-    await installPrompt.prompt();
-    installPrompt=null;installButton.hidden=true;
+    if(!installPrompt){
+      document.getElementById('campo-instalar-instrucoes').showModal();
+      return;
+    }
+    const prompt=installPrompt;
+    installPrompt=null;
+    try {
+      await prompt.prompt();
+      if((await prompt.userChoice).outcome==='accepted')installButton.hidden=true;
+    } catch {
+      document.getElementById('campo-instalar-instrucoes').showModal();
+    }
   };
+  if(window.isSecureContext && navigator.serviceWorker && navigator.onLine){
+    navigator.serviceWorker.getRegistration().then(registration=>registration ||
+      navigator.serviceWorker.register('/sw.js?v='+encodeURIComponent(document.documentElement.dataset.versao),
+        {updateViaCache:'none'})).catch(()=>{ /* A preparação exibe a falha se o registro continuar indisponível. */ });
+  }
   async function refresh(){
     if(blocked){homeList.replaceChildren();atualizarContagem(0);return;}
     if(!navigator.onLine && !await pacote(usuario)){homeList.replaceChildren();atualizarContagem(0);return;}
@@ -278,7 +301,7 @@
   }
   const download=()=>run(async()=>{
     if(updateDialog.open)updateDialog.close();
-    notice.textContent='Baixando formulários, quarteirões e logradouros…';
+    notice.textContent='Preparando a Central de campo e os diários…';
     const current=await prepare(usuario);
     updateButton.hidden=true;
     ready(current);
@@ -294,7 +317,7 @@
   });
   window.addEventListener('campo-bloqueado',()=>{
     if(updateDialog.open)updateDialog.close();
-    updateButton.hidden=true;homeList.replaceChildren();atualizarContagem(0);notice.textContent='Entre novamente na conta do piloto.';
+    updateButton.hidden=true;homeList.replaceChildren();atualizarContagem(0);notice.textContent='Entre novamente na sua conta da Central de campo.';
   });
   window.addEventListener('online',()=>{refresh().catch(e=>{notice.textContent=e.message;});checkUpdate();});
   window.addEventListener('offline',()=>refresh().catch(e=>{notice.textContent=e.message;}));
@@ -302,7 +325,7 @@
   setInterval(()=>{if(!document.hidden)checkUpdate();},300000);
   pacote(usuario).then(current=>{
     if(current)ready(current);
-    else notice.textContent='Prepare este aparelho com internet para abrir os formulários offline.';
+    else notice.textContent='Com internet, prepare este aparelho para abrir a Central e os diários offline.';
     checkUpdate();
     return refresh();
   }).catch(e=>{notice.textContent=e.message;});

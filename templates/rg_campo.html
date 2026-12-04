@@ -3,12 +3,12 @@
 {% block page_title %}RG em campo{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="/static/css/rg_campo.css?v={{ APP_VERSION }}">
-<link rel="manifest" href="{{ '/manifest-campo.webmanifest' if piloto_campo else '/manifest.webmanifest' }}">
+<link rel="manifest" href="{{ '/manifest-campo.webmanifest' if offline_campo else '/manifest.webmanifest' }}">
 <meta name="theme-color" content="#153e73">
 <link rel="apple-touch-icon" href="/static/icons/endemias-app-192.png">
 {% endblock %}
 {% block content %}
-<section id="rgc-app" data-piloto="{{ '1' if piloto_campo else '0' }}">
+<section id="rgc-app" data-piloto="{{ '1' if piloto_campo else '0' }}" data-pacote-campo="{{ '1' if offline_campo else '0' }}">
   <div class="page-header"><h1>Registro Geográfico (RG)</h1><p class="sub">Selecione a localidade e o quarteirão. Registre um imóvel por linha.</p></div>
   {% if piloto_campo or CENTRAL_CAMPO_EXCLUSIVA %}<p><a href="/formularios/campo-offline">Voltar à Central de campo</a></p>{% endif %}
   <div class="rgc-toolbar">
@@ -60,7 +60,7 @@
 <script id="rgc-contexto" type="application/json" nonce="{{ csp_nonce() }}">{{ {'agente':agente_proprio,'agentes':agentes}|tojson }}</script>
 {% endblock %}
 {% block extra_js %}
-{% if piloto_campo %}<script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>{% endif %}
+{% if offline_campo %}<script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>{% endif %}
 <script nonce="{{ csp_nonce() }}" src="/static/js/rg_campo_offline.js?v={{ APP_VERSION }}"></script>
 <script nonce="{{ csp_nonce() }}" src="/static/js/rg_campo.js?v={{ APP_VERSION }}"></script>
 {% endblock %}

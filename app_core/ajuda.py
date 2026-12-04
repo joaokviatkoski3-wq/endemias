@@ -78,12 +78,25 @@ ARTIGOS = (
     _artigo("territorializacao-microareas", "Gerenciar microáreas dos ACS", "Territorialização", "/territorializacao#microareas",
         "Microáreas agrupam quarteirões de uma localidade e podem ter ACS responsável.",
         ("Escolha a localidade e confira os quarteirões no mapa ou na lista.", "Revise número, responsável e composição antes de salvar ou exportar."), areas=ENDEMIAS, capacidade="gestao", contextos=("Microáreas",)),
-    _artigo("formularios-proprios", "Acompanhar os próprios formulários", "Formulários", "/formularios/campo-offline",
-        "Formulários reúne os envios da sua conta e a situação de cada um.",
-        ("Confira se o envio está como rascunho, enviado ou já revisado.", "Os formulários internos estão em piloto online, com perguntas em uma coluna. Seu agente vinculado permanece marcado; selecione na grade os colegas participantes. A conta que envia fica identificada separadamente na revisão. Use as sugestões territoriais ou digite quando necessário; confira o indicador de salvamento automático no servidor antes de sair. Após enviar, é possível iniciar a próxima visita reaproveitando somente os itens escolhidos. As orientações da revisão aparecem nas perguntas. Na agenda, uma atividade de campo pode abrir um formulário vinculado; retornos propostos precisam de confirmação da gestão. O Kobo continua disponível em paralelo.", "Abra seus formulários para consultar os dados e os retornos da revisão. A aplicação aos registros oficiais depende da aprovação e confirmação da gestão."), areas=COMUNS),
+    _artigo("formularios-proprios", "Preencher e acompanhar os diários de campo", "Formulários", "/formularios/campo-offline",
+        "Abra Diários de campo na Central e escolha a atividade que vai registrar.",
+        ("Use Salvar rascunho para continuar depois ou Enviar para encaminhar à revisão.",
+         "Nos diários de visitas em sequência, o próximo registro abre no início com os dados de contexto do último envio. Confira e ajuste os campos antes de continuar.",
+         "Use Meus envios no diário para consultar a situação e corrigir registros devolvidos. Na Central, abra Rascunhos e envios deste aparelho para ver sua fila local."), areas=COMUNS, tags=("diário", "visita", "rascunho", "revisão")),
+    _artigo("campo-offline", "Instalar e preparar a Central para uso offline", "Formulários", "/formularios/campo-offline#campo-dispositivo",
+        "A Central instalada abre pelo ícone na tela inicial. Prepare o aparelho com internet antes de ir a campo.",
+        ("Na Central, abra Instalação e uso offline. Use Instalar aplicativo ou siga as instruções de instalação exibidas para seu navegador.",
+         "Toque em Preparar para uso offline. Depois que a Central indicar que está pronta, você pode abrir os diários preparados por até 24 horas.",
+         "Ao reconectar, toque em Sincronizar envios para encaminhar à revisão os registros que ficaram na fila. Se necessário, entre novamente com a mesma conta."),
+        areas=COMUNS, tags=("offline", "sem internet", "celular", "instalar", "pwa")),
+    _artigo("campo-avisos", "Consultar os resultados das minhas coletas", "Formulários", "/formularios/campo-offline/avisos",
+        "O sininho da Central e dos diários de Endemias mostra os resultados dos tubos da sua equipe.",
+        ("Com conexão, toque no sininho para ver os resultados recentes e marcar os avisos como lidos.",
+         "Se a consulta pedir vínculo, solicite à gestão que associe a sua conta ao cadastro de agente."),
+        areas=ENDEMIAS, tags=("sininho", "notificações", "tubos", "laboratório")),
     _artigo("formulario-rg", "Enviar uma atualização de RG em campo", "Formulários", "/formularios/rg-campo",
         "O formulário registra uma proposta de atualização; ela passa por revisão antes de alterar o RG oficial.",
-        ("No piloto, abra o endereço HTTPS oficial, prepare os quarteirões e teste a abertura sem internet. O Android deve ter bloqueio de tela; os rascunhos não têm criptografia adicional do aplicativo.", "O preenchimento é salvo automaticamente neste navegador. Confira a indicação de gravação antes de fechar. Em Envios, diferencie pendências de registros recebidos; use Sincronizar agora quando a conexão voltar.", "Rascunho recebido ainda não foi aplicado ao RG. Envie para revisão e aguarde aprovação e oficialização do gestor. Se a sessão expirar, entre novamente na mesma conta para sincronizar.", "Renove a preparação online a cada 24 horas. Não limpe dados do navegador nem troque de aparelho com pendências. Sair bloqueia a página offline, preservando os rascunhos separados por conta."), areas=ENDEMIAS, tags=("offline", "celular", "próprio", "pwa", "piloto")),
+        ("Abra Instalação e uso offline na Central e prepare o aparelho antes de sair. Ao trabalhar com rascunhos no dispositivo, use bloqueio de tela.", "O preenchimento é salvo automaticamente neste navegador. Confira a indicação de gravação antes de fechar. Em Envios, diferencie pendências de registros recebidos; use Sincronizar agora quando a conexão voltar.", "Rascunho recebido ainda não foi aplicado ao RG. Envie para revisão e aguarde aprovação e oficialização do gestor. Se a sessão expirar, entre novamente na mesma conta para sincronizar.", "Renove a preparação online a cada 24 horas. Não limpe dados do navegador nem troque de aparelho com pendências. Sair bloqueia a página offline, preservando os rascunhos separados por conta."), areas=ENDEMIAS, tags=("offline", "celular", "próprio", "pwa")),
     _artigo("formularios-revisao", "Revisar e oficializar formulários", "Formulários", "/formularios",
         "Gestores revisam os envios antes da aplicação ao cadastro oficial.",
         ("Abra o envio do setor e confira todos os campos e repetições de coleta/animais.", "Aprove ou devolva para correção; aplique aos registros oficiais somente o formulário aprovado e conferido."), areas=COMUNS, capacidade="gestao"),
@@ -252,6 +265,11 @@ def _normalizar(value):
 
 def _publico(article):
     return {key: article.get(key, ()) for key in ("id", "titulo", "categoria", "resumo", "passos", "atencao", "link", "link_label")}
+
+
+def orientacoes_campo():
+    return [_publico(article) for article in ARTIGOS
+            if article["id"] in {"formularios-proprios", "campo-offline"}]
 
 
 def _permitido(article, user, setor):

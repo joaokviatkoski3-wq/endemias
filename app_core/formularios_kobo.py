@@ -45,9 +45,9 @@ def permitido(tipo,usuario):
 
 def catalogo(usuario):
     from app_core import formulario_piloto
+    offline = formulario_piloto.habilitado(usuario)
     return [{'tipo':KIND_PREFIX+k,'titulo':v,'descricao':(
-             'Disponível no piloto offline; envio para revisão.' if k in formulario_piloto.TIPOS and formulario_piloto.habilitado(usuario)
-             else 'Revisão antes da gravação.'),
+             'Disponível offline após preparar o aparelho.' if offline else 'Revisão antes da gravação.'),
              'href_campo':'/formularios/kobo/'+k,'href_revisao':'/formularios/kobo/'+k+'/revisao'}
             for k,v in TITULOS.items() if k!='LARVAS' and permitido(k,usuario)]
 

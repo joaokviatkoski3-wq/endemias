@@ -6,6 +6,11 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.44.0": [
+        "Abra o card Diários de campo para ver os formulários. A Central tem um atalho próprio de instalação e uso offline.",
+        "Prepare o aparelho com sua conta para abrir a Central e preencher os diários sem internet.",
+        "O sininho de Endemias volta a mostrar os resultados das coletas. A ajuda orienta como instalar e sincronizar.",
+    ],
     "2.43.0": [
         "A Central de campo reúne os formulários e os recursos deste aparelho.",
         "Ao salvar ou enviar uma visita, o próximo formulário abre no topo. Os dados de contexto vêm do último envio.",

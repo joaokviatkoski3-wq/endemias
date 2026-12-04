@@ -4,6 +4,15 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.44.0": {
+        "areas": ("endemias",),
+        "titulo": "Diários de campo e acesso offline",
+        "mudancas": [
+            "Na Central, abra Diários de campo para escolher a atividade.",
+            "Use Instalação e uso offline para instalar a Central, preparar os diários e sincronizar os envios.",
+            "O sininho volta a mostrar os resultados das coletas dos agentes.",
+        ],
+    },
     "2.43.0": {
         "areas": ("endemias",),
         "titulo": "Central de campo e visitas em sequência",

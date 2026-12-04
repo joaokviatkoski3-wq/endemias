@@ -208,20 +208,25 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertTrue(self.client.post(endpoint, json=review_body).json['ja_aplicado'])
         self.assertEqual(db.scalar(str(self.f.path), 'SELECT COUNT(*) FROM bri_registros'), before + 1)
 
-    def test_pacote_offline_restrito_e_resultado_laboratorial_fora_do_campo(self):
+    def test_pacote_offline_dos_diarios_permitidos_por_conta_e_setor(self):
         route = '/api/formularios/kobo/pacote-offline'
-        with mock.patch.dict('os.environ', {'ENDEMIAS_FORMULARIOS_OFFLINE_USUARIO': 'gestor'}):
-            response = self.client.get(route)
-            self.assertEqual(response.status_code, 200, response.json)
-            self.assertEqual(set(response.json['esquemas']), {'PE', 'PE_CADASTRO', 'TB', 'TBO', 'PVE', 'BRI', 'RECOLHIMENTO'})
-            self.assertEqual(len(response.json['referencias']['equipamento']), 110)
-            self.assertNotIn('AT-024', {row['id'] for row in response.json['referencias']['equipamento']})
-            superadmin = self.f.client('endemias', 1)
-            self.assertEqual(superadmin.get(route).status_code, 200)
-            self.assertEqual(superadmin.get(route).json['esquemas']['BRI']['responsavel']['usuario_id'],1)
-            self.assertEqual(self.f.client('endemias', 3).get(route).status_code, 403)
-            self.assertEqual(self.f.client('ambiental', 5).get(route).status_code, 403)
-            self.assertEqual(self.f.client('ambiental', 1).get(route).status_code, 403)
+        endemias = {'PE', 'PE_CADASTRO', 'TB', 'TBO', 'PVE', 'BRI', 'RECOLHIMENTO', 'LIRAA'}
+        with mock.patch.dict('os.environ', {'ENDEMIAS_FORMULARIOS_OFFLINE_USUARIO': ''}):
+            for uid in (1, 3, 5):
+                response = self.f.client('endemias', uid).get(route)
+                self.assertEqual(response.status_code, 200, response.json)
+                self.assertEqual(set(response.json['esquemas']), endemias)
+                self.assertEqual(response.json['esquemas']['BRI']['responsavel']['usuario_id'], uid)
+            referencias = response.json['referencias']
+            self.assertEqual(len(referencias['equipamento']), 110)
+            self.assertNotIn('AT-024', {row['id'] for row in referencias['equipamento']})
+            for uid in (1, 4):
+                response = self.f.client('ambiental', uid).get(route)
+                self.assertEqual(response.status_code, 200, response.json)
+                self.assertEqual(set(response.json['esquemas']), {'ESPOROTRICOSE', 'AMOSTRA_ANIMAIS'})
+                self.assertEqual(response.json['referencias'], {})
+            self.assertEqual(self.f.client('ambiental', 3).get(route).status_code, 403)
+            self.assertEqual(self.f.client('endemias', 2).get(route).status_code, 403)
         self.assertEqual(self.client.get('/formularios/kobo/LARVAS').headers['Location'], '/laboratorio/lancamentos')
         self.assertEqual(self.client.post('/api/formularios/kobo/LARVAS', json={}).status_code, 403)
 

@@ -27,12 +27,16 @@ REFERENCIAS = {
 
 
 def habilitado(usuario):
+    return (setores.atual() != "geo"
+            and usuario.get("nivel") in {"usuario", "operador", "admin", "superadmin"}
+            and not usuario.get("somente_laboratorio"))
+
+
+def rg_simplificado(usuario):
     piloto = os.environ.get("ENDEMIAS_FORMULARIOS_OFFLINE_USUARIO", "").strip().casefold()
-    return bool(piloto and setores.atual() != "ambiental"
-                and usuario.get("nivel") in {"usuario", "operador", "admin", "superadmin"}
+    return bool(piloto and habilitado(usuario) and setores.atual() != "ambiental"
                 and (usuario.get("nivel") == "superadmin"
-                     or str(usuario.get("usuario") or "").casefold() == piloto)
-                and not usuario.get("somente_laboratorio"))
+                     or str(usuario.get("usuario") or "").casefold() == piloto))
 
 
 def _field(name, label, kind="text", **attrs):

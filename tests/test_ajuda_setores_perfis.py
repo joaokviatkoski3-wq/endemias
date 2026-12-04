@@ -109,7 +109,40 @@ class AjudaSetoresPerfisTests(unittest.TestCase):
             self.assertNotIn('id="sidebarMobileOpen"', html)
             self.assertNotIn('id="sidebarToggle"', html)
             self.assertEqual(client.get("/api/agenda/lembretes").status_code, 403)
-            self.assertEqual(client.get("/laboratorio/lancamentos").location, "/formularios/campo-offline")
+            laboratorio = client.get("/laboratorio/lancamentos")
+            if setor == "endemias":
+                self.assertEqual(laboratorio.location, "/formularios/campo-offline")
+            else:
+                self.assertEqual(laboratorio.status_code, 403)
+
+    def test_central_instalavel_para_contas_fora_do_piloto(self):
+        with mock.patch.dict("os.environ", {"ENDEMIAS_FORMULARIOS_OFFLINE_USUARIO": "outro-agente"}):
+            for setor in ("endemias", "ambiental"):
+                for nivel in ("usuario", "superadmin"):
+                    with self.subTest(setor=setor, nivel=nivel):
+                        client = self.client(setor, nivel)
+                        response = client.get("/formularios/campo-offline")
+                        html = response.get_data(as_text=True)
+                        self.assertIn('id="diarios">', html)
+                        self.assertIn('Diários de campo', html)
+                        self.assertIn('id="campo-dispositivo"', html)
+                        self.assertIn('id="campo-ajuda-local"', html)
+                        self.assertEqual(response.headers["X-Endemias-Campo-Offline"], "1")
+                        self.assertEqual('id="campo-avisos-abrir"' in html, setor == "endemias")
+                        if nivel == "usuario":
+                            self.assertNotIn('id="campo-push"', html)
+                        manifest = client.get("/manifest-campo.webmanifest")
+                        self.addCleanup(manifest.close)
+                        self.assertEqual(manifest.json["start_url"], "/formularios/campo-offline")
+                        sw = client.get("/sw.js")
+                        self.addCleanup(sw.close)
+                        self.assertEqual(sw.status_code, 200)
+                        artigos = self.help(client, rota="/formularios/campo-offline")["contexto"]
+                        self.assertIn("campo-offline", {a["id"] for a in artigos})
+
+            client = self.client("endemias", "visualizador")
+            self.assertEqual(client.get("/api/formularios/kobo/pacote-offline").status_code, 403)
+
     def test_busca_contexto_categorias_e_argumentos_forjados_respeitam_escopo(self):
         for area in self.apps:
             client = self.client(area)

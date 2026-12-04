@@ -113,7 +113,10 @@ def permite_endpoint(endpoint):
     blueprint=endpoint.split('.')[0]
     if setor == 'geo':
         return blueprint in {'static','auth','ajuda','home','geovsatt'}
-    if blueprint=='formularios_kobo' or endpoint=='formularios.page':return True
+    if blueprint == 'formularios_kobo' or endpoint in {
+        'formularios.page', 'formularios.sw_js', 'formularios.manifest_campo',
+    }:
+        return True
     if blueprint in {'static','auth','ajuda','home','meteorologia','agenda','admin','controle_pessoal','processar'}:
         return True
     if setor=='endemias':

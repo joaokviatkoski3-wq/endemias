@@ -52,7 +52,8 @@
   }
 
   function atualizarRotuloPagina() {
-    const title = document.querySelector('.topbar-brand-txt .t1')?.textContent?.trim();
+    const title = (document.querySelector('.campo-central h1') ||
+      document.querySelector('.topbar-brand-txt .t1'))?.textContent?.trim();
     const contextoAtual = contextoAtivo();
     if (title) pageLabel.textContent = `Ajuda para: ${title}${contextoAtual ? ` - ${contextoAtual}` : ''}`;
   }
@@ -129,12 +130,30 @@
     button.setAttribute('aria-expanded', aberto ? 'true' : 'false');
   }
 
+  function carregarAjudaLocal() {
+    const local = document.getElementById('campo-ajuda-local');
+    if (!local) return false;
+    const normalizar = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+    const termos = normalizar(searchInput.value.trim()).split(/\s+/);
+    artigos = JSON.parse(local.dataset.artigos).filter(artigo => {
+      const texto = normalizar([artigo.titulo, artigo.resumo, ...artigo.passos].join(' '));
+      return termos.every(termo => texto.includes(termo));
+    });
+    contexto = artigos;
+    categorias = artigos.length ? [{nome: 'Formulários', total: artigos.length}] : [];
+    atualizarRotuloPagina();
+    renderCategorias();
+    renderArtigos();
+    return true;
+  }
+
   async function carregarAjuda() {
     const sequence = ++requestSequence;
     requestController?.abort();
     requestController = new AbortController();
     const savedCategory = categoriaAtiva;
     limparConteudo(); categoriaAtiva = savedCategory;
+    if (!navigator.onLine && carregarAjudaLocal()) return;
     results.innerHTML = '<div class="help-empty">Carregando orientações...</div>';
     const params = new URLSearchParams({
       rota: window.location.pathname,
@@ -164,6 +183,7 @@
     } catch (error) {
       if (sequence !== requestSequence) return;
       limparConteudo();
+      if (carregarAjudaLocal()) return;
       contextSection.hidden = true;
       resultsTitle.textContent = 'Tópicos de ajuda';
       results.innerHTML = '<div class="help-empty">A ajuda não pôde ser carregada. Confira se sua sessão continua ativa.</div>';

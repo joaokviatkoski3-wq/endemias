@@ -3,6 +3,14 @@
 Atualizado em 04/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Preparado para homologação
+
+- **2.44.0** organiza a Central em Diários de campo e Instalação e uso offline.
+  O pacote de 24 horas reúne a Central e os formulários permitidos para a
+  conta do setor. No Endemias, inclui as referências territoriais de campo.
+  O sininho do Endemias consulta novos resultados com conexão.
+  O Web Push continua restrito à conta piloto e ao teste do superadmin.
+
 ## Produção confirmada
 
 - **2.43.0**, release `926564a`, ativa desde 04/12/2026. A Central de
