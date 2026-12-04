@@ -5,6 +5,13 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.47.0**, release `06194d1`, ativa desde 04/12/2026. A ficha de
+  Esporotricose no Ambiental ganhou **Imprimir / baixar PDF**. O documento
+  leva a identificação, o bloqueio e as entregas separadas por receita, sem
+  os anexos. A ativação preservou 121 tabelas e os arquivos operacionais,
+  dispensou migração e restabeleceu a automação Kobo. Relatório em
+  `C:/ProgramData/EndemiasWeb/ativacao-ficha-esporo2470-resultado.json`.
+
 - **2.46.0**, release `e8393c2`, ativa desde 04/12/2026. A Central do
   Endemias tem o card Registro Geográfico (RG) com busca por número,
   navegação por localidade e tabela somente para consulta. O pacote
