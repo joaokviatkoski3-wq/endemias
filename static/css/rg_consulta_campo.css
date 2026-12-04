@@ -1,0 +1,90 @@
+.rg-consulta { gap: 18px; min-width: 0; }
+.rg-consulta-vista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.rg-consulta-filtros { display: grid; gap: 12px; }
+.rg-consulta-filtros label { display: block; font-size: .87rem; font-weight: 650; margin-bottom: 5px; }
+.rg-consulta-filtros input, .rg-consulta-filtros select { min-width: 0; width: 100%; min-height: 44px; font-size: 1rem; }
+.rg-consulta-busca { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.rg-consulta-nota { margin: 0; color: var(--text2); font-size: .91rem; }
+.rg-consulta-nota:empty { display: none; }
+.rg-consulta-cards {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 145px), 1fr));
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+}
+.rg-consulta-cards:empty { display: none; }
+.rg-consulta-card {
+  width: 100%;
+  min-width: 0;
+  min-height: 72px;
+  height: 100%;
+  padding: 10px 12px;
+  text-align: start;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.rg-consulta-card:hover { border-color: var(--brand); background: var(--surface2); }
+.rg-consulta-card:active { transform: scale(.97); }
+.rg-consulta-card strong { display: block; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.rg-consulta-card small { display: block; overflow-wrap: anywhere; color: var(--text2); line-height: 1.35; }
+.rg-consulta-detalhe-header { display: grid; justify-items: start; gap: 12px; }
+.rg-consulta-detalhe-header .btn { min-height: 44px; }
+.rg-consulta-titulo-quadra h2 { margin: 0 0 3px; font-size: clamp(1.35rem, 4.5vw, 1.8rem); }
+#rg-consulta-planilha { min-width: 0; }
+.rg-consulta-rolagem {
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.rg-consulta-dica { margin-bottom: 8px; }
+.rg-consulta-rolagem:focus-visible, .rg-consulta-card:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.rg-consulta-tabela {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+.rg-consulta-tabela th, .rg-consulta-tabela td {
+  text-align: start;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  white-space: nowrap;
+}
+.rg-consulta-tabela thead th { background: var(--surface2); font-size: .81rem; }
+.rg-consulta-tabela tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--border);
+}
+.rg-consulta-tabela thead th:first-child { background: var(--surface2); }
+.rg-consulta-tabela tbody tr:last-child > * { border-bottom: 0; }
+.rg-consulta-tabela td:nth-child(2), .rg-consulta-tabela td:nth-child(7), .rg-consulta-tabela td:nth-child(9) {
+  min-width: 150px;
+  max-width: 280px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 700px) { .rg-consulta-filtros { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: no-preference) {
+  .rg-consulta-vista:not([hidden]) { animation: campo-aparecer .18s ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg-consulta-card { transition: none; }
+  .rg-consulta-card:active { transform: none; }
+}

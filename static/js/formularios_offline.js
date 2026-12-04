@@ -12,15 +12,28 @@
   });
   function database(){
     if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
-      const request=indexedDB.open('endemias-campo',1);
-      request.onupgradeneeded=()=>{
-        request.result.createObjectStore('pacotes',{keyPath:'usuario'});
-        request.result.createObjectStore('formularios',{keyPath:['usuario','uuid']})
-          .createIndex('usuario','usuario');
+      const request=indexedDB.open('endemias-campo',2);
+      let encerrado=false;
+      request.onupgradeneeded=({oldVersion})=>{
+        if(oldVersion<1){
+          request.result.createObjectStore('pacotes',{keyPath:'usuario'});
+          request.result.createObjectStore('formularios',{keyPath:['usuario','uuid']})
+            .createIndex('usuario','usuario');
+        }
+        if(oldVersion<2)request.result.createObjectStore('rg_consulta',{keyPath:['usuario','id']});
       };
-      request.onsuccess=()=>resolve(request.result);
+      request.onblocked=()=>{
+        encerrado=true;
+        reject(Error('Feche as outras abas da Central de campo para atualizar este aparelho.'));
+      };
+      request.onsuccess=()=>{
+        const base=request.result;
+        if(encerrado){base.close();return;}
+        base.onversionchange=()=>{base.close();dbPromise=null;};
+        resolve(base);
+      };
       request.onerror=()=>reject(request.error);
-    });
+    }).catch(e=>{dbPromise=null;throw e;});
     return dbPromise;
   }
   async function operation(table,mode,fn){
@@ -38,6 +51,34 @@
     return stored?.validade>Date.now()?stored:null;
   }
   const pacoteSalvo=usuario=>operation('pacotes','readonly',s=>s.get(usuario));
+  async function rgConsulta(usuario,id=0){
+    if(blocked)return null;
+    const registro=await operation('rg_consulta','readonly',store=>store.get([usuario,id]));
+    return !blocked && registro?.validade>Date.now()?registro:null;
+  }
+  async function guardarPreparacao(data,validade,rg){
+    const base=await database();
+    return new Promise((resolve,reject)=>{
+      const tx=base.transaction(['pacotes','rg_consulta'],'readwrite');
+      const usuario=data.usuario;
+      const consulta=tx.objectStore('rg_consulta');
+      tx.oncomplete=()=>resolve();
+      tx.onabort=tx.onerror=()=>reject(tx.error||Error('Não foi possível guardar o pacote neste aparelho.'));
+      try{
+        consulta.delete(IDBKeyRange.bound([usuario,0],[usuario,Number.MAX_SAFE_INTEGER]));
+        if(rg){
+          consulta.put({usuario,id:0,validade,baixado_em:new Date().toISOString(),blocos:rg.blocos});
+          for(const bloco of rg.blocos){
+            consulta.put({usuario,id:bloco.id,validade,linhas:rg.linhas[bloco.id]});
+          }
+        }
+        tx.objectStore('pacotes').put({...data,validade});
+      }catch(e){
+        tx.abort();
+        reject(e);
+      }
+    });
+  }
   const listar=usuario=>operation('formularios','readonly',s=>s.index('usuario').getAll(usuario));
   const obter=(usuario,id)=>operation('formularios','readonly',s=>s.get([usuario,id]));
   const rascunhoApagavel=row=>['rascunho','corrigir'].includes(row?.status);
@@ -78,10 +119,10 @@
         'Não foi possível gravar neste aparelho. As alterações continuam na tela.'));
     });
   }
-  async function json(url,body,csrf){
+  async function json(url,body,csrf,timeout=25000){
     const response=await fetch(url,{
       method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'manual',
-      signal:AbortSignal.timeout(25000),
+      signal:AbortSignal.timeout(timeout),
       ...(body?{body:JSON.stringify(body),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}}:{})
     });
     const data=await response.json().catch(()=>null);
@@ -101,6 +142,14 @@
     if(!window.isSecureContext || !navigator.serviceWorker)throw Error('Abra o sistema pelo endereço HTTPS.');
     const data=await json('/api/formularios/kobo/pacote-offline');
     if(data.usuario!==usuario || !data.esquemas)throw Error('Confira a conta e a versão do servidor.');
+    let rg=null;
+    if(data.rg_consulta){
+      rg=await json('/api/formularios/campo/rg/pacote-offline',null,null,90000);
+      if(rg.usuario!==usuario || !Array.isArray(rg.blocos)
+          || rg.blocos.some(bloco=>!Array.isArray(rg.linhas?.[bloco.id]))){
+        throw Error('A cópia do Registro Geográfico veio incompleta. Tente preparar novamente.');
+      }
+    }
     const script='/sw.js?v='+encodeURIComponent(data.release.versao);
     const registration=await navigator.serviceWorker.register(script,{updateViaCache:'none'});
     await registration.update();
@@ -142,7 +191,7 @@
       throw Error('A conta mudou. Reabra a Central de campo.');
     }
     blocked=false;
-    await operation('pacotes','readwrite',store=>store.put({...data,validade}));
+    await guardarPreparacao(data,validade,rg);
     return {...data,validade};
   }
   async function sync(usuario,uuid=null){
@@ -189,7 +238,7 @@
       return null;
     }
   }
-  window.CampoOffline={pacote,listar,obter,salvar,sync,apagarRascunho,retornoVisitas};
+  window.CampoOffline={pacote,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta};
   if(!root)return;
   const usuario=Number(root.dataset.usuario),notice=document.getElementById('campo-offline-status');
   const actions=[...root.querySelectorAll('button')];
@@ -318,7 +367,9 @@
   }
   const download=()=>run(async()=>{
     if(updateDialog.open)updateDialog.close();
-    notice.textContent='Preparando a Central de campo e os diários…';
+    notice.textContent=root.dataset.rgConsulta==='1'
+      ? 'Preparando a Central, os diários e o Registro Geográfico…'
+      : 'Preparando a Central de campo e os diários…';
     const current=await prepare(usuario);
     updateButton.hidden=true;
     ready(current);

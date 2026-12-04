@@ -95,6 +95,13 @@ ARTIGOS = (
          "Abra o diário para conferir o motivo da devolução e ajustar o envio. Depois de reenviar pela Central, você retorna à lista com a consulta anterior.",
          "Com o aparelho preparado, consulte os registros locais e até os 100 resumos mais recentes baixados."),
         areas=COMUNS, tags=("histórico", "atividades", "visitas", "offline", "devolução")),
+    _artigo("campo-rg-consulta", "Consultar o Registro Geográfico em campo", "Formulários",
+        "/formularios/campo-offline/registro-geografico",
+        "O card Registro Geográfico (RG) abre a consulta dos quarteirões cadastrados.",
+        ("Busque o número do quarteirão ou selecione uma localidade para navegar pelos quarteirões.",
+         "Abra o quarteirão e deslize a tabela na horizontal para ver as demais colunas.",
+         "Prepare a Central com conexão para baixar o Registro Geográfico deste setor antes de sair."),
+        areas=ENDEMIAS, tags=("rg", "quarteirão", "localidade", "sem internet", "imóveis")),
     _artigo("campo-avisos", "Consultar os resultados das minhas coletas", "Formulários", "/formularios/campo-offline/avisos",
         "O sininho da Central e dos diários de Endemias mostra os resultados dos tubos da sua equipe.",
         ("Com conexão, toque no sininho para ver os resultados recentes e marcar os avisos como lidos.",
@@ -273,9 +280,11 @@ def _publico(article):
     return {key: article.get(key, ()) for key in ("id", "titulo", "categoria", "resumo", "passos", "atencao", "link", "link_label")}
 
 
-def orientacoes_campo():
-    return [_publico(article) for article in ARTIGOS
-            if article["id"] in {"formularios-proprios", "campo-offline", "minhas-visitas"}]
+def orientacoes_campo(*, rg_consulta=False):
+    ids = {"formularios-proprios", "campo-offline", "minhas-visitas"}
+    if rg_consulta:
+        ids.add("campo-rg-consulta")
+    return [_publico(article) for article in ARTIGOS if article["id"] in ids]
 
 
 def _permitido(article, user, setor):

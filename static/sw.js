@@ -9,8 +9,9 @@ const FORMS_HOME = '/formularios';
 const FIELD_HOME = '/formularios/campo-offline';
 const FIELD_NOTICES = FIELD_HOME + '/avisos';
 const FIELD_VISITS = FIELD_HOME + '/minhas-visitas';
+const FIELD_RG = FIELD_HOME + '/registro-geografico';
 const DIARY = /^\/formularios\/kobo\/[A-Z_]+$/;
-const isFieldPage = path => path === FIELD_HOME || path === FIELD_VISITS || path === RG || DIARY.test(path);
+const isFieldPage = path => path === FIELD_HOME || path === FIELD_VISITS || path === FIELD_RG || path === RG || DIARY.test(path);
 const TTL = 24*60*60*1000;
 let pageEpoch=0,fieldEpoch=0;
 self.addEventListener('install', event => event.waitUntil(

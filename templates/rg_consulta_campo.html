@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Registro Geográfico (RG) · Central de campo{% endblock %}
+{% block page_title %}VSATT{% endblock %}
+{% block extra_css %}
+<link rel="manifest" href="/manifest-campo.webmanifest">
+<link rel="stylesheet" href="/static/css/central_campo.css?v={{ APP_VERSION }}">
+<link rel="stylesheet" href="/static/css/rg_consulta_campo.css?v={{ APP_VERSION }}">
+{% endblock %}
+{% block content %}
+<section class="campo-central rg-consulta" id="rg-consulta" data-usuario="{{ usuario_atual.id_usuario }}">
+  <header class="campo-central-titulo" id="rg-consulta-cabecalho">
+    <h1>Registro Geográfico (RG)</h1>
+    <a class="btn btn-outline" href="{{ url_for('formularios_kobo.campo_offline') }}">Voltar à Central</a>
+  </header>
+
+  <p id="rg-consulta-fonte" class="rg-consulta-nota" role="status" hidden></p>
+  <div id="rg-consulta-navegacao" class="rg-consulta-vista">
+    <form class="rg-consulta-filtros" id="rg-consulta-form">
+      <div>
+        <label for="rg-consulta-numero">Quarteirão</label>
+        <div class="rg-consulta-busca">
+          <input id="rg-consulta-numero" name="busca" type="search" maxlength="30" enterkeyhint="search" placeholder="Ex. 0042">
+          <button class="btn btn-primary" type="submit" name="buscar" value="1">Buscar</button>
+        </div>
+      </div>
+      <div>
+        <label for="rg-consulta-localidade">Localidade</label>
+        <select id="rg-consulta-localidade" name="localidade"><option value="">Todas as localidades</option></select>
+      </div>
+    </form>
+    <p id="rg-consulta-status" class="rg-consulta-nota" role="status">Carregando quarteirões…</p>
+    <ul id="rg-consulta-cards" class="rg-consulta-cards" aria-label="Quarteirões"></ul>
+    <div><button id="rg-consulta-mais" type="button" class="btn btn-outline" hidden>Mostrar mais</button></div>
+  </div>
+
+  <section class="rg-consulta-vista" id="rg-consulta-detalhe" aria-labelledby="rg-consulta-quadra" hidden>
+    <header class="rg-consulta-detalhe-header">
+      <button class="btn btn-outline" type="button" id="rg-consulta-voltar">← Quarteirões</button>
+      <div class="rg-consulta-titulo-quadra">
+        <h2 id="rg-consulta-quadra" tabindex="-1"></h2>
+        <p id="rg-consulta-local" class="rg-consulta-nota"></p>
+      </div>
+    </header>
+    <p id="rg-consulta-tabela-status" class="rg-consulta-nota" role="status"></p>
+    <div id="rg-consulta-planilha" hidden>
+      <p class="rg-consulta-nota rg-consulta-dica" id="rg-consulta-dica">Deslize a tabela para ver todas as colunas.</p>
+      <div class="rg-consulta-rolagem" tabindex="0" role="region" aria-labelledby="rg-consulta-quadra"
+           aria-describedby="rg-consulta-dica">
+        <table class="rg-consulta-tabela" aria-labelledby="rg-consulta-quadra">
+          <thead><tr>
+            <th scope="col">Número</th><th scope="col">Logradouro</th><th scope="col">Lado</th>
+            <th scope="col">Sequência</th><th scope="col">Tipo de imóvel</th>
+            <th scope="col">Unid. condomínio</th><th scope="col">Observação</th>
+            <th scope="col">Atualização</th><th scope="col">Agentes</th>
+          </tr></thead>
+          <tbody id="rg-consulta-linhas"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <noscript>Ative o JavaScript para consultar o Registro Geográfico.</noscript>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>
+<script nonce="{{ csp_nonce() }}" src="/static/js/rg_consulta_campo.js?v={{ APP_VERSION }}"></script>
+{% endblock %}

@@ -4,6 +4,14 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.46.0": {
+        "areas": ("endemias",),
+        "titulo": "Consulta ao RG na Central de campo",
+        "mudancas": [
+            "Busque quarteirões pelo número ou escolha uma localidade.",
+            "Consulte as informações dos imóveis em tabela, inclusive sem internet depois de preparar a Central.",
+        ],
+    },
     "2.45.1": {
         "areas": ("endemias",),
         "titulo": "Cards da Central de campo",
