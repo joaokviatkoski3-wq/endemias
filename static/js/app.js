@@ -7,7 +7,7 @@ function closeSidebar() { document.getElementById('sidebar-mobile').classList.re
 function setDesktopNav(open) {
   const shell = document.getElementById('app-shell');
   const btn = document.getElementById('sidebarToggle');
-  if (!shell) return;
+  if (!shell || !btn) return;
   shell.classList.toggle('sidebar-open', open);
   if (btn) {
     btn.classList.toggle('active', open);
@@ -669,6 +669,7 @@ async function apiDelete(url) {
 
 // ── Lembretes de agenda ──────────────────────────────────────────────────────
 (function() {
+  if (document.body.hasAttribute('data-central-campo')) return;
   const STORAGE_KEY = 'agenda_notif_visto';
 
   function padZero(n){ return String(n).padStart(2,'0'); }

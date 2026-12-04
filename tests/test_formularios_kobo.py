@@ -129,6 +129,18 @@ class ApiFormularioTests(unittest.TestCase):
         return self.client.post('/api/formularios/kobo/BRI',json={'usuario':5,'uuid':str(uuid4()),'status':'enviado',
             'payload':self.payload,'captura':{'versao':1,'revisao':1,'dispositivo':str(uuid4())}})
 
+    def test_contexto_recente_ignora_rascunho_e_envio_de_outra_conta(self):
+        self.assertEqual(self.send().status_code, 200)
+        novo = copy.deepcopy(self.payload)
+        novo['values']['Digite_a_data'] = '2026-06-04'
+        forms.salvar(str(self.f.path), 'kobo_BRI', novo, {'id_usuario': 5},
+                     uuid_cliente=str(uuid4()), status='rascunho')
+        forms.salvar(str(self.f.path), 'kobo_BRI', novo, {'id_usuario': 3},
+                     uuid_cliente=str(uuid4()), status='enviado')
+        resposta = self.client.get('/api/formularios/kobo/BRI/contexto-recente')
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json['valores'], {'Digite_a_data': '2026-06-03'})
+
     def test_apagar_rascunho_exige_autor_e_versao_e_bloqueia_reenvio(self):
         base = '/api/formularios/kobo/BRI'
         body = {'usuario': 5, 'uuid': str(uuid4()), 'status': 'rascunho', 'payload': self.payload,

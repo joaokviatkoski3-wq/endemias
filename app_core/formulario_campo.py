@@ -14,6 +14,35 @@ def equipe(node):
     return node.get('kind') in ('select_one','select_multiple') and any(k in chave(node['name']) for k in ('agente','laboratorista'))
 
 
+FORMULARIOS_EM_SEQUENCIA = frozenset({
+    'PE', 'TB', 'TBO', 'PVE', 'BRI', 'RECOLHIMENTO', 'LIRAA', 'ESPOROTRICOSE',
+})
+COM_ENDERECO_DE_CONTEXTO = frozenset({'TB', 'TBO', 'PVE', 'RECOLHIMENTO'})
+
+
+def campos_de_contexto(tree):
+    tipo = tree['tipo']
+    if tipo not in FORMULARIOS_EM_SEQUENCIA:
+        return []
+
+    def folhas(nodes):
+        for node in nodes:
+            if node['kind'] == 'begin_repeat':
+                continue
+            if 'children' in node:
+                yield from folhas(node['children'])
+            else:
+                yield node
+
+    return [node['path'] for node in folhas(tree['nodes']) if (
+        equipe(node)
+        or node['kind'] == 'date' and chave(node['name']) in {'data', 'digiteadata', 'datadavisita', 'datavisita'}
+        or tipo in COM_ENDERECO_DE_CONTEXTO and node.get('geo') in {'localidade', 'quarteirao', 'logradouro'}
+        or tipo == 'PE' and node.get('geo') == 'localidade'
+        or tipo == 'TBO' and node.get('catalogo') == 'ovitrampas'
+    )]
+
+
 def preparar(tree,usuario,target):
     from app_core.formularios_kobo import percorrer
     own=escopo_agente.agente_proprio(target,usuario)
@@ -30,6 +59,7 @@ def preparar(tree,usuario,target):
             node['geo']=node['catalogo']
     tree['responsavel']={'usuario_id':usuario['id_usuario'],'nome':usuario.get('nome') or usuario.get('usuario'),
         'id_agente':own['id_agente'] if own else None,'agente':own['nome'] if own else None,'campos':fields}
+    tree['sequencia'] = campos_de_contexto(tree)
     return tree
 
 

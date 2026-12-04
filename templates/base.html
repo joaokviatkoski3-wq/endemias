@@ -20,11 +20,12 @@ const WORK_TYPE_LABELS = {{ TIPO_LABELS|tojson }};
 const AGENDA_TYPE_LABELS = {{ AGENDA_TIPO_LABELS|tojson }};
 </script>
 </head>
-<body class="{{ 'ambiente-teste-ativo' if AMBIENTE_TESTE else '' }}{{ ' revisao-embutida' if embutido else '' }}">
+<body {{ 'data-central-campo' if CENTRAL_CAMPO_EXCLUSIVA else '' }} class="{{ 'ambiente-teste-ativo' if AMBIENTE_TESTE else '' }}{{ ' revisao-embutida' if embutido else '' }}">
 {% include "_ambiente_teste_faixa.html" %}
+{% set navegacao_campo = CENTRAL_CAMPO_EXCLUSIVA or central_campo %}
 <div class="app">
 
-<div class="overlay" id="overlay"></div>
+{% if not navegacao_campo %}<div class="overlay" id="overlay"></div>
 
 <aside class="sidebar-mobile" id="sidebar-mobile">
   <div class="sidebar-mobile-hd">
@@ -53,13 +54,13 @@ const AGENDA_TYPE_LABELS = {{ AGENDA_TIPO_LABELS|tojson }};
     {% if usuario_atual %}{{ usuario_atual.nome }} - {{ usuario_atual.nivel }}{% endif %}<br>
     {{ SETOR_TITULO }} - Almirante Tamandare-PR
   </div>
-</aside>
+</aside>{% endif %}
 
-<header class="topbar {{ 'has-sector-nav' if PORTAL_VSATT_URL }}">
+<header class="topbar {{ 'has-sector-nav' if PORTAL_VSATT_URL and not navegacao_campo }}">
   <div class="topbar-brand">
-    <button class="btn-icon sidebar-toggle-desktop" id="sidebarToggle" type="button" title="Mostrar navegacao" aria-label="Mostrar navegacao" aria-expanded="false">
+    {% if not navegacao_campo %}<button class="btn-icon sidebar-toggle-desktop" id="sidebarToggle" type="button" title="Mostrar navegacao" aria-label="Mostrar navegacao" aria-expanded="false">
       <img src="/static/icons/menu.svg" alt="" class="icon-svg">
-    </button>
+    </button>{% endif %}
     {% if SETOR_ATUAL == "ambiental" %}<img class="ambiental-logo" src="/static/img/logo_ambiental.png?v={{ APP_VERSION }}" alt="Vigilância Ambiental">{% else %}<img src="/static/img/logo_endemias.png?v={{ APP_VERSION }}" alt="Endemias">{% endif %}
     <div class="topbar-brand-txt">
       <div class="t1">{% block page_title %}Endemias{% endblock %}</div>
@@ -67,7 +68,7 @@ const AGENDA_TYPE_LABELS = {{ AGENDA_TIPO_LABELS|tojson }};
     </div>
   </div>
 
-  {% if PORTAL_VSATT_URL %}
+  {% if PORTAL_VSATT_URL and not navegacao_campo %}
   <nav class="sector-nav" aria-label="Navegar entre sistemas">
     {% if OUTRO_SETOR %}<a class="sector-switch" href="{{ OUTRO_SETOR.url }}" title="Ir para {{ OUTRO_SETOR.titulo }}"><span aria-hidden="true">⇄</span> {{ OUTRO_SETOR.curto }}</a>{% endif %}
     <a class="sector-switch portal-link" href="{{ PORTAL_VSATT_URL }}" title="Abrir o portal da Vigilância em Saúde">Portal VSATT</a>
@@ -110,12 +111,12 @@ const AGENDA_TYPE_LABELS = {{ AGENDA_TIPO_LABELS|tojson }};
     </div>
     {% endif %}
     <button class="btn-icon" type="button" id="btnDark" title="Alternar tema"><img src="/static/icons/lua.svg" alt="Tema" class="icon-svg"></button>
-    <button class="btn-hamburger" type="button" id="sidebarMobileOpen"><img src="/static/icons/menu.svg" alt="Menu" class="icon-svg"></button>
+    {% if not navegacao_campo %}<button class="btn-hamburger" type="button" id="sidebarMobileOpen"><img src="/static/icons/menu.svg" alt="Menu" class="icon-svg"></button>{% endif %}
   </div>
 </header>
 
-<div class="app-shell" id="app-shell">
-  <aside class="sidebar-desktop">
+<div class="app-shell{{ ' app-shell-campo' if navegacao_campo else '' }}" id="app-shell">
+  {% if not navegacao_campo %}<aside class="sidebar-desktop">
     <div class="sidebar-desktop-head">
       <span>Navegacao</span>
     </div>
@@ -137,7 +138,7 @@ const AGENDA_TYPE_LABELS = {{ AGENDA_TIPO_LABELS|tojson }};
     <div class="sidebar-desktop-foot">
       <span>{{ APP_VERSION_LABEL.replace('Endemias', 'VSATT') if SETOR_ATUAL == 'ambiental' else APP_VERSION_LABEL }}</span>
     </div>
-  </aside>
+  </aside>{% endif %}
 
   <main class="page"{% if embutido %} tabindex="0" aria-label="Detalhes da revisão"{% endif %}>
   {% block content %}{% endblock %}
@@ -150,7 +151,7 @@ const AGENDA_TYPE_LABELS = {{ AGENDA_TIPO_LABELS|tojson }};
 </div>
 
 <div id="toast-area"></div>
-{% include "_release_popup.html" %}
+{% if not navegacao_campo %}{% include "_release_popup.html" %}{% endif %}
 
 <button id="help-launcher" class="help-launcher" type="button" title="Ajuda do sistema" aria-label="Abrir ajuda do sistema" aria-controls="help-panel" aria-expanded="false">
   <span aria-hidden="true">?</span>

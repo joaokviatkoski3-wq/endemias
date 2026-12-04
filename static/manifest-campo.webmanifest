@@ -1,7 +1,7 @@
 {
   "id": "/formularios/campo-offline",
-  "name": "Endemias - VSATT",
-  "short_name": "Endemias - VSATT",
+  "name": "Central de campo",
+  "short_name": "Central de campo",
   "start_url": "/formularios/campo-offline",
   "scope": "/formularios/",
   "display": "standalone",

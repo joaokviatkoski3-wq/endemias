@@ -254,14 +254,14 @@ class SetoresTests(unittest.TestCase):
             for path in ('/dashboard','/relatorios','/api/mapa','/relatorios/exportar/pdf'):
                 with self.subTest(path=path,query=query):self.assertEqual(c.get(path+'?'+query).status_code,400)
 
-    def test_restrito_nao_recebe_filtro_de_colega_nem_por_url_direta(self):
-        self.sql('UPDATE usuarios SET id_agente=1 WHERE id_usuario=4')
-        c=self.client('ambiental',4)
-        for path in ('/relatorios','/dashboard','/relatorios/exportar/csv'):
-            self.assertEqual(c.get(path+'?agente=Outro+Agente+Ficticio').status_code,400)
-            response=c.get(path+'?agente=Agente+Ficticio')
-            self.assertEqual(response.status_code,200)
-            self.assertNotIn(b'Outro Agente Ficticio',response.data)
+    def test_perfil_campo_nao_abre_relatorio_ambiental_nem_exportacao_por_url(self):
+        self.animais_ficticios()
+        client = self.client('ambiental', 4)
+        for path in ('/relatorios', '/dashboard', '/relatorios/exportar/csv'):
+            for agente in ('Outro+Agente+Ficticio', 'Agente+Ficticio'):
+                response = client.get(path+'?agente='+agente)
+                self.assertEqual(response.location, '/formularios/campo-offline')
+        self.assertEqual(client.get('/api/ambiental/dashboard').status_code, 403)
 
     def test_atalho_setores_somente_autorizados_e_destinos_lan_e_externo(self):
         from app_core import setores
@@ -290,9 +290,14 @@ class SetoresTests(unittest.TestCase):
         self.assertNotIn(b'id="ambiental-filtros"',home)
         self.assertNotIn(b'<canvas',home)
 
-    def test_link_portal_para_todos_sem_conceder_acesso_ao_outro_setor(self):
+    def test_link_portal_para_perfis_com_navegacao_sem_conceder_acesso_ao_outro_setor(self):
         for sector,uid in [('endemias',1),('ambiental',1),('endemias',2),('ambiental',4)]:
             response=self.client(sector,uid).get('/')
+            if uid == 4:
+                self.assertEqual(response.location, '/formularios/campo-offline')
+                central = self.client(sector, uid).get('/formularios/campo-offline')
+                self.assertNotIn(b'portal-link', central.data)
+                continue
             self.assertIn(b'class="sector-switch portal-link" href="https://vsatt.com.br"',response.data)
             if uid!=1:self.assertNotIn(b'class="sector-switch"',response.data)
         from app_core import setores

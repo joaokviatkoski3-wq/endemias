@@ -1,46 +1,79 @@
 {% extends 'base.html' %}
-{% block title %}Endemias - VSATT{% endblock %}
-{% block page_title %}Endemias - VSATT{% endblock %}
+{% block title %}Central de campo{% endblock %}
+{% block page_title %}Central de campo{% endblock %}
 {% block extra_css %}
+{% if offline %}
 <link rel="manifest" href="/manifest-campo.webmanifest">
 <meta name="theme-color" content="#153e73">
 <link rel="apple-touch-icon" href="/static/icons/endemias-app-192.png">
+{% endif %}
 <link rel="stylesheet" href="/static/css/formulario_kobo.css?v={{ APP_VERSION }}">
+<link rel="stylesheet" href="/static/css/central_campo.css?v={{ APP_VERSION }}">
 {% endblock %}
 {% block content %}
-<section id="campo-offline" data-usuario="{{ usuario_atual.id_usuario }}">
-  <div class="page-header"><h1>Formulários de campo offline</h1></div>
-  <p>Prepare o aparelho com internet antes de sair. Ao voltar, sincronize os envios para revisão.</p>
-  <div class="fk-offline-actions">
-    <button class="btn btn-primary" id="campo-offline-preparar" type="button">Preparar para uso offline</button>
-    <button class="btn btn-outline" id="campo-offline-sincronizar" type="button">Sincronizar envios</button>
-    <button class="btn btn-outline" id="campo-offline-instalar" type="button" hidden>Instalar Endemias - VSATT</button>
-    <button class="btn btn-outline" id="campo-offline-ver-atualizacao" type="button" hidden>Atualização disponível</button>
-  </div>
-  <p id="campo-offline-status" role="status">Verificando este aparelho…</p>
+<section class="campo-central" {% if offline %}id="campo-offline" data-usuario="{{ usuario_atual.id_usuario }}"{% endif %}>
+  <header class="campo-central-intro">
+    <div>
+      <h1>Central de campo</h1>
+      <p>Abra o formulário da atividade que você vai registrar.</p>
+    </div>
+    {% if not CENTRAL_CAMPO_EXCLUSIVA %}<a class="btn btn-outline" href="/formularios">Voltar à gestão</a>{% endif %}
+  </header>
+
+  <section class="campo-central-formularios" aria-labelledby="campo-formularios-titulo">
+    <h2 id="campo-formularios-titulo">Formulários</h2>
+    <ul class="campo-central-grade">
+      {% for form in formularios %}
+      {% set tipo = form.tipo.removeprefix('kobo_') %}
+      <li><a class="campo-cartao" data-form="{{ tipo }}" href="{{ form.href_campo }}">
+        <span class="campo-cartao-icone"><img src="/static/icons/{{ 'ovitrampa.svg' if tipo == 'TBO' else 'prancheta.svg' }}" alt=""></span>
+        <span>{{ 'Bloqueio de Ovitrampa' if tipo == 'TBO' else form.titulo }}</span>
+        <span class="campo-cartao-seta" aria-hidden="true">›</span>
+      </a></li>
+      {% endfor %}
+      {% if rg %}
+      <li><a class="campo-cartao" href="/formularios/rg-campo">
+        <span class="campo-cartao-icone"><img src="/static/icons/fichario.svg" alt=""></span>
+        <span>Registro Geográfico (RG)</span>
+        <span class="campo-cartao-seta" aria-hidden="true">›</span>
+      </a></li>
+      {% endif %}
+    </ul>
+    {% if not formularios and not rg %}<p>Nenhum formulário está disponível para esta conta.</p>{% endif %}
+  </section>
+
+  {% if offline %}
+  <section class="campo-central-dispositivo" aria-label="Formulários neste aparelho">
+    <details id="campo-offline-rascunhos" class="campo-painel">
+      <summary>Rascunhos e envios deste aparelho <span id="campo-offline-contagem" hidden></span></summary>
+      <ul id="campo-offline-fila" class="campo-lista-fila"></ul>
+    </details>
+    <details class="campo-painel">
+      <summary>Uso offline e sincronização</summary>
+      <p id="campo-offline-status" role="status">Verificando este aparelho…</p>
+      <div class="campo-painel-acoes">
+        <button class="btn btn-primary" id="campo-offline-preparar" type="button">Preparar para uso offline</button>
+        <button class="btn btn-outline" id="campo-offline-sincronizar" type="button">Sincronizar envios</button>
+        <button class="btn btn-outline" id="campo-offline-instalar" type="button" hidden>Instalar aplicativo</button>
+        <button class="btn btn-outline" id="campo-offline-ver-atualizacao" type="button" hidden>Atualização disponível</button>
+      </div>
+    </details>
+  </section>
   <dialog id="campo-offline-atualizacao" aria-labelledby="campo-offline-atualizacao-titulo">
     <div class="campo-atualizacao-corpo">
       <h2 id="campo-offline-atualizacao-titulo">Atualização disponível</h2>
       <p id="campo-offline-atualizacao-versao"></p>
       <ul id="campo-offline-atualizacao-resumo"></ul>
       <p>Conecte-se para baixar a nova versão. Seus rascunhos e envios pendentes ficam no aparelho.</p>
-      <div class="fk-offline-actions">
+      <div class="campo-painel-acoes">
         <button class="btn btn-primary" id="campo-offline-atualizar" type="button">Atualizar agora</button>
         <form method="dialog"><button class="btn btn-outline">Depois</button></form>
       </div>
     </div>
   </dialog>
-  <h2>Formulários</h2>
-  <ul class="fk-offline-forms">
-    <li><a class="btn btn-outline" href="/formularios/rg-campo">Registro Geográfico (RG)</a></li>
-    {% for form in formularios %}
-    <li><a class="btn btn-outline" data-form="{{ form.tipo }}" href="/formularios/kobo/{{ form.tipo }}">{{ form.titulo }}</a></li>
-    {% endfor %}
-  </ul>
-  <h2>Rascunhos e fila deste aparelho</h2>
-  <ul id="campo-offline-fila"></ul>
+  {% endif %}
 </section>
 {% endblock %}
 {% block extra_js %}
-<script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>
+{% if offline %}<script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>{% endif %}
 {% endblock %}

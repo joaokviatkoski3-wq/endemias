@@ -78,7 +78,7 @@ ARTIGOS = (
     _artigo("territorializacao-microareas", "Gerenciar microáreas dos ACS", "Territorialização", "/territorializacao#microareas",
         "Microáreas agrupam quarteirões de uma localidade e podem ter ACS responsável.",
         ("Escolha a localidade e confira os quarteirões no mapa ou na lista.", "Revise número, responsável e composição antes de salvar ou exportar."), areas=ENDEMIAS, capacidade="gestao", contextos=("Microáreas",)),
-    _artigo("formularios-proprios", "Acompanhar os próprios formulários", "Formulários", "/formularios",
+    _artigo("formularios-proprios", "Acompanhar os próprios formulários", "Formulários", "/formularios/campo-offline",
         "Formulários reúne os envios da sua conta e a situação de cada um.",
         ("Confira se o envio está como rascunho, enviado ou já revisado.", "Os formulários internos estão em piloto online, com perguntas em uma coluna. Seu agente vinculado permanece marcado; selecione na grade os colegas participantes. A conta que envia fica identificada separadamente na revisão. Use as sugestões territoriais ou digite quando necessário; confira o indicador de salvamento automático no servidor antes de sair. Após enviar, é possível iniciar a próxima visita reaproveitando somente os itens escolhidos. As orientações da revisão aparecem nas perguntas. Na agenda, uma atividade de campo pode abrir um formulário vinculado; retornos propostos precisam de confirmação da gestão. O Kobo continua disponível em paralelo.", "Abra seus formulários para consultar os dados e os retornos da revisão. A aplicação aos registros oficiais depende da aprovação e confirmação da gestão."), areas=COMUNS),
     _artigo("formulario-rg", "Enviar uma atualização de RG em campo", "Formulários", "/formularios/rg-campo",

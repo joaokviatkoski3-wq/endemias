@@ -167,26 +167,49 @@ def register_security_headers(app):
 
 def register_access_guards(app):
     @app.before_request
-    def restringir_usuario_exclusivo_laboratorio():
+    def restringir_acessos_exclusivos():
         if not session.get("uid"):
             return None
 
         endpoint = request.endpoint or ""
-        if (
-            endpoint == "static"
-            or endpoint.startswith("laboratorio_lancamentos.")
-            or endpoint.startswith("formularios_kobo.") or endpoint=='formularios.page'
-            or endpoint in {"liraa.laboratorio", "liraa.salvar_leitura"}
-            or endpoint in {"auth.login", "auth.logout", "auth.minha_senha", "auth.termos", "auth.aceitar_termos",
-                            "auth.esqueci_senha", "auth.recuperar_senha", "auth.presenca", "ajuda.api_ajuda"}
-        ):
+        if endpoint in {
+            "static", "auth.login", "auth.logout", "auth.minha_senha", "auth.termos",
+            "auth.aceitar_termos", "auth.esqueci_senha", "auth.recuperar_senha",
+            "auth.presenca", "ajuda.api_ajuda",
+        }:
             return None
 
+        from app_core import setores
+        setor = setores.atual()
+        coluna_setor = "setor" if setor else "'endemias' AS setor"
         usuario = db_core.query_one(
             db_core.configured_target(current_app.config),
-            "SELECT nivel, somente_laboratorio FROM usuarios WHERE id_usuario=? AND ativo=1",
+            f"SELECT nivel, {coluna_setor}, somente_laboratorio FROM usuarios WHERE id_usuario=? AND ativo=1",
             (session["uid"],),
         )
+        if permissoes.central_campo_exclusiva(usuario):
+            if setor in {"endemias", "ambiental"} and (
+                not setores.pode_entrar(usuario) or not setores.permite_endpoint(request.endpoint)
+            ):
+                return None  # A fronteira de setor responde com 403.
+            destino = url_for("formularios_kobo.campo_offline")
+            if setor != "geo" and (endpoint.startswith("formularios_kobo.") or endpoint in {
+                "formularios.sw_js", "formularios.manifest", "formularios.manifest_campo",
+                "formularios.rg_campo_page", "formularios.api_salvar", "formularios.api_listar",
+                "formularios.api_obter", "formularios.api_excluir", "formularios.api_rg_snapshot",
+                "formularios.api_rg_referencias", "formularios.campo_sessao",
+                "formularios.campo_avisos", "formularios.campo_push_api",
+            }):
+                return None
+            if request.path.startswith("/api/") or request.method not in {"GET", "HEAD"}:
+                return jsonify({"erro": "Esta conta utiliza os recursos da Central de campo."}), 403
+            if setor == "geo":
+                origem = setores.url_setor(usuario, usuario["setor"] or "endemias")
+                return redirect(origem + destino) if origem else (render_template("403.html"), 403)
+            return redirect(destino)
+        if (endpoint.startswith(("laboratorio_lancamentos.", "formularios_kobo."))
+            or endpoint in {"formularios.page", "liraa.laboratorio", "liraa.salvar_leitura"}):
+            return None
         if (
             not usuario
             or permissoes.gerencia(usuario)
@@ -307,6 +330,7 @@ def register_context_processors(app):
             AGENDA_TIPOS=work_types.AGENDA_TYPES,
             AGENDA_FORM_LABELS=work_types.AGENDA_FORM_LABELS,
             usuario_atual=usuario,
+            CENTRAL_CAMPO_EXCLUSIVA=permissoes.central_campo_exclusiva(usuario),
             tem_permissao=lambda capacidade: permissoes.permite(usuario, capacidade),
             pode_gerenciar_conta=lambda alvo: permissoes.pode_gerenciar_conta(usuario, alvo),
             niveis_atribuiveis=permissoes.niveis_atribuiveis(usuario),

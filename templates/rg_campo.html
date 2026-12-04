@@ -10,7 +10,7 @@
 {% block content %}
 <section id="rgc-app" data-piloto="{{ '1' if piloto_campo else '0' }}">
   <div class="page-header"><h1>Registro Geográfico (RG)</h1><p class="sub">Selecione a localidade e o quarteirão. Registre um imóvel por linha.</p></div>
-  {% if piloto_campo %}<p><a href="/formularios/campo-offline">Voltar aos formulários de campo</a></p>{% endif %}
+  {% if piloto_campo or CENTRAL_CAMPO_EXCLUSIVA %}<p><a href="/formularios/campo-offline">Voltar à Central de campo</a></p>{% endif %}
   <div class="rgc-toolbar">
     <div><strong id="rgc-conexao" role="status">Verificando conexão…</strong><p id="rgc-contagem">Abrindo os dados deste aparelho…</p></div>
     <div class="rgc-toolbar-actions"><button id="rgc-sync" class="btn btn-primary" type="button">Sincronizar agora</button><button id="rgc-instalar" class="btn btn-outline" type="button" hidden>Instalar</button></div>

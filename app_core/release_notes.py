@@ -4,6 +4,14 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.43.0": {
+        "areas": ("endemias",),
+        "titulo": "Central de campo e visitas em sequência",
+        "mudancas": [
+            "A Central de campo reúne os formulários e as funções disponíveis para o perfil de agente.",
+            "Nos formulários compatíveis, a próxima visita abre com os dados de contexto do último envio.",
+        ],
+    },
     "2.40.3": {
         "areas": ("ambiental",),
         "titulo": "Compensação de estoque da Esporotricose",

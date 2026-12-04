@@ -19,6 +19,10 @@ def gerencia(usuario):
     return permite(usuario, "gestao")
 
 
+def central_campo_exclusiva(usuario):
+    return bool(usuario and usuario.get("nivel") == "usuario" and not usuario.get("somente_laboratorio"))
+
+
 def pode_gerenciar_conta(ator, alvo):
     if not ator or not alvo or not ator.get("ativo", 1) or not gerencia(ator):
         return False

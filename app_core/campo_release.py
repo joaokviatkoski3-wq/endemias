@@ -6,6 +6,10 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.43.0": [
+        "A Central de campo reúne os formulários e os recursos deste aparelho.",
+        "Ao salvar ou enviar uma visita, o próximo formulário abre no topo. Os dados de contexto vêm do último envio.",
+    ],
     "2.21.0": [
         "O GeoVSATT passou a salvar composições e permite o cadastro manual de equipamentos pelo superadmin.",
     ],

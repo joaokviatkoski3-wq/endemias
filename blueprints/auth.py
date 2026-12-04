@@ -9,7 +9,7 @@ from app_core import termos_uso
 from app_core import recuperacao_senha
 from app_core import presenca as presenca_core
 from app_core import sessoes
-from app_core import setores
+from app_core import setores, permissoes
 
 
 bp = Blueprint("auth", __name__)
@@ -110,6 +110,8 @@ def login():
                 dest = request.args.get("next", "")
                 if u.get("somente_laboratorio") and u.get("nivel") not in {"admin", "superadmin"}:
                     dest = url_for("laboratorio_lancamentos.page")
+                elif permissoes.central_campo_exclusiva(u) and (not dest or not _url_segura(dest)):
+                    dest = url_for("formularios_kobo.campo_offline")
                 elif not dest or not _url_segura(dest):
                     dest = url_for("home.page")
                 return redirect(dest)

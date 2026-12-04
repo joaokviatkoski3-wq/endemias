@@ -36,6 +36,8 @@ def api_ajuda():
             return False
         if endpoint in {"auth.minha_senha", "auth.termos"}:
             return True
+        if permissoes.central_campo_exclusiva(usuario):
+            return endpoint in {"formularios_kobo.campo_offline", "formularios.rg_campo_page"}
         candidates = [m for m in modules.MODULES if endpoint in m.endpoints
             or parsed.path == urlsplit(m.href).path
             or m.href != "/" and parsed.path.startswith(urlsplit(m.href).path + "/")]

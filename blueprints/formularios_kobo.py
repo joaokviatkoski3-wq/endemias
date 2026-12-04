@@ -1,9 +1,10 @@
 """Captura online em piloto, revisão humana e aplicação pelos importadores existentes."""
+import json
 from pathlib import Path
 
 from flask import Blueprint,jsonify,render_template,request,current_app,redirect,url_for
 from app_core import auth,blueprint_helpers as bh,formularios as forms,formularios_kobo as core
-from app_core import audit,db,permissoes,campo_protocolo,formulario_campo,formulario_fluxo,formulario_piloto
+from app_core import audit,db,permissoes,setores,campo_protocolo,formulario_campo,formulario_fluxo,formulario_piloto
 from app_core.formulario_revisao import versao as etag
 from app_core import campo_release
 
@@ -29,7 +30,8 @@ def item(tipo,ident):
 def guard():
     if not user():return jsonify({'erro':'Entre novamente para continuar.'}),401
     tipo=(request.view_args or {}).get('tipo')
-    if tipo and not core.permitido(tipo,user()):return jsonify({'erro':'Formulário não permitido neste setor/perfil.'}),403
+    if tipo and (not core.permitido(tipo,user()) or
+                 tipo == 'LARVAS' and permissoes.central_campo_exclusiva(user())):return jsonify({'erro':'Formulário não permitido neste setor/perfil.'}),403
 
 
 @bp.errorhandler(ValueError)
@@ -75,15 +77,35 @@ def sessao(tipo):
                     'offline':formulario_piloto.habilitado(user())})
 
 
+@bp.get('/api/formularios/kobo/<tipo>/contexto-recente')
+def contexto_recente(tipo):
+    campos = tree(tipo)['sequencia']
+    if not campos:
+        return jsonify({'valores': {}, 'enviado_em': None})
+    row = bh.q1("""SELECT payload_json, enviado_em FROM formularios
+        WHERE tipo_formulario=? AND usuario_id=? AND enviado_em IS NOT NULL
+          AND status IN ('enviado','devolvido','aprovado','oficializado')
+        ORDER BY enviado_em DESC, id_formulario DESC LIMIT 1""", (core.KIND_PREFIX + tipo, user()['id_usuario']))
+    if not row:
+        return jsonify({'valores': {}, 'enviado_em': None})
+    dados = json.loads(row['payload_json']).get('values', {})
+    return jsonify({'valores': {campo: dados[campo] for campo in campos if campo in dados},
+                    'enviado_em': row['enviado_em']})
+
+
 @bp.get('/formularios/campo-offline/avisos')
 @bp.get('/formularios/campo-offline')
 def campo_offline():
-    if not formulario_piloto.habilitado(user()):
-        return redirect('/formularios')
-    response=current_app.make_response(render_template('formularios_offline.html',formularios=[
-        {'tipo':tipo,'titulo':core.TITULOS[tipo]} for tipo in formulario_piloto.TIPOS],
-        avisos_campo=True))
-    response.headers['X-Endemias-Campo-Offline']='1'
+    usuario = user()
+    offline = formulario_piloto.habilitado(usuario)
+    catalogo = core.catalogo(usuario)
+    response = current_app.make_response(render_template(
+        'formularios_offline.html', formularios=catalogo, offline=offline, central_campo=True,
+        rg=setores.atual() != 'ambiental' and not usuario.get('somente_laboratorio'),
+        avisos_campo=offline,
+    ))
+    if offline:
+        response.headers['X-Endemias-Campo-Offline'] = '1'
     return response
 
 

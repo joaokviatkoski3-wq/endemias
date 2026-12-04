@@ -176,6 +176,12 @@
   const actions=[...root.querySelectorAll('button')];
   let running=false;
   const homeList=document.getElementById('campo-offline-fila');
+  const count=document.getElementById('campo-offline-contagem');
+  function atualizarContagem(n){
+    if(!count)return;
+    count.hidden=!n;
+    count.textContent=n?'('+n+')':'';
+  }
   const installButton=document.getElementById('campo-offline-instalar');
   const updateButton=document.getElementById('campo-offline-ver-atualizacao');
   const updateDialog=document.getElementById('campo-offline-atualizacao');
@@ -191,9 +197,16 @@
     installPrompt=null;installButton.hidden=true;
   };
   async function refresh(){
-    if(blocked){homeList.replaceChildren();return;}
-    if(!navigator.onLine && !await pacote(usuario)){homeList.replaceChildren();return;}
+    if(blocked){homeList.replaceChildren();atualizarContagem(0);return;}
+    if(!navigator.onLine && !await pacote(usuario)){homeList.replaceChildren();atualizarContagem(0);return;}
     const items=(await listar(usuario)).sort((a,b)=>b.atualizado-a.atualizado);
+    atualizarContagem(items.filter(row=>row.status!=='recebido').length);
+    if(!items.length){
+      const empty=document.createElement('li');
+      empty.textContent='Nenhum rascunho ou envio neste aparelho.';
+      homeList.replaceChildren(empty);
+      return;
+    }
     const label={rascunho:'Rascunho neste aparelho',fila:'Na fila para enviar',
       corrigir:'Precisa de correção',recebido:'Recebido para revisão'};
     homeList.replaceChildren(...items.map(row=>{
@@ -203,7 +216,9 @@
         link.href='/formularios/kobo/'+encodeURIComponent(row.tipo)+'?envio='+row.id;
         if(!navigator.onLine)link.removeAttribute('href');
       }else link.href='/formularios/kobo/'+encodeURIComponent(row.tipo)+'?local='+encodeURIComponent(row.uuid);
-      li.append(link,' · '+label[row.status]+' · '+new Date(row.atualizado).toLocaleString('pt-BR'));
+      const meta=document.createElement('small');
+      meta.textContent=label[row.status]+' · '+new Date(row.atualizado).toLocaleString('pt-BR');
+      li.append(link,meta);
       if(row.erro){const detail=document.createElement('p');detail.textContent=row.erro;li.append(detail);}
       if(rascunhoApagavel(row)){
         const button=document.createElement('button');
@@ -279,7 +294,7 @@
   });
   window.addEventListener('campo-bloqueado',()=>{
     if(updateDialog.open)updateDialog.close();
-    updateButton.hidden=true;homeList.replaceChildren();notice.textContent='Entre novamente na conta do piloto.';
+    updateButton.hidden=true;homeList.replaceChildren();atualizarContagem(0);notice.textContent='Entre novamente na conta do piloto.';
   });
   window.addEventListener('online',()=>{refresh().catch(e=>{notice.textContent=e.message;});checkUpdate();});
   window.addEventListener('offline',()=>refresh().catch(e=>{notice.textContent=e.message;}));

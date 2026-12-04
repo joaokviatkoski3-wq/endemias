@@ -1124,6 +1124,8 @@ tbody tr:hover td { background:var(--tr-hover); }
   transition:grid-template-columns .18s ease;
 }
 
+.app-shell.app-shell-campo { grid-template-columns:minmax(0, 1fr); }
+
 .app-shell.sidebar-open {
   grid-template-columns:236px minmax(0, 1fr);
 }

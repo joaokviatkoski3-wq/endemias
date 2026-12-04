@@ -83,17 +83,33 @@ class AjudaSetoresPerfisTests(unittest.TestCase):
                         if source.get("capacidade") in {"gestao", "tecnica"}:
                             self.assertTrue(permissoes.permite({"nivel": level}, source["capacidade"]))
                     ids = {a["id"] for a in rows}
+                    if level == "usuario":
+                        self.assertIn("formularios-proprios", ids)
+                        self.assertFalse(ids & {"ambiental-dashboard", "bri", "laboratorio-lancamentos"})
                     if area == "ambiental":
-                        self.assertIn("ambiental-dashboard", ids)
+                        if level != "usuario":
+                            self.assertIn("ambiental-dashboard", ids)
                         self.assertFalse(ids & {"bri", "visitas-arboviroses", "liraa-consulta", "conta-ovos", "registro-geografico-consulta"})
                     else:
-                        self.assertIn("bri", ids)
+                        if level != "usuario":
+                            self.assertIn("bri", ids)
                         self.assertFalse(ids & {"esporotricose-visitas", "esporo-humanos", "vigiagua", "amostras-animais", "ambiental-dashboard"})
                     if level in {"usuario", "visualizador"}:
                         self.assertFalse(ids & {"visitas-edicao", "registro-geografico-edicao", "acoes-setor", "importacao-kobo", "esporo-gestao-visitas", "esporo-doentes-cadastro", "esporo-humanos", "central-backup"})
                     if level != "superadmin":
                         self.assertFalse(ids & {"central-backup", "central-diagnostico", "registros-tecnicos", "kobo-configuracao"})
 
+    def test_central_e_a_unica_entrada_de_campo_do_perfil_usuario(self):
+        for setor in ("endemias", "ambiental"):
+            client = self.client(setor)
+            self.assertEqual(client.get("/").location, "/formularios/campo-offline")
+            self.assertEqual(client.get("/formularios").location, "/formularios/campo-offline")
+            html = client.get("/formularios/campo-offline").get_data(as_text=True)
+            self.assertIn("Central de campo", html)
+            self.assertNotIn('id="sidebarMobileOpen"', html)
+            self.assertNotIn('id="sidebarToggle"', html)
+            self.assertEqual(client.get("/api/agenda/lembretes").status_code, 403)
+            self.assertEqual(client.get("/laboratorio/lancamentos").location, "/formularios/campo-offline")
     def test_busca_contexto_categorias_e_argumentos_forjados_respeitam_escopo(self):
         for area in self.apps:
             client = self.client(area)

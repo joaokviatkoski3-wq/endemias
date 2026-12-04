@@ -252,6 +252,18 @@ regras de trabalho e isolamento de testes.
 
 ## Projetos futuros
 
+- **Central de campo**. Implementação em homologação na branch
+  `codex/central-de-campo`, versão candidata 2.43.0. O perfil `usuario`
+  entra pela Central, com acesso a formulários e funções de conta. O
+  servidor aplica o mesmo limite no acesso por URL. Os formulários de
+  visita compatíveis abrem a próxima ficha após salvar ou enviar. O
+  contexto vem do último envio do mesmo tipo, com hora e dados do
+  imóvel em branco. O rascunho fica disponível para retomada.
+  O piloto continua com preparação e sincronização no mesmo endereço do
+  aplicativo instalado. A captura no navegador foi conferida com tela
+  de celular, incluindo fila e sincronização sem depender de dados reais.
+  Consultas resumidas de visitas e tubitos ficam para uma próxima etapa.
+
 - **GeoVSATT** (`geo.vsatt.com.br`). Na 2.20.0, a composição A4 permite escolher
   o recorte, o layout, as camadas e a base. A folha inclui legenda, escala,
   norte e nota. A população por área usa as residências do RG e informa a

@@ -11,6 +11,41 @@
   const fieldStore=window.CampoOffline;
   const useLocal=()=>Boolean(fieldStore && localPack && !deviceLocked && (localPack.validade>Date.now() || navigator.onLine));
   const geoCache=new Map();
+  let ultimoEnvio=null;
+  const emSequencia=()=>Boolean(!review&&schema?.sequencia?.length);
+
+  function contextoDaVisita(enviadoEm=timestamp()){
+    return {enviado_em:enviadoEm,valores:Object.fromEntries((schema.sequencia||[])
+      .filter(path=>Object.hasOwn(current.payload.values,path))
+      .map(path=>[path,current.payload.values[path]]))};
+  }
+  function usarContexto(contexto){
+    if(contexto?.enviado_em&&(!ultimoEnvio||Date.parse(contexto.enviado_em)>=Date.parse(ultimoEnvio.enviado_em)))ultimoEnvio=contexto;
+  }
+  async function carregarContexto(){
+    if(!emSequencia())return;
+    if(useLocal()){
+      try{
+        for(const row of await fieldStore.listar(owner)){
+          if(row.tipo===tipo&&['fila','recebido'].includes(row.status))usarContexto(row.contexto);
+        }
+      }catch{ /* Ainda é possível preencher com o pacote disponível. */ }
+    }
+    if(navigator.onLine){
+      try{usarContexto(await api(base+'/contexto-recente'));}
+      catch{ /* Preencher manualmente continua possível. */ }
+    }
+  }
+  function voltarAoInicio(){
+    const editor=$('fk-editor'),inicio=$('fk-status');
+    const reduzir=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reduzir&&editor.animate)editor.animate(
+      [{opacity:.7,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],
+      {duration:180,easing:'ease-out'});
+    inicio.focus({preventScroll:true});
+    $('fk-app').scrollIntoView({behavior:reduzir?'instant':'smooth',block:'start'});
+  }
+
   function fixed(n){return (current?.payload?.responsavel||(!review&&current?.status==='novo'?schema?.responsavel:null))?.campos?.[n.path];}
   function defaultTeam(){
     for(const [path,code] of Object.entries(schema.responsavel?.campos||{}))current.payload.values[path]=code;
@@ -27,10 +62,12 @@
     const request=queued?{usuario:owner,uuid:current.uuid,status:'enviado',payload,
       captura:{versao:1,revisao:revision,dispositivo:current.captura.dispositivo}}:null;
     const row=await fieldStore.salvar({usuario:owner,tipo,uuid:current.uuid,status:statusName,payload,request,
-      captura:current.captura,atualizado:Date.now()},current.localVersion||0);
+      captura:current.captura,atualizado:Date.now(),
+      contexto:queued&&emSequencia()?contextoDaVisita(payload.fim):null},current.localVersion||0);
     current.localVersion=row.localVersion;
     current.status=queued?'fila':'rascunho';
     history.replaceState(null,'',location.pathname+'?local='+current.uuid);
+    return row.contexto;
   }
   async function autoSave(){
     if(saveBlocked)return false;
@@ -233,6 +270,7 @@
     });
     const locked=deviceLocked || (!navigator.onLine && fieldStore && !useLocal()) ||
       (review?!['enviado','aprovado'].includes(current.status):['fila','enviado','aprovado','oficializado'].includes(current.status));
+    $('fk-novo').hidden=review||(emSequencia()&&current.status==='novo');
     $('fk-novo').disabled=busy||deviceLocked;$('fk-listar').disabled=busy||deviceLocked||!navigator.onLine;
     if($('fk-apagar')){
       $('fk-apagar').hidden=!rascunhoAbertoApagavel();
@@ -266,11 +304,29 @@
       schema=await api(base+'/esquema');
       if(schema.campo_v2)referenceCatalog=await api(base+'/catalogos');
     }
-    current={uuid:uuid(),status:'novo',captura:{versao:1,revisao:0,dispositivo:uuid()},payload:{versao:schema.versao,values:{},repeats:{},responsavel:schema.responsavel,inicio:timestamp()}};
     const planned=new URL(location.href).searchParams;
-    if(planned.has('agenda'))current.payload.acompanhamento={agenda:Number(planned.get('agenda')),ocorrencia:planned.get('ocorrencia')||''};
-    initial(schema.nodes,current.payload.values);defaultTeam();$('fk-proxima').hidden=true;dirty=false;render();status('Preencha e salve o rascunho ou envie para revisão.');
+    novoPreenchimento(planned.has('agenda')?{agenda:Number(planned.get('agenda')),ocorrencia:planned.get('ocorrencia')||''}:null);
+    status('Preencha e salve o rascunho ou envie para revisão.');
+  }
+  function novoPreenchimento(agenda=null){
+    current={uuid:uuid(),status:'novo',captura:{versao:1,revisao:0,dispositivo:uuid()},payload:{versao:schema.versao,values:{},repeats:{},responsavel:schema.responsavel,inicio:timestamp()}};
+    if(agenda)current.payload.acompanhamento=agenda;
+    initial(schema.nodes,current.payload.values);
+    defaultTeam();
+    if(emSequencia()){
+      for(const node of all(schema.nodes)){
+        if(node.kind==='time')delete current.payload.values[node.path];
+      }
+      if(!agenda){
+        for(const path of schema.sequencia){
+          const value=ultimoEnvio?.valores?.[path];
+          if(value!==undefined)current.payload.values[path]=value;
+        }
+      }
+    }
+    dirty=false;pendingSave=null;saveBlocked=false;
     history.replaceState(null,'',location.pathname);
+    render();
   }
   async function list(show=true){
     const request=++listRequest;
@@ -314,7 +370,7 @@
       reset=Boolean(draft&&(!id||draft.id===id));
       if(reset){
         current=null;dirty=false;pendingSave=null;saveBlocked=false;
-        $('fk-editor').hidden=true;$('fk-proxima').hidden=true;
+        $('fk-editor').hidden=true;
         history.replaceState(null,'',location.pathname);
       }
       if(servidor&&!$('fk-lista').hidden)await list().catch(()=>$('fk-lista').replaceChildren());
@@ -354,7 +410,7 @@
   }
   async function action(name){
     if(busy||!current)return;
-    if(['enviado','proxima','aprovar'].includes(name)&&!conferirObrigatorios())return;
+    if(['enviado','aprovar'].includes(name)&&!conferirObrigatorios())return;
     if(saveBlocked){status('Reabra o envio recebido em Meus envios para conferir a situação antes de continuar.',true);return;}
     clearTimeout(autoTimer);
     if((autoFlight&&!await autoFlight)||(pendingSave&&!await autoSave())){
@@ -362,38 +418,52 @@
     }
     busy=true;visibility();
     try{
-      if(name==='rascunho'||name==='enviado'||name==='proxima'){
-        const next=name==='proxima';if(next)name='enviado';
-        if(name==='enviado'&&!await confirmacaoDupla(useLocal()?'Colocar este preenchimento na fila de envio? A gestão poderá revisá-lo após a sincronização.':'Enviar este preenchimento para revisão?'))return;
+      if(name==='rascunho'||name==='enviado'){
+        const envio=name==='enviado';
+        const sequencia=emSequencia();
+        if(envio&&!sequencia&&!await confirmacaoDupla('Enviar este preenchimento para revisão?'))return;
+        let mensagem;
         if(useLocal()&&!current.id){
-          await saveDevice(name==='enviado'?'fila':'rascunho');
+          const contexto=await saveDevice(envio?'fila':'rascunho');
           dirty=false;
-          saveMessage(name==='enviado'?'Guardado na fila. Sincronize ao recuperar internet.':'Rascunho salvo neste aparelho.');
-          status(name==='enviado'?'Lançamento guardado neste aparelho para envio.':'Rascunho salvo neste aparelho.');
-          if(name==='enviado'&&navigator.onLine){
+          mensagem=envio?'Visita na fila deste aparelho.':'Rascunho salvo neste aparelho.';
+          if(envio&&navigator.onLine){
             try{
               const result=await fieldStore.sync(owner,current.uuid);
-              if(result.sent){
-                const sent=await fieldStore.obter(owner,current.uuid);
-                await open(sent.id);
-                saveMessage('Recebido pelo sistema para revisão.');
-              }else if(result.errors.length){
-                const saved=await fieldStore.obter(owner,current.uuid);
-                current.localVersion=saved.localVersion;
-                if(saved.status==='corrigir')current.status='rascunho';
-                status(result.errors[0],true);
+              const saved=await fieldStore.obter(owner,current.uuid);
+              if(saved?.status==='corrigir'){
+                current.localVersion=saved.localVersion;current.status='rascunho';
+                status(saved.erro||'Confira os dados antes de enviar.',true);
+                return;
               }
-            }catch(e){status('Lançamento preservado neste aparelho. '+e.message,true);}
+              if(saved?.status==='recebido'){
+                mensagem='Visita enviada para revisão.';
+                if(!sequencia)await open(saved.id);
+              }else if(result.errors.length){
+                mensagem+=' '+result.errors[0];
+              }
+            }catch(e){mensagem+=' A sincronização será necessária.';}
           }
-          if(next){$('fk-proxima').hidden=false;$('fk-proxima').scrollIntoView({behavior:'smooth'});}
-          return;
+          if(envio)usarContexto(contexto);
+        }else{
+          const revision=(current.captura.revisao||0)+1;
+          current.payload.fim=timestamp();
+          const receipt=await api(base,'POST',{usuario:owner,uuid:current.uuid,payload:current.payload,status:name,
+            captura:{versao:1,revisao:revision,dispositivo:current.captura.dispositivo}});
+          if(receipt.revisao!==revision||!receipt.id)throw Error('Revisão não confirmada. Preserve a tela e confira os envios.');
+          dirty=false;current.captura.revisao=revision;
+          if(envio&&sequencia)usarContexto(contextoDaVisita(current.payload.fim));
+          mensagem=envio?'Visita enviada para revisão.':'Rascunho salvo em Meus envios.';
+          if(!sequencia)await open(receipt.id);
         }
-        const revision=(current.captura.revisao||0)+1;
-        current.payload.fim=timestamp();
-        const receipt=await api(base,'POST',{usuario:owner,uuid:current.uuid,payload:current.payload,status:name,
-          captura:{versao:1,revisao:revision,dispositivo:current.captura.dispositivo}});
-        if(receipt.revisao!==revision)throw Error('Revisão não confirmada. Preserve a tela e confira os envios.');
-        dirty=false;current.captura.revisao=revision;await open(receipt.id);if(next){$('fk-proxima').hidden=false;$('fk-proxima').scrollIntoView({behavior:'smooth'});}status(name==='rascunho'?'Rascunho salvo no servidor.':'Recebido para revisão; ainda não aplicado aos registros oficiais.');
+        if(sequencia){
+          novoPreenchimento();
+          voltarAoInicio();
+        }
+        saveMessage('');
+        status(mensagem);
+        if(navigator.onLine&&!$('fk-lista').hidden&&$('fk-lista').childElementCount)await list().catch(()=>{});
+        return;
       }else{
         if(!current.id)throw Error('Abra um envio recebido antes de revisar.');
         const official=name==='aplicar'||name==='aprovar'&&(embedded||schema.campo_v2)&&tipo!=='PE_CADASTRO';
@@ -410,7 +480,7 @@
         await open(current.id);status(official?'Aplicado com confirmação do sistema.':'Revisão registrada.');
       }
       if(!embedded)await list();
-    }catch(e){if(['rascunho','enviado','proxima'].includes(name)&&(!e.http||e.http>=500||e.http===409))saveBlocked=true;status(e.message,true);}finally{busy=false;visibility();if(dirty)scheduleSave();}
+    }catch(e){if(['rascunho','enviado'].includes(name)&&(!e.http||e.http>=500||e.http===409))saveBlocked=true;status(e.message,true);}finally{busy=false;visibility();if(dirty)scheduleSave();}
   }
   function scheduleGeo(){clearTimeout(geoTimer);geoRequest++;for(const el of $('fk-campos').querySelectorAll('[data-suggestion]'))el.hidden=true;geoTimer=setTimeout(()=>loadGeo().catch(()=>{}),200);}
   async function loadGeo(){
@@ -479,7 +549,8 @@
       const parent=changed.path.split('/').slice(0,-1).join('/');
       for(const n of all(schema.nodes)){
         if(n.path===changed.path||n.path.split('/').slice(0,-1).join('/')!==parent)continue;
-        const reset=changed.geo==='localidade'&&['quarteirao','logradouro'].includes(n.geo)||changed.geo==='quarteirao'&&n.geo==='logradouro'||changed.geo==='logradouro'&&n.geo==='quarteirao'&&JSON.stringify(n.filter).toLowerCase().includes('logradouro');
+        const reset=changed.geo==='localidade'&&['quarteirao','logradouro'].includes(n.geo)||changed.geo==='quarteirao'&&n.geo==='logradouro'&&
+          !(n.catalogo==='logradouro'&&raw[n.path]&&catalogOptions(n,raw).some(o=>key(o.id)===key(raw[n.path])))||changed.geo==='logradouro'&&n.geo==='quarteirao'&&JSON.stringify(n.filter).toLowerCase().includes('logradouro');
         if(reset){raw[n.path]='';for(const el of $('fk-campos').querySelectorAll('[data-field]'))if(el.dataset.path===n.path&&el.dataset.group===control.dataset.group){el.value='';const pick=$(el.id.replace(/-text$/,''));if(pick)delete pick.dataset.manual;}}
       }
     }
@@ -500,7 +571,6 @@
   $('fk-novo').hidden=review;$('fk-novo').addEventListener('click',()=>fresh().then(()=>$('fk-app').scrollIntoView()).catch(e=>status(e.message,true)));$('fk-listar').addEventListener('click',()=>list().catch(e=>status(e.message,true)));
   $('fk-filtro')?.addEventListener('change',()=>list().catch(e=>status(e.message,true)));
   $('fk-desvincular').addEventListener('click',()=>{delete current.payload.acompanhamento.agenda;delete current.payload.acompanhamento.ocorrencia;dirty=true;editSerial++;visibility();scheduleSave();});
-  $('fk-criar-proxima')?.addEventListener('click',async()=>{const prior=structuredClone(current.payload.values);await fresh();for(const n of all(schema.nodes)){if(n.equipe&&$('fk-reusar-equipe').checked||n.geo==='localidade'&&$('fk-reusar-local').checked||n.kind==='date'&&['Data','Digite_a_data'].includes(n.name)&&$('fk-reusar-data').checked){if(prior[n.path]!==undefined)current.payload.values[n.path]=prior[n.path];}}$('fk-proxima').hidden=true;dirty=true;editSerial++;render();scheduleSave();$('fk-app').scrollIntoView({behavior:'smooth'});});
   window.addEventListener('online',()=>{if(current)visibility();scheduleSave(500);});
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
   window.addEventListener('offline',()=>{
@@ -521,6 +591,7 @@
       schema=await api(base+'/esquema'+(id?'?envio='+id:''));
       if(schema.campo_v2)referenceCatalog=await api(base+'/catalogos');
     }
+    await carregarContexto();
     $('fk-novo').disabled=review;
     if(navigator.onLine){$('fk-listar').disabled=false;if(review&&!embedded)await list(true);}
     else $('fk-listar').disabled=true;
