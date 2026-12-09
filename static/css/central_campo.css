@@ -232,3 +232,8 @@ summary.campo-visita-resumo { cursor: pointer; border-radius: 14px; }
 .campo-mapa-armadilha::before { content:""; width:16px; height:16px; border:2px solid #fff;
   background:#175cbe; border-radius:50%; box-shadow:0 1px 4px #172c436b; }
 .campo-mapa-armadilha.inativa::before { background:#64748b; }
+
+.leaflet-geo-rotulos-pane { z-index:480; pointer-events:none; }
+.geo-rotulos { position:absolute; pointer-events:none; overflow:hidden; font-family:inherit; }
+.geo-rotulos text { stroke-linejoin:round; paint-order:stroke fill; }
+.geo-rotulo-rua { font-weight:650; }

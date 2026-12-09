@@ -15,7 +15,6 @@
   <div class="campo-mapa-barra">
     <label>Diário <select id="campo-mapa-diario"><option value="">Todos</option></select></label>
     <button class="btn btn-outline" id="campo-mapa-gps" type="button" aria-pressed="false">Minha localização</button>
-    <button class="btn btn-outline" id="campo-mapa-coordenadas" type="button" aria-pressed="false">Coletar coordenadas</button>
   </div>
   <p id="campo-mapa-status" role="status">Carregando o mapa…</p>
   <div id="campo-mapa-area" aria-label="Mapa municipal de ruas, quarteirões e ovitrampas"></div>
@@ -23,11 +22,13 @@
   <div class="campo-mapa-ponto" id="campo-mapa-ponto" hidden>
     <label>Latitude, longitude <input id="campo-mapa-valor" readonly></label>
     <button class="btn btn-outline" id="campo-mapa-copiar" type="button">Copiar</button>
+    <button class="btn btn-ghost" id="campo-mapa-limpar" type="button">Limpar ponto</button>
   </div>
 </section>
 {% endblock %}
 {% block extra_js %}
 <script nonce="{{ csp_nonce() }}" src="/static/vendor/leaflet/leaflet.min.js"></script>
+<script nonce="{{ csp_nonce() }}" src="/static/js/geovsatt_rotulos.js?v={{ APP_VERSION }}"></script>
 <script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>
 <script nonce="{{ csp_nonce() }}" src="/static/js/mapa_ovitrampas_campo.js?v={{ APP_VERSION }}"></script>
 {% endblock %}

@@ -68,8 +68,7 @@
       },
       onEachFeature: (feature, marker) => {
         marker.on('click', () => {
-          if (modoColeta) marcarPonto(marker.getLatLng());
-          else L.popup().setLatLng(marker.getLatLng()).setContent(detalhes(feature)).openOn(mapa);
+          if (!modoColeta) L.popup().setLatLng(marker.getLatLng()).setContent(detalhes(feature)).openOn(mapa);
         });
       },
     }).addTo(mapa);
@@ -85,7 +84,7 @@
   function rotular(camada, label, cor, tipo) {
     return L.geoJSON(camada, {
       pane: tipo,
-      style: {color: cor, weight: tipo === 'ruas' ? 2 : 1, fillColor: '#b5cbbf', fillOpacity: .1},
+      style: {color: cor, weight: tipo === 'ruas' ? 0 : 1, fillColor: '#b5cbbf', fillOpacity: .1},
       onEachFeature: (feature, layer) => layer.on('click', ({latlng}) => {
         if (modoColeta) return;
         const rotulo = label(feature.properties);
@@ -95,45 +94,17 @@
   }
 
   function etiquetas(ruas, quadras) {
-    const nomeRua = p => p.nome || p.Nome || p.NOME || p.logradouro || p.name;
-    const rotulos = L.layerGroup().addTo(mapa);
-    const regioes = new Set();
-    const candidatos = [
-      [ruas, nomeRua, 'via'],
-      [quadras, p => p.id_quart, 'quadra'],
-    ];
-    mapa.on('moveend zoomend', atualizar);
-    function atualizar() {
-      rotulos.clearLayers();
-      if (mapa.getZoom() < 16) return;
-      regioes.clear();
-      const area = mapa.getSize();
-      const vistos = new Set();
-      for (const [camada, obter, classe] of candidatos) {
-        camada.eachLayer(layer => {
-          if (!mapa.getBounds().intersects(layer.getBounds())) return;
-          const valor = obter(layer.feature.properties);
-          if (!valor || vistos.has(String(valor)) || vistos.size >= 36) return;
-          const posicao = layer.getCenter();
-          const px = mapa.latLngToContainerPoint(posicao);
-          const largura = Math.min(140, String(valor).length * 6 + 12);
-          if (px.x < largura / 2 || px.x > area.x - largura / 2 || px.y < 36 || px.y > area.y - 24) return;
-          const coluna = Math.floor(px.x / 45);
-          const linha = Math.floor(px.y / 25);
-          const alcance = Math.ceil(largura / 90);
-          const celulas = Array.from({length: 2 * alcance + 1}, (_, i) => coluna + i - alcance + '/' + linha);
-          if (celulas.some(k => regioes.has(k))) return;
-          vistos.add(String(valor));
-          celulas.forEach(k => regioes.add(k));
-          const tag = texto('span', valor);
-          tag.className = 'campo-mapa-etiqueta ' + classe;
-          L.marker(posicao, {interactive: false, keyboard: false, icon: L.divIcon({
-            html: tag, className: 'campo-mapa-etiqueta-eixo', iconSize: [0, 0],
-          })}).addTo(rotulos);
-        });
-      }
-    }
-    atualizar();
+    const rotulos = window.GeoVSATTRotulos.create(mapa);
+    ruas.eachLayer(layer => {
+      const p = layer.feature.properties;
+      const nome = p.nome || p.Nome || p.NOME || p.logradouro || p.name;
+      if (nome) rotulos.add(layer, nome, {group: 'ruas', along: true, zoom: 16, zoomMax: 22, size: 11});
+    });
+    quadras.eachLayer(layer => {
+      const numero = layer.feature.properties.id_quart;
+      if (numero) rotulos.add(layer, numero, {group: 'quadras', zoom: 16, zoomMax: 22, size: 12});
+    });
+    rotulos.schedule();
   }
 
   function pararGPS() {
@@ -177,31 +148,36 @@
   });
   mapa.on('dragstart', () => { acompanhando = false; });
 
-  function terminarColeta() {
-    modoColeta = false;
-    $('coordenadas').setAttribute('aria-pressed', 'false');
-    $('coordenadas').textContent = 'Coletar coordenadas';
-    $('area').classList.remove('selecionando');
-  }
-
-  $('coordenadas').addEventListener('click', () => {
-    if (modoColeta) { terminarColeta(); aviso(''); return; }
-    modoColeta = true;
-    mapa.closePopup();
-    $('coordenadas').setAttribute('aria-pressed', 'true');
-    $('coordenadas').textContent = 'Cancelar seleção';
-    $('area').classList.add('selecionando');
-    aviso('Toque no mapa para marcar um ponto.');
-  });
   function marcarPonto(latlng) {
-    terminarColeta();
     ponto?.remove();
     ponto = L.circleMarker(latlng, {pane: 'gps', radius: 7, color: '#b3530a', fillOpacity: .8, interactive: false}).addTo(mapa);
     $('valor').value = latlng.lat.toFixed(6) + ', ' + latlng.lng.toFixed(6);
     $('ponto').hidden = false;
+    $('ponto').scrollIntoView({block: 'nearest', behavior: 'smooth'});
     aviso('Ponto marcado.');
   }
-  mapa.on('click', ({latlng}) => { if (modoColeta) marcarPonto(latlng); });
+  let timer, inicio;
+  const area = $('area');
+  area.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('.leaflet-control')) return;
+    inicio = {x: event.clientX, y: event.clientY};
+    modoColeta = false;
+    timer = setTimeout(() => { modoColeta = true; marcarPonto(mapa.mouseEventToLatLng(event)); }, 600);
+  });
+  area.addEventListener('pointermove', event => {
+    if (inicio && Math.hypot(event.clientX - inicio.x, event.clientY - inicio.y) > 10) clearTimeout(timer);
+  });
+  for (const tipo of ['pointerup', 'pointercancel', 'pointerleave']) area.addEventListener(tipo, () => {
+    clearTimeout(timer); inicio = null;
+    if (modoColeta) setTimeout(() => { modoColeta = false; }, 400);
+  });
+  mapa.on('contextmenu', event => marcarPonto(event.latlng));
+  $('limpar').addEventListener('click', () => {
+    ponto?.remove();
+    ponto = null;
+    $('ponto').hidden = true;
+    aviso('');
+  });
   $('copiar').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText($('valor').value);
@@ -219,7 +195,7 @@
     mapa.remove();
     $('ponto').hidden = true;
     $('diario').replaceChildren(new Option('Todos', ''));
-    for (const id of ['diario', 'gps', 'coordenadas']) $(id).disabled = true;
+    for (const id of ['diario', 'gps']) $(id).disabled = true;
     $('status').textContent = 'Entre novamente na sua conta para abrir o mapa.';
   });
 
