@@ -5,6 +5,14 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.48.1**, release `dbc0c86`, ativa desde 09/12/2026. O mapa de
+  ovitrampas apresenta filtros e ferramentas recolhíveis, nomes de ruas
+  alinhados à geometria e coordenadas por pressão no mapa. O ponto pode
+  ser removido depois da cópia. O ensaio mobile cobriu uso offline e GPS
+  simulado. Esri e OpenFreeMap offline continuam pendentes. A ativação
+  preservou 121 tabelas, dispensou migração e restabeleceu o Kobo.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-mapa-campo2481-resultado.json`.
+
 - **2.48.0**, release `49cc00c`, ativa desde 09/12/2026. **Minhas visitas**
   reúne visitas oficiais vinculadas ao agente e seus envios, com totais
   e detalhes de equipe, endereço, imóvel e coletas. Os filtros incluem
