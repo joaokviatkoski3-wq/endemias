@@ -1,9 +1,22 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 04/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 09/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
+
+- **2.48.0**, release `49cc00c`, ativa desde 09/12/2026. **Minhas visitas**
+  reúne visitas oficiais vinculadas ao agente e seus envios, com totais
+  e detalhes de equipe, endereço, imóvel e coletas. Os filtros incluem
+  período, localidade, equipe, imóvel, morador e tubo. A cópia offline
+  mantém até 100 resumos recentes. O novo card **Mapa de ovitrampas**
+  combina as ruas municipais e faces do IBGE, quarteirões e armadilhas.
+  O filtro usa o diário cadastrado, e o mapa tem acompanhamento do GPS
+  e cópia das coordenadas de um ponto escolhido. O mapa fica disponível
+  offline após preparar a Central. A ativação preservou 121 tabelas e
+  os arquivos operacionais, dispensou migração e restabeleceu a
+  automação Kobo. Relatório em
+  `C:/ProgramData/EndemiasWeb/ativacao-visitas-mapa-campo2480-resultado.json`.
 
 - **2.47.1**, release `693eb80`, ativa desde 04/12/2026. **Imprimir / baixar
   PDF** acrescenta os anexos depois da ficha de Esporotricose. Cada página de
