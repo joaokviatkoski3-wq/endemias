@@ -6,6 +6,10 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.48.0": [
+        "Minhas visitas ganhou mais filtros, total no período e detalhes dos registros.",
+        "Abra Mapa de ovitrampas para filtrar por diário, acompanhar o GPS e copiar coordenadas.",
+    ],
     "2.46.0": [
         "O card Registro Geográfico (RG) abre uma consulta dos imóveis por quarteirão.",
         "Busque pelo número ou navegue por localidade. Prepare a Central para baixar a tabela e usá-la offline.",

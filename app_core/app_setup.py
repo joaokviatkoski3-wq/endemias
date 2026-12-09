@@ -155,7 +155,7 @@ def register_security_headers(app):
         response.headers.setdefault(
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=(self), payment=()"
-            if request.endpoint in {"geovsatt.page", "geovsatt.mapa_offline"}
+            if request.endpoint in {"geovsatt.page", "geovsatt.mapa_offline", "formularios_kobo.mapa_ovitrampas_page"}
             else "camera=(), microphone=(), geolocation=(), payment=()",
         )
         csp = _csp()

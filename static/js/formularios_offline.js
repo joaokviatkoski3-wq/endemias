@@ -150,6 +150,13 @@
         throw Error('A cópia do Registro Geográfico veio incompleta. Tente preparar novamente.');
       }
     }
+    if(data.mapa_ovitrampas_disponivel){
+      const mapa=await json('/api/formularios/campo/mapa-ovitrampas',null,null,90000);
+      if(mapa.usuario!==usuario || !['ruas','quarteiroes','ovitrampas'].every(key=>Array.isArray(mapa[key]?.features))){
+        throw Error('O mapa de ovitrampas veio incompleto. Tente preparar novamente.');
+      }
+      data.mapa_ovitrampas=mapa;
+    }
     const script='/sw.js?v='+encodeURIComponent(data.release.versao);
     const registration=await navigator.serviceWorker.register(script,{updateViaCache:'none'});
     await registration.update();

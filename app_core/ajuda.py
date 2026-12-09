@@ -90,11 +90,18 @@ ARTIGOS = (
          "Ao reconectar, toque em Sincronizar envios para encaminhar à revisão os registros que ficaram na fila. Se necessário, entre novamente com a mesma conta."),
         areas=COMUNS, tags=("offline", "sem internet", "celular", "instalar", "pwa")),
     _artigo("minhas-visitas", "Consultar minhas visitas", "Formulários", "/formularios/campo-offline/minhas-visitas",
-        "Consulte os envios da sua conta e, no Endemias, as visitas oficiais vinculadas ao seu cadastro de agente.",
-        ("Em Filtros, procure por logradouro, quarteirão ou número do envio. A contagem em Ver devolvidos segue o período, a atividade e a busca selecionados.",
+        "Consulte os envios da sua conta e as visitas oficiais vinculadas ao seu cadastro de agente.",
+        ("Escolha um período em Filtros para ver os totais. Abra cada registro para consultar o endereço, a equipe e as coletas disponíveis.",
          "Abra o diário para conferir o motivo da devolução e ajustar o envio. Depois de reenviar pela Central, você retorna à lista com a consulta anterior.",
-         "Com o aparelho preparado, consulte os registros locais e até os 100 resumos mais recentes baixados."),
+         "Com o aparelho preparado, consulte os registros locais e até os 100 resumos mais recentes baixados. Conecte-se para pesquisar por morador, tubo ou situação do imóvel."),
         areas=COMUNS, tags=("histórico", "atividades", "visitas", "offline", "devolução")),
+    _artigo("campo-mapa-ovitrampas", "Localizar ovitrampas no mapa", "Formulários",
+        "/formularios/campo-offline/mapa-ovitrampas",
+        "Abra o card Mapa de ovitrampas e escolha o diário desejado.",
+        ("Toque na armadilha para ver o endereço, a ordem no diário e a última leitura disponível.",
+         "Use Minha localização para acompanhar o GPS. Em Coletar coordenadas, toque no mapa e depois em Copiar.",
+         "Prepare a Central com conexão para abrir o mapa em campo sem internet."),
+        areas=ENDEMIAS, tags=("ovitrampa", "gps", "mapa", "coordenadas", "offline")),
     _artigo("campo-rg-consulta", "Consultar o Registro Geográfico em campo", "Formulários",
         "/formularios/campo-offline/registro-geografico",
         "O card Registro Geográfico (RG) abre a consulta dos quarteirões cadastrados.",
@@ -283,7 +290,7 @@ def _publico(article):
 def orientacoes_campo(*, rg_consulta=False):
     ids = {"formularios-proprios", "campo-offline", "minhas-visitas"}
     if rg_consulta:
-        ids.add("campo-rg-consulta")
+        ids.update(("campo-rg-consulta", "campo-mapa-ovitrampas"))
     return [_publico(article) for article in ARTIGOS if article["id"] in ids]
 
 

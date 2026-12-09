@@ -206,3 +206,29 @@ summary.campo-visita-resumo { cursor: pointer; border-radius: 14px; }
 @media (min-width: 760px) {
   .campo-visitas-filtros { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.campo-mapa-barra, .campo-mapa-ponto { display:flex; flex-wrap:wrap; align-items:end; gap:.55rem; }
+.campo-mapa-barra label, .campo-mapa-ponto label { flex:1 1 11rem; min-width:0; }
+.campo-mapa-barra select, .campo-mapa-ponto input { width:100%; }
+.campo-mapa-barra button[aria-pressed=true] { background:#1856a5; color:#fff; }
+#campo-mapa-area { height:clamp(330px, 66dvh, 770px); z-index:0; border-radius:16px; background:#edf2ef; }
+[data-theme=dark] #campo-mapa-area { background:#202d36; }
+#campo-mapa-area.selecionando { cursor:crosshair; }
+.campo-mapa-ficha { display:grid; grid-template-columns: auto 1fr; gap:.25rem .55rem; margin:.45rem 0 0; }
+.campo-mapa-ficha dt { font-weight:650; }
+.campo-mapa-ficha dd { margin:0; overflow-wrap:anywhere; }
+.campo-mapa-ponto[hidden], #campo-mapa-retorno[hidden] { display:none; }
+.campo-visitas-totais { display:flex; flex-wrap:wrap; gap:.35rem .9rem; font-variant-numeric:tabular-nums; }
+.campo-visitas-totais p { margin:.1rem 0; }
+.campo-visita-ficha dd { overflow-wrap:anywhere; white-space:pre-line; }
+
+.campo-mapa-etiqueta { display:block; transform:translate(-50%,-50%); width:max-content; max-width:140px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:600 10px/1.2 system-ui,sans-serif;
+  text-shadow:0 0 3px #fff, 1px 1px 1px #fff, -1px -1px 1px #fff; color:#213741; }
+.campo-mapa-etiqueta.quadra { border-radius:4px; padding:1px 3px; background:#eff6f2; color:#24574a; }
+[data-theme=dark] .campo-mapa-etiqueta.via { color:#fff; text-shadow:0 0 3px #111, 1px 1px 1px #111; }
+
+.campo-mapa-armadilha { display:grid; place-items:center; }
+.campo-mapa-armadilha::before { content:""; width:16px; height:16px; border:2px solid #fff;
+  background:#175cbe; border-radius:50%; box-shadow:0 1px 4px #172c436b; }
+.campo-mapa-armadilha.inativa::before { background:#64748b; }

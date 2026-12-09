@@ -5,7 +5,9 @@
   const owner = Number(root.dataset.usuario);
   const $ = id => document.getElementById('campo-visitas-' + id);
   const form = $('filtros');
-  const filtros = ['inicio', 'fim', 'tipo', 'status', 'busca'];
+  const filtros = ['inicio', 'fim', 'tipo', 'status', 'busca', 'localidade', 'equipe',
+    'imovel', 'situacao_imovel', 'coleta', 'tubo', 'morador'];
+  const privados = ['morador', 'tubo', 'situacao_imovel'];
   const atividades = new Map(Array.from(form.elements.tipo.options, o => [o.value, o.text]));
   const situacoes = new Map(Array.from(form.elements.status.options, o => [o.value, o.text]));
   const rg = 'rg_atualizacao';
@@ -14,7 +16,7 @@
   const areasRolagem = [document.scrollingElement, root.closest('.app'), root.closest('.page')].filter(Boolean);
   let restaurarPosicao = inicio.get('reenviado') === '1';
   $('confirmacao').hidden = !restaurarPosicao;
-  for (const campo of filtros) form.elements[campo].value = inicio.get(campo) || '';
+  for (const campo of filtros) form.elements[campo].value = (privados.includes(campo) ? null : inicio.get(campo)) || '';
   let pagina = Math.max(Number.parseInt(inicio.get('pagina'), 10) || 1, 1);
   let controle;
   let bloqueado = false;
@@ -39,7 +41,7 @@
       return campos.some(campo => /^\d+$/.test(String(campo)) &&
         String(campo).replace(/^0+/, '') === valor.replace(/^0+/, ''));
     }
-    return [item.logradouro, item.localidade, item.id].some(campo => normalizar(campo).includes(busca));
+    return [item.logradouro, item.endereco, item.localidade, item.id].some(campo => normalizar(campo).includes(busca));
   }
 
   function resumoLocal(row, pacote) {
@@ -111,7 +113,26 @@
     if (item.motivo) corpo.append(elemento('p', item.motivo, 'campo-visita-motivo'));
     const campos = [
       ['Endereço', endereco],
+      ['Morador', item.morador],
+      ['Agentes da equipe', item.equipe?.join(', ')],
+      ['Hora', [item.hora_inicio, item.hora_fim].filter(Boolean).map(h => String(h).slice(0, 5)).join(' – ')],
+      ['Tipo de imóvel', item.tipo_imovel],
       ['Situação do imóvel', item.situacao_imovel],
+      ['Lado / sequência', [item.lado, item.sequencia].filter(Boolean).join(' / ')],
+      ['Ciclo', item.ciclo],
+      ['Observações', item.observacoes],
+      ['Local do tratamento', [item.destino_tratamento, item.local_tratamento].filter(Boolean).join(' · ')],
+      ['Carga usada', item.quantidade_carga == null ? '' : String(item.quantidade_carga)],
+      ['Ovitrampa', item.numero_ovitrampa],
+      ['Materiais recolhidos', item.total_materiais == null ? '' : String(item.total_materiais)],
+      ['Itens recolhidos', [['pneu', 'Pneus'], ['louca_sanitaria', 'Louças sanitárias'],
+        ['tv', 'TVs'], ['parachoque', 'Para-choques'], ['outros', 'Outros']]
+        .filter(([campo]) => item[campo] > 0).map(([campo, nome]) => nome + ': ' + item[campo]).join(' · ')],
+      ['Coletas', item.quantidade_coletas == null ? '' : String(item.quantidade_coletas)],
+      ['Tubos e depósitos', item.coletas?.map(c => [c.num_tubo ? 'Tubo ' + c.num_tubo : 'Tubo sem número',
+        [c.codigo_deposito, c.tipo_deposito].filter(Boolean).join(' '),
+        c.deposito_eliminado === 1 ? 'eliminado' : ''].filter(Boolean).join(' · ')).join('\n')],
+      ['Registro oficial', item.id_visita],
       [item.origem === 'cadastro' ? 'Visita' : 'Número do envio', item.id],
     ];
     const ficha = elemento('dl', '', 'campo-visita-ficha');
@@ -148,6 +169,7 @@
 
   function limparResultados() {
     $('itens').replaceChildren();
+    $('totais').replaceChildren();
     $('aparelho').replaceChildren();
     $('aparelho-area').hidden = true;
     $('paginacao').hidden = true;
@@ -157,8 +179,14 @@
     if (!navigator.onLine) return null;
     let resposta;
     try {
-      resposta = await fetch('/api/formularios/campo/minhas-visitas?' + params, {
-        cache: 'no-store', redirect: 'manual', signal,
+      const temDadosPessoais = params.has('morador');
+      const auth = temDadosPessoais ? {
+        method: 'POST',
+        headers: {'X-CSRFToken': form.dataset.csrf},
+        body: params,
+      } : {};
+      resposta = await fetch('/api/formularios/campo/minhas-visitas' + (temDadosPessoais ? '' : '?' + params), {
+        cache: 'no-store', redirect: 'manual', signal, ...auth,
       });
     } catch (error) {
       if (signal.aborted) throw error;
@@ -195,7 +223,9 @@
     const busca = normalizar(filtrosAtuais.busca.slice(0, 120));
     const params = new URLSearchParams(Object.entries(filtrosAtuais).filter(([, valor]) => valor));
     if (pagina > 1) params.set('pagina', pagina);
-    history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
+    const url = new URLSearchParams(params);
+    privados.forEach(key => url.delete(key));
+    history.replaceState(null, '', location.pathname + (url.size ? '?' + url : ''));
     $('devolvidos').setAttribute('aria-pressed', String(status === 'devolvido'));
     const ativos = Object.values(filtrosAtuais).filter(Boolean).length;
     $('filtros-rotulo').textContent = ativos ? 'Filtros (' + ativos + ')' : 'Filtros';
@@ -207,12 +237,23 @@
     }
     const corresponde = (item, ignorarSituacao = false) => atividades.has(item.tipo)
       && (!tipo || item.tipo === tipo) && (ignorarSituacao || !status || item.status === status)
-      && (!inicio || item.data >= inicio) && (!fim || item.data <= fim) && correspondeBusca(item, busca);
+      && (!inicio || item.data >= inicio) && (!fim || item.data <= fim) && correspondeBusca(item, busca)
+      && normalizar(item.localidade).includes(normalizar(filtrosAtuais.localidade))
+      && normalizar(item.tipo_imovel).includes(normalizar(filtrosAtuais.imovel))
+      && (!filtrosAtuais.equipe || item.equipe?.some(nome => normalizar(nome).includes(normalizar(filtrosAtuais.equipe))))
+      && (!filtrosAtuais.coleta || (item.quantidade_coletas != null &&
+        Boolean(item.quantidade_coletas) === (filtrosAtuais.coleta === 'com')))
+      && (!filtrosAtuais.morador || normalizar(item.morador).includes(normalizar(filtrosAtuais.morador)))
+      && (!filtrosAtuais.situacao_imovel || normalizar(item.situacao_imovel) === normalizar(filtrosAtuais.situacao_imovel))
+      && (!filtrosAtuais.tubo || item.coletas?.some(c => normalizar(c.num_tubo) === normalizar(filtrosAtuais.tubo)));
     try {
       const servidor = await buscarServidor(params, signal);
       const pacote = await window.CampoOffline.pacote(owner).catch(() => null);
       if (!servidor && !pacote) {
         throw Error('Conecte-se e prepare a Central neste aparelho para consultar sem internet.');
+      }
+      if (!servidor && privados.some(key => filtrosAtuais[key])) {
+        throw Error('Conecte-se para filtrar por morador, número do tubo ou situação do imóvel.');
       }
       const copia = pacote?.minhas_visitas;
       const idsBaixados = new Set((copia?.itens || []).filter(item => !item.origem).map(item => item.id));
@@ -237,6 +278,21 @@
       $('aparelho-area').hidden = !noAparelho.length;
       $('aparelho-contagem').textContent = '(' + noAparelho.length + ')';
       $('itens').replaceChildren(...exibidos.map(card));
+      const totais = servidor?.totais || {
+        visitas: baixados.filter(item => item.status === 'oficializado' && ![rg, 'kobo_PE_CADASTRO'].includes(item.tipo)).length,
+        revisao: baixados.filter(item => ['enviado','em_revisao','devolvido','aprovado'].includes(item.status)
+          && ![rg, 'kobo_PE_CADASTRO'].includes(item.tipo)).length,
+        coletas: baixados.filter(item => item.status === 'oficializado').reduce((soma, item) => soma + (item.quantidade_coletas || 0), 0),
+      };
+      if (servidor || copia) $('totais').replaceChildren(...[
+        [totais.visitas, 'visita registrada', 'visitas registradas'],
+        [totais.revisao, 'pendente de conclusão', 'pendentes de conclusão'],
+        [totais.coletas, 'coleta registrada', 'coletas registradas'],
+      ].map(([valor, singular, plural]) => {
+        const p = elemento('p', '');
+        p.append(elemento('strong', String(valor)), ' ' + (valor === 1 ? singular : plural));
+        return p;
+      }));
       const resumo = total ? total + (total === 1 ? ' registro encontrado.' : ' registros encontrados.')
         : 'Nenhum registro encontrado com esses filtros.';
       $('status').textContent = servidor ? resumo : copia
@@ -283,6 +339,15 @@
     }
     carregar();
   });
+  form.querySelectorAll('[data-periodo]').forEach(botao => botao.addEventListener('click', () => {
+    const fim = new Date();
+    const dia = new Date(fim);
+    if (botao.dataset.periodo === 'semana') dia.setDate(dia.getDate() - (dia.getDay() + 6) % 7);
+    if (botao.dataset.periodo === 'mes') dia.setDate(1);
+    form.elements.inicio.value = dataLocal(dia);
+    form.elements.fim.value = dataLocal(fim);
+    form.requestSubmit();
+  }));
   $('devolvidos').addEventListener('click', () => {
     form.elements.status.value = form.elements.status.value === 'devolvido' ? '' : 'devolvido';
     pagina = 1;

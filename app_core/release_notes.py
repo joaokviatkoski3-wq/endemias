@@ -4,6 +4,14 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.48.0": {
+        "areas": ("endemias",),
+        "titulo": "Visitas detalhadas e mapa de ovitrampas",
+        "mudancas": [
+            "Minhas visitas mostra totais, equipe, endereço e coletas dos registros do agente.",
+            "O mapa da Central permite filtrar armadilhas por diário, acompanhar o GPS e copiar coordenadas.",
+        ],
+    },
     "2.47.1": {
         "areas": ("ambiental",),
         "titulo": "Anexos na ficha de Esporotricose",

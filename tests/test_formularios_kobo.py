@@ -237,21 +237,22 @@ class ApiFormularioTests(unittest.TestCase):
                                                             "status": "devolvido"}).json["total"], 0)
         self.assertEqual(self.client.get(url + "?inicio=2026-06-05&fim=2026-06-03").status_code, 400)
         oficiais = self.client.get(url + "?status=oficializado").json["itens"]
-        self.assertEqual([row["id"] for row in oficiais], ["ficticio-visitas"])
-        self.assertEqual(oficiais[0]["tipo"], "kobo_TB")
-        self.assertEqual(oficiais[0]["endereco"], "Rua Ficticia, 10")
-        self.assertEqual(oficiais[0]["situacao_imovel"], "normal")
-        consulta = self.client.get(url, query_string={"busca": "QUADRA 0001", "status": "oficializado"})
+        self.assertEqual({row["id"] for row in oficiais},
+                         {"ficticio-visitas", "ficticio-bri_registros", "ficticio-recolhimentos"})
+        oficial = next(row for row in oficiais if row["tipo"] == "kobo_TB")
+        self.assertEqual(oficial["endereco"], "Rua Ficticia, 10")
+        self.assertEqual(oficial["situacao_imovel"], "normal")
+        consulta = self.client.get(url, query_string={"busca": "QUADRA 0001", "tipo": "kobo_TB", "status": "oficializado"})
         self.assertEqual((consulta.json["total"], consulta.json["devolvidos"]), (1, 0))
         self.assertEqual(self.client.get(url + "?status=oficializado").json["devolvidos"], 1)
         self.f.sql("UPDATE visitas SET data='2026-06-01 12:00:00' WHERE id_visita='ficticio-visitas'")
-        self.assertEqual(self.client.get(url + "?inicio=2026-06-01&fim=2026-06-01").json["total"], 1)
+        self.assertEqual(self.client.get(url + "?tipo=kobo_TB&inicio=2026-06-01&fim=2026-06-01").json["total"], 1)
         uuid_tb = str(uuid4())
         tb = forms.salvar(str(self.f.path), "kobo_TB", self.payload, {"id_usuario": 5},
                           uuid_cliente=uuid_tb, status="enviado")
         self.f.sql("UPDATE formularios SET status='oficializado' WHERE id_formulario=?", (tb,))
         self.f.sql("UPDATE visitas SET kobo_uuid=? WHERE id_visita='ficticio-visitas'", ("vsatt-" + uuid_tb,))
-        self.assertEqual([row["id"] for row in self.client.get(url + "?status=oficializado").json["itens"]], [tb])
+        self.assertEqual([row["id"] for row in self.client.get(url + "?tipo=kobo_TB&status=oficializado").json["itens"]], [tb])
         self.assertEqual(self.f.client("endemias", 2).get(url).status_code, 403)
         self.assertEqual(self.f.client("ambiental", 1).get(url).json["itens"], [])
         self.assertEqual(self.f.client("ambiental", 4).get(url + "?tipo=kobo_TB").status_code, 400)
@@ -262,9 +263,63 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertEqual(page.headers["X-Endemias-Campo-Offline"], "1")
         self.assertNotIn(b'Confira a carga.', page.data)
         copia = self.client.get("/api/formularios/kobo/pacote-offline").json["minhas_visitas"]
-        self.assertEqual(copia["total"], 2)
+        self.assertEqual(copia["total"], 4)
         self.assertTrue(all(not ({"motivo", "href", "payload", "endereco", "situacao_imovel"} & row.keys())
                             for row in copia["itens"]))
+
+    def test_minhas_visitas_filtra_e_apresenta_equipe_morador_e_coletas(self):
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        self.f.sql("UPDATE visitas SET morador=?, observacoes=? WHERE id_visita='ficticio-visitas'",
+                   ("Morador de Ensaio", "Observação de ensaio"))
+        self.f.sql("INSERT INTO agentes(id_agente,nome,ativo) VALUES(90,'Agente da Dupla',1)")
+        self.f.sql("INSERT INTO visita_agentes(id_visita,id_agente) VALUES('ficticio-visitas',90)")
+        self.f.sql("""INSERT INTO coletas(id_coleta,id_visita,num_tubo,codigo_deposito,tipo_deposito,deposito_eliminado)
+                      VALUES('coleta-painel','ficticio-visitas','9876','A1','Caixa',1)""")
+        url = "/api/formularios/campo/minhas-visitas"
+        dados = self.client.get(url, query_string={
+            "equipe": "dupla", "morador": "morador de ensaio", "tubo": "9876",
+            "situacao_imovel": "normal", "coleta": "com", "status": "oficializado",
+        }).json
+        item, = dados["itens"]
+        self.assertEqual(dados["totais"]["visitas"], 1)
+        self.assertIn("Agente da Dupla", item["equipe"])
+        self.assertEqual(item["coletas"][-1]["num_tubo"], "9876")
+        self.assertEqual(item["morador"], "Morador de Ensaio")
+        self.assertEqual(self.client.get(url, query_string={"tipo": "kobo_TB", "coleta": "sem"}).json["total"], 0)
+        copia = self.client.get("/api/formularios/kobo/pacote-offline").json["minhas_visitas"]["itens"]
+        self.assertNotIn("Morador de Ensaio", json.dumps(copia))
+
+    def test_mapa_ovitrampas_respeita_setor_e_diarios_exatos(self):
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        for ident, nome in [(100, "Tranqueira 1"), (101, "Tranqueira 2")]:
+            self.f.sql("INSERT INTO ovitrampas_diarios(id_diario,nome,ativo,criado_em) VALUES(?,?,1,'2026-12-01')",
+                       (ident,nome))
+            trap = "CAMPO-" + str(ident)
+            self.f.sql("""INSERT INTO ovitrampas_armadilhas
+                (ovitrampa_id,localidade,latitude,longitude,ativo,atualizado_em)
+                VALUES(?,'Tranqueira',-25.32,-49.31,1,'2026-12-01')""", (trap,))
+            self.f.sql("""INSERT INTO ovitrampas_diario_armadilhas
+                (id_diario,ovitrampa_id,ordem,criado_em) VALUES(?,?,1,'2026-12-01')""", (ident,trap))
+        self.f.sql("INSERT INTO ovitrampas_armadilhas(ovitrampa_id,ativo,atualizado_em) VALUES('SEM-GPS',1,'2026-12-01')")
+        with mock.patch("app_core.mapa_ovitrampas_campo.geovsatt.quarteiroes", return_value={"features": []}):
+            url = "/api/formularios/campo/mapa-ovitrampas"
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, response.json)
+            self.assertIn("no-store", response.headers["Cache-Control"])
+            dados = response.json
+            self.assertGreaterEqual(dados["sem_coordenadas"], 1)
+            armadilhas = {f["properties"]["ovitrampa_id"]: f["properties"]["diarios"]
+                         for f in dados["ovitrampas"]["features"]}
+            self.assertNotIn("SEM-GPS", armadilhas)
+            self.assertEqual(armadilhas["CAMPO-100"], [{"id": 100, "nome": "Tranqueira 1", "ordem": 1}])
+            self.assertEqual(armadilhas["CAMPO-101"], [{"id": 101, "nome": "Tranqueira 2", "ordem": 1}])
+            self.assertTrue(dados["ruas"]["features"])
+            self.assertEqual(self.f.client("ambiental", 1).get(url).status_code, 403)
+            self.assertEqual(self.f.client("endemias", 2).get(url).status_code, 403)
+            self.assertEqual(self.f.client("endemias", 1).get(url).status_code, 200)
+        page = self.client.get("/formularios/campo-offline/mapa-ovitrampas")
+        self.assertEqual(page.headers["X-Endemias-Campo-Offline"], "1")
+        self.assertIn("geolocation=(self)", page.headers["Permissions-Policy"])
 
     def test_minhas_visitas_mantem_devolucao_ate_o_reenvio(self):
         resposta = self.send()

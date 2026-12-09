@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Mapa de ovitrampas · Central de campo{% endblock %}
+{% block page_title %}VSATT{% endblock %}
+{% block extra_css %}
+<link rel="manifest" href="/manifest-campo.webmanifest">
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.min.css">
+<link rel="stylesheet" href="/static/css/central_campo.css?v={{ APP_VERSION }}">
+{% endblock %}
+{% block content %}
+<section id="campo-mapa-ovitrampas" class="campo-central campo-mapa" data-usuario="{{ usuario_atual.id_usuario }}">
+  <header class="campo-central-titulo">
+    <h1>Mapa de ovitrampas</h1>
+    <a class="btn btn-outline" href="{{ url_for('formularios_kobo.campo_offline') }}">Voltar à Central</a>
+  </header>
+  <div class="campo-mapa-barra">
+    <label>Diário <select id="campo-mapa-diario"><option value="">Todos</option></select></label>
+    <button class="btn btn-outline" id="campo-mapa-gps" type="button" aria-pressed="false">Minha localização</button>
+    <button class="btn btn-outline" id="campo-mapa-coordenadas" type="button" aria-pressed="false">Coletar coordenadas</button>
+  </div>
+  <p id="campo-mapa-status" role="status">Carregando o mapa…</p>
+  <div id="campo-mapa-area" aria-label="Mapa municipal de ruas, quarteirões e ovitrampas"></div>
+  <p id="campo-mapa-retorno" role="status" hidden></p>
+  <div class="campo-mapa-ponto" id="campo-mapa-ponto" hidden>
+    <label>Latitude, longitude <input id="campo-mapa-valor" readonly></label>
+    <button class="btn btn-outline" id="campo-mapa-copiar" type="button">Copiar</button>
+  </div>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script nonce="{{ csp_nonce() }}" src="/static/vendor/leaflet/leaflet.min.js"></script>
+<script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>
+<script nonce="{{ csp_nonce() }}" src="/static/js/mapa_ovitrampas_campo.js?v={{ APP_VERSION }}"></script>
+{% endblock %}

@@ -21,20 +21,37 @@
         Ver devolvidos <span id="campo-visitas-devolvidos-total" class="campo-visitas-contagem" hidden></span>
       </button>
     </div>
-    <form class="campo-visitas-filtros" id="campo-visitas-filtros" hidden>
+    <form class="campo-visitas-filtros" id="campo-visitas-filtros" data-csrf="{{ csrf_token() }}" hidden>
       <label class="campo-visitas-busca">Buscar visita
-        <input type="search" name="busca" maxlength="120" placeholder="Logradouro, quarteirão ou envio">
+        <input type="search" name="busca" maxlength="120" placeholder="Endereço, quarteirão ou envio">
       </label>
+      <div class="campo-visitas-busca campo-painel-acoes" aria-label="Atalhos de período">
+        <button class="btn btn-outline" type="button" data-periodo="hoje">Hoje</button>
+        <button class="btn btn-outline" type="button" data-periodo="semana">Esta semana</button>
+        <button class="btn btn-outline" type="button" data-periodo="mes">Este mês</button>
+      </div>
       <label>De <input name="inicio" type="date"></label>
       <label>Até <input name="fim" type="date"></label>
       <label>Atividade <select name="tipo">
         <option value="">Todas</option>
         {% for tipo, titulo in atividades.items() %}<option value="{{ tipo }}">{{ titulo }}</option>{% endfor %}
       </select></label>
-      <label>Situação <select name="status">
+      <label>Situação do registro <select name="status">
         <option value="">Todas</option>
         {% for status, titulo in situacoes.items() %}<option value="{{ status }}">{{ titulo }}</option>{% endfor %}
       </select></label>
+      <label>Localidade <input name="localidade" maxlength="120"></label>
+      <label>Agente da equipe <input name="equipe" maxlength="120"></label>
+      <label>Tipo de imóvel <input name="imovel" maxlength="120"></label>
+      <label>Situação do imóvel <select name="situacao_imovel">
+        <option value="">Todas</option><option value="normal">Normal</option><option value="fechado">Fechado</option>
+        <option value="recusa">Recusa</option><option value="recuperado">Recuperado</option>
+      </select></label>
+      <label>Coletas <select name="coleta">
+        <option value="">Todas</option><option value="com">Com coleta</option><option value="sem">Sem coleta</option>
+      </select></label>
+      <label>Número do tubo <input name="tubo" maxlength="120"></label>
+      <label>Morador <input name="morador" maxlength="120" autocomplete="off"></label>
       <div class="campo-painel-acoes">
         <button class="btn btn-primary" type="submit">Filtrar</button>
         <button class="btn btn-ghost" id="campo-visitas-limpar" type="button">Limpar filtros</button>
@@ -49,6 +66,7 @@
     <h2 id="campo-visitas-historico-titulo">Histórico</h2>
     <p id="campo-visitas-confirmacao" class="campo-visitas-confirmacao" role="status" hidden>Diário reenviado para revisão.</p>
     <p id="campo-visitas-status" role="status">Carregando suas visitas…</p>
+    <div id="campo-visitas-totais" class="campo-visitas-totais"></div>
     <ul class="campo-visitas-lista" id="campo-visitas-itens"></ul>
     <nav id="campo-visitas-paginacao" class="campo-painel-acoes" aria-label="Páginas das visitas" hidden>
       <button id="campo-visitas-anterior" class="btn btn-outline" type="button">Anterior</button>
