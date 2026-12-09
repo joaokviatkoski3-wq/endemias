@@ -99,7 +99,7 @@ ARTIGOS = (
         "/formularios/campo-offline/mapa-ovitrampas",
         "Abra o card Mapa de ovitrampas e escolha o diário desejado.",
         ("Toque na armadilha para ver o endereço, a ordem no diário e a última leitura disponível.",
-         "Use Minha localização para acompanhar o GPS. Em Coletar coordenadas, toque no mapa e depois em Copiar.",
+         "Abra Filtros e ferramentas e use Minha localização para acompanhar o GPS. Pressione o mapa para copiar coordenadas.",
          "Prepare a Central com conexão para abrir o mapa em campo sem internet."),
         areas=ENDEMIAS, tags=("ovitrampa", "gps", "mapa", "coordenadas", "offline")),
     _artigo("campo-rg-consulta", "Consultar o Registro Geográfico em campo", "Formulários",

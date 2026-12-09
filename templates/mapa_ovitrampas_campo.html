@@ -12,10 +12,14 @@
     <h1>Mapa de ovitrampas</h1>
     <a class="btn btn-outline" href="{{ url_for('formularios_kobo.campo_offline') }}">Voltar à Central</a>
   </header>
-  <div class="campo-mapa-barra">
-    <label>Diário <select id="campo-mapa-diario"><option value="">Todos</option></select></label>
-    <button class="btn btn-outline" id="campo-mapa-gps" type="button" aria-pressed="false">Minha localização</button>
-  </div>
+  <details class="campo-painel campo-mapa-menu" id="campo-mapa-menu">
+    <summary>Filtros e ferramentas</summary>
+    <div class="campo-mapa-barra">
+      <label>Diário <select id="campo-mapa-diario"><option value="">Todos</option></select></label>
+      <button class="btn btn-outline" id="campo-mapa-gps" type="button" aria-pressed="false">Minha localização</button>
+    </div>
+    <p class="campo-mapa-ajuda">Pressione o mapa para copiar as coordenadas de um ponto.</p>
+  </details>
   <p id="campo-mapa-status" role="status">Carregando o mapa…</p>
   <div id="campo-mapa-area" aria-label="Mapa municipal de ruas, quarteirões e ovitrampas"></div>
   <p id="campo-mapa-retorno" role="status" hidden></p>

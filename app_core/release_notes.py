@@ -4,6 +4,11 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.48.1": {
+        "areas": ("endemias",),
+        "titulo": "Mapa de ovitrampas em campo",
+        "mudancas": ["Use os filtros recolhíveis e pressione o mapa para consultar coordenadas."],
+    },
     "2.48.0": {
         "areas": ("endemias",),
         "titulo": "Visitas detalhadas e mapa de ovitrampas",

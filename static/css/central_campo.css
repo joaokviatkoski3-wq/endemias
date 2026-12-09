@@ -208,6 +208,9 @@ summary.campo-visita-resumo { cursor: pointer; border-radius: 14px; }
 }
 
 .campo-mapa-barra, .campo-mapa-ponto { display:flex; flex-wrap:wrap; align-items:end; gap:.55rem; }
+.campo-mapa-menu { margin-bottom:.5rem; }
+.campo-mapa-menu .campo-mapa-barra { margin-top:.75rem; }
+.campo-mapa-ajuda { margin:.6rem 0 0; font-size:.88rem; }
 .campo-mapa-barra label, .campo-mapa-ponto label { flex:1 1 11rem; min-width:0; }
 .campo-mapa-barra select, .campo-mapa-ponto input { width:100%; }
 .campo-mapa-barra button[aria-pressed=true] { background:#1856a5; color:#fff; }

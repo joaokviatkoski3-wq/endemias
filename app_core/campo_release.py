@@ -6,6 +6,10 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.48.1": [
+        "O mapa de ovitrampas tem filtros recolhíveis e rótulos alinhados às ruas.",
+        "Pressione o mapa para copiar coordenadas e limpar o ponto depois.",
+    ],
     "2.48.0": [
         "Minhas visitas ganhou mais filtros, total no período e detalhes dos registros.",
         "Abra Mapa de ovitrampas para filtrar por diário, acompanhar o GPS e copiar coordenadas.",
