@@ -1,0 +1,99 @@
+"""Cadastro de condomínios e acompanhamento dos imóveis vinculados ao RG."""
+
+from datetime import datetime, timezone
+import json
+
+from app_core import db
+
+
+def ensure_schema(target):
+    conn = db.connect(target)
+    try:
+        if getattr(conn, "backend", "sqlite") == "postgresql":
+            return
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS condominios (
+                id_condominio INTEGER PRIMARY KEY AUTOINCREMENT,
+                id_origem TEXT UNIQUE,
+                nome TEXT NOT NULL,
+                localidade TEXT,
+                quarteirao TEXT,
+                endereco TEXT,
+                situacao TEXT NOT NULL DEFAULT 'desconhecida'
+                    CHECK (situacao IN ('obra', 'operacao', 'desconhecida')),
+                unidades_publicadas INTEGER CHECK (unidades_publicadas >= 0),
+                unidades_liberadas INTEGER CHECK (unidades_liberadas >= 0),
+                unidades_ocupadas INTEGER CHECK (unidades_ocupadas >= 0),
+                moradores INTEGER CHECK (moradores >= 0),
+                latitude REAL,
+                longitude REAL,
+                confianca_localizacao TEXT,
+                dados_origem TEXT NOT NULL DEFAULT '{}',
+                criado_em TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL,
+                atualizado_por INTEGER REFERENCES usuarios(id_usuario),
+                CHECK ((latitude IS NULL AND longitude IS NULL) OR
+                       (latitude IS NOT NULL AND longitude IS NOT NULL AND
+                        latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180))
+            );
+            CREATE TABLE IF NOT EXISTS condominios_imoveis_rg (
+                id_condominio INTEGER NOT NULL REFERENCES condominios(id_condominio),
+                id_imovel_rg INTEGER NOT NULL UNIQUE REFERENCES registro_geografico_imoveis(id_imovel) ON DELETE CASCADE,
+                unidades_ocupadas INTEGER CHECK (unidades_ocupadas >= 0),
+                moradores INTEGER CHECK (moradores >= 0),
+                PRIMARY KEY (id_condominio, id_imovel_rg)
+            );
+            CREATE TABLE IF NOT EXISTS condominios_acompanhamentos (
+                id_acompanhamento INTEGER PRIMARY KEY AUTOINCREMENT,
+                id_condominio INTEGER NOT NULL REFERENCES condominios(id_condominio),
+                data_visita DATE NOT NULL,
+                descricao TEXT NOT NULL,
+                proximo_retorno DATE,
+                criado_por INTEGER REFERENCES usuarios(id_usuario),
+                criado_em TEXT NOT NULL
+            );
+        """)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def importar_novos(target, registros, usuario_id):
+    """Inclui somente registros explicitamente selecionados, em uma transação."""
+    ensure_schema(target)
+    conn = db.connect(target)
+    criados = []
+    try:
+        agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        for registro in registros:
+            origem = registro["id_origem"]
+            dados = registro["cadastro"]
+            geo = registro["geolocalizacao"]
+            nome = dados.get("denominacao pesquisada") or dados.get("entrada da lista")
+            if not nome:
+                raise ValueError(f"Informe o nome do condomínio {origem}.")
+            latitude = geo.get("latitude (epsg:4674)")
+            longitude = geo.get("longitude (epsg:4674)")
+            if (latitude is None) != (longitude is None):
+                raise ValueError(f"As coordenadas de {origem} estão incompletas.")
+            resultado = conn.execute(
+                """INSERT INTO condominios
+                   (id_origem,nome,localidade,quarteirao,endereco,situacao,
+                    unidades_publicadas,latitude,longitude,confianca_localizacao,
+                    dados_origem,criado_em,atualizado_em,atualizado_por)
+                   VALUES (?,?,?,?,?,'desconhecida',?,?,?,?,?,?,?,?)
+                   ON CONFLICT (id_origem) DO NOTHING""",
+                (origem, nome, dados.get("area da ubs"), dados.get("quarteirao"),
+                 dados.get("endereco / acesso"), dados.get("total publicado"),
+                 latitude, longitude, geo.get("confianca da localizacao"),
+                 json.dumps(registro, ensure_ascii=False), agora, agora, usuario_id),
+            )
+            if resultado.rowcount:
+                criados.append(origem)
+        conn.commit()
+        return criados
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
