@@ -97,3 +97,21 @@ def importar_novos(target, registros, usuario_id):
         raise
     finally:
         conn.close()
+
+
+def camada(target):
+    """Camada de pontos com informações úteis para consulta no mapa."""
+    ensure_schema(target)
+    rows = db.query(target, """SELECT id_condominio,nome,localidade,quarteirao,endereco,
+        situacao,unidades_publicadas,unidades_liberadas,unidades_ocupadas,
+        moradores,latitude,longitude,confianca_localizacao
+        FROM condominios WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+        ORDER BY nome""")
+    features = []
+    for row in rows:
+        data = db.serialize_row(row)
+        latitude = data.pop("latitude")
+        longitude = data.pop("longitude")
+        features.append({"type": "Feature", "geometry": {"type": "Point",
+                         "coordinates": [longitude, latitude]}, "properties": data})
+    return {"type": "FeatureCollection", "features": features}

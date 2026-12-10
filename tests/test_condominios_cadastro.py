@@ -45,6 +45,15 @@ class CondominiosCadastroTests(unittest.TestCase):
             )
         self.assertEqual(db.scalar(self.path, "SELECT COUNT(*) FROM condominios"), 0)
 
+    def test_camada_inclui_somente_pontos_com_coordenadas(self):
+        condominios.importar_novos(
+            self.path, [self.registro("AT001"), self.registro("AT002", None, None)], 1
+        )
+        features = condominios.camada(self.path)["features"]
+        self.assertEqual(len(features), 1)
+        self.assertEqual(features[0]["geometry"]["coordinates"], [-49.3, -25.3])
+        self.assertEqual(features[0]["properties"]["situacao"], "desconhecida")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,7 @@ from shapely.prepared import prep
 from shapely.strtree import STRtree
 
 from app_core import db as db_core
+from app_core import condominios as condominios_core
 from app_core import esporotricose as esporotricose_core
 from app_core import esporotricose_bloqueio
 from app_core import geovsatt_bases_cartograficas as bases_cartograficas
@@ -32,6 +33,15 @@ from app_core import setores
 
 
 CAMADAS = (
+    {
+        "id": "condominios",
+        "grupo": "Território",
+        "nome": "Condomínios",
+        "descricao": "Condomínios residenciais e empreendimentos acompanhados.",
+        "tipo": "ponto",
+        "disponivel": True,
+        "visivel_inicial": False,
+    },
     {
         "id": "localidades",
         "grupo": "Território",
@@ -234,6 +244,8 @@ def pode_exportar_camada(target, camada, usuario, *, cadastradas=None):
 
 def dados_nativos(target, base_dir, codigo, usuario, *, parametros=None, cnefe=""):
     parametros = parametros or {}
+    if codigo == "condominios":
+        return condominios_core.camada(target)
     if codigo in bases_cartograficas.CAMADAS:
         return bases_cartograficas.consultar(base_dir, codigo, parametros)
     if codigo == "microareas-acs":
