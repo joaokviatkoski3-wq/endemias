@@ -5,6 +5,12 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.52.0**, release `f8e378c`, ativa desde 10/12/2026. O mapa de
+  ovitrampas permite ocultar e mostrar os quarteirões, preservando a
+  preferência dos números. O controle foi ensaiado online e offline em
+  Chromium. A ativação preservou 121 tabelas e restabeleceu o Kobo.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-campo2520-resultado.json`.
+
 - **2.51.0**, release `bb44d61`, ativa desde 10/12/2026, adiciona
   Protomaps offline e Esri World Street Map online ao mapa de campo.
   O recorte Protomaps de 09/12/2026 cobre os quarteirões locais e é
