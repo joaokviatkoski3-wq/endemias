@@ -342,6 +342,7 @@ def register_context_processors(app):
             APP_VERSION_DATE=version_core.APP_VERSION_DATE,
             APP_VERSION_LABEL=version_core.APP_VERSION_LABEL,
             release_notice=release_notes.aviso_atual(setores.atual()),
+            RELEASE_POPUPS_ATIVOS=release_notes.POPUPS_ATIVOS,
             ACESSO_EXTERNO=current_app.config.get("ACESSO_EXTERNO", False),
             OFFLINE_USER_SCOPED=True,
             AMBIENTE_TESTE=ambiente_teste,

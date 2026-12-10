@@ -6,6 +6,7 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.49.2": ["O mapa de ovitrampas abre em tela inteira com o OpenFreeMap alinhado às feições."],
     "2.49.1": ["A preparação offline baixa o OpenFreeMap. O mapa ganhou pontos numerados e controles de visualização."],
     "2.49.0": [
         "O mapa de ovitrampas permite baixar uma área do OpenFreeMap e oferece imagens Esri com conexão.",

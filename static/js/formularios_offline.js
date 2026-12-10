@@ -385,7 +385,7 @@
       if(latest.usuario!==usuario||blocked||running)return;
       const available=latest.versao!==current.release?.versao;
       updateButton.hidden=!available;
-      if(!available)return;
+      if(!available||!updateDialog)return;
       document.getElementById('campo-offline-atualizacao-versao').textContent='Versão '+latest.versao;
       const changes=latest.atualizacoes??[{versao:latest.versao,mudancas:latest.mudancas}];
       const bullet=change=>{
@@ -400,7 +400,7 @@
         return section;
       }):(changes[0]?.mudancas||[]).map(bullet);
       document.getElementById('campo-offline-atualizacao-resumo').replaceChildren(...items);
-      if(updateDialog.open)versionShown=latest.versao;
+      if(updateDialog?.open)versionShown=latest.versao;
       if(versionShown!==latest.versao&&!document.querySelector('dialog[open]')){
         versionShown=latest.versao;
         updateDialog.showModal();
@@ -408,7 +408,7 @@
     }catch{ /* A preparação vigente continua disponível durante falhas de consulta. */ }
   }
   const download=()=>run(async()=>{
-    if(updateDialog.open)updateDialog.close();
+    if(updateDialog?.open)updateDialog.close();
     notice.textContent=root.dataset.rgConsulta==='1'
       ? 'Preparando a Central, os diários e o Registro Geográfico…'
       : 'Preparando a Central de campo e os diários…';
@@ -418,15 +418,15 @@
     if(document.documentElement.dataset.versao!==current.release.versao)location.reload();
   });
   document.getElementById('campo-offline-preparar').onclick=download;
-  document.getElementById('campo-offline-atualizar').onclick=download;
-  updateButton.onclick=()=>updateDialog.showModal();
+  if(updateDialog) document.getElementById('campo-offline-atualizar').onclick=download;
+  updateButton.onclick=()=>updateDialog ? updateDialog.showModal() : download();
   document.getElementById('campo-offline-sincronizar').onclick=()=>run(async()=>{
     notice.textContent='Enviando a fila para revisão…';
     const {sent,errors}=await sync(usuario);
     notice.textContent=sent+' recebido(s) para revisão.'+(errors.length?' '+errors[0]:'');
   });
   window.addEventListener('campo-bloqueado',()=>{
-    if(updateDialog.open)updateDialog.close();
+    if(updateDialog?.open)updateDialog.close();
     updateButton.hidden=true;homeList.replaceChildren();atualizarContagem(0);notice.textContent='Entre novamente na sua conta da Central de campo.';
   });
   window.addEventListener('online',()=>{refresh().catch(e=>{notice.textContent=e.message;});checkUpdate();});

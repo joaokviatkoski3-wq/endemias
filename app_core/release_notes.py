@@ -3,6 +3,9 @@
 from app_core.version import APP_VERSION
 
 
+POPUPS_ATIVOS = False
+
+
 RELEASES = {
     "2.49.1": {
         "areas": ("endemias",),

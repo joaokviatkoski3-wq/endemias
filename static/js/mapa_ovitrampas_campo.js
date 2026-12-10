@@ -14,6 +14,7 @@
   for (const [pane, z] of [['quarteiroes', 410], ['ruas', 420], ['armadilhas', 430], ['gps', 440]]) {
     mapa.createPane(pane, pane === 'armadilhas' ? mapa._norotatePane : mapa._rotatePane).style.zIndex = z;
   }
+  mapa.createPane('base-vetorial-campo', $('area'));
   L.control.scale({imperial: false}).addTo(mapa);
   mapa.attributionControl.setPrefix(false);
   mapa.attributionControl.addAttribution('VSATT · IBGE');
@@ -45,16 +46,32 @@
         if (pedido !== sequenciaBase || bloqueado) return;
         const usarCopia = escolha === 'openfreemap-offline' || !navigator.onLine;
         if (usarCopia && !pacote?.base_openfreemap) {
-          throw Error('Conecte-se e baixe a área do OpenFreeMap para usar sem internet.');
+          throw Error('Prepare a Central com internet para baixar o OpenFreeMap.');
         }
         nova = usarCopia ? criarBaseVetorialOffline(mapa, pacote.base_openfreemap) : criarBaseVetorial(mapa);
-        // Mantém o centro do canvas vetorial alinhado à malha quando o mapa gira.
-        nova._update = function () {
-          if (!this._map || !this._glMap || this._zooming) return;
-          this._offset = this._map.containerPointToLayerPoint([0, 0]);
-          const centro = this._map.containerPointToLayerPoint(this._map.getSize().divideBy(2));
-          L.DomUtil.setPosition(this._container, this._roundPoint(centro.subtract(this.getSize().divideBy(2))));
-          this._transformGL(this._glMap);
+        nova.options.pane = 'base-vetorial-campo';
+        nova.options.padding = 0;
+        // A camada usa a mesma câmera que as feições do Leaflet em cada movimento.
+        const sincronizar = () => {
+          const gl = nova.getMaplibreMap();
+          if (!gl) return;
+          const centro = mapa.containerPointToLatLng(mapa.getSize().divideBy(2));
+          gl.jumpTo({center: [centro.lng, centro.lat], zoom: mapa.getZoom() - 1,
+            bearing: -mapa.getBearing()});
+        };
+        nova._transformGL = sincronizar;
+        nova.getEvents = () => ({
+          move: sincronizar, zoom: sincronizar, rotate: sincronizar,
+          resize: () => {
+            nova._resizeContainer();
+            nova.getMaplibreMap()?.resize();
+            sincronizar();
+          },
+        });
+        const integrar = nova.onAdd;
+        nova.onAdd = function (map) {
+          integrar.call(this, map);
+          L.DomUtil.setPosition(this.getContainer(), L.point(0, 0));
         };
         if (usarCopia) $('download-status').textContent = 'Exibindo a área baixada do OpenFreeMap.';
       }
@@ -85,9 +102,12 @@
       : {color: '#47766b', weight: 1, opacity: 1, fillColor: '#b5cbbf', fillOpacity: .1});
   }
 
+  mapa.on('popupopen', () => { $('menu').open = false; });
   $('etiquetas').addEventListener('change', atualizarCamadas);
-  $('base').addEventListener('change', selecionarBase);
-  mapa.on('rotate', () => { if (baseAtiva?._glMap) baseAtiva._update(); });
+  $('base').addEventListener('change', () => {
+    $('base').dataset.escolhida = '1';
+    selecionarBase();
+  });
   window.addEventListener('offline', () => {
     if ($('base').value !== 'municipal') selecionarBase();
   });
@@ -138,7 +158,7 @@
         return L.marker(posicao, {
           pane: 'armadilhas', autoPanOnFocus: false, title: 'Ovitrampa ' + feature.properties.ovitrampa_id,
           icon: L.divIcon({html: texto('span', feature.properties.ovitrampa_id), className: 'campo-mapa-armadilha' + (inativa ? ' inativa' : ''),
-            iconSize: [32, 32], iconAnchor: [16, 16]}),
+            iconSize: [28, 28], iconAnchor: [14, 14]}),
         });
       },
       onEachFeature: (feature, marker) => {
@@ -228,7 +248,6 @@
     ponto = L.circleMarker(latlng, {pane: 'gps', radius: 7, color: '#b3530a', fillOpacity: .8, interactive: false}).addTo(mapa);
     $('valor').value = latlng.lat.toFixed(6) + ', ' + latlng.lng.toFixed(6);
     $('ponto').hidden = false;
-    $('ponto').scrollIntoView({block: 'nearest', behavior: 'smooth'});
     aviso('Ponto marcado.');
   }
   let timer, inicio;
@@ -303,12 +322,9 @@
     if (quadras.getBounds().isValid()) mapa.fitBounds(quadras.getBounds(), {animate: false});
     atualizarPontos();
     etiquetas(ruas, quadras);
-    if (dados.offline) {
-      const pacote = await window.CampoOffline.pacote(owner);
-      if (pacote?.base_openfreemap) {
-        $('base').value = 'openfreemap-offline';
-        await selecionarBase();
-      }
+    if (!$('base').dataset.escolhida) {
+      $('base').value = dados.offline ? 'openfreemap-offline' : 'openfreemap';
+      await selecionarBase();
     }
     atualizarCamadas();
   }

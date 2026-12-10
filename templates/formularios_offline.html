@@ -92,6 +92,7 @@
       <form method="dialog"><button class="btn btn-outline">Fechar</button></form>
     </div>
   </dialog>
+  {% if RELEASE_POPUPS_ATIVOS %}
   <dialog id="campo-offline-atualizacao" class="campo-dialogo" aria-labelledby="campo-offline-atualizacao-titulo">
     <div class="campo-atualizacao-corpo">
       <h2 id="campo-offline-atualizacao-titulo">Atualização disponível</h2>
@@ -104,6 +105,7 @@
       </div>
     </div>
   </dialog>
+  {% endif %}
   {% endif %}
 </section>
 {% endblock %}

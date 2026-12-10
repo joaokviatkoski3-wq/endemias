@@ -73,7 +73,7 @@ class GeoVSATTTests(unittest.TestCase):
             )
         return client
 
-    def test_home_abre_mapa_novo_com_marca_e_popup(self):
+    def test_home_abre_mapa_com_marca_e_respeita_estado_do_popup(self):
         client = self.client()
         self.assertEqual(client.get("/").location, "/geovsatt")
         response = client.get("/geovsatt")
@@ -81,7 +81,8 @@ class GeoVSATTTests(unittest.TestCase):
         self.assertIn(b"geovsatt-symbol.svg", response.data)
         self.assertIn(b'id="geo-map"', response.data)
         self.assertIn(b'id="geo-composicao"', response.data)
-        self.assertIn(b'id="release-dialog"', response.data)
+        from app_core.release_notes import POPUPS_ATIVOS
+        self.assertEqual(b'id="release-dialog"' in response.data, POPUPS_ATIVOS)
         self.assertIn(b'id="geo-detail-source"', response.data)
         self.assertIn(b'id="geo-key-logradouros"', response.data)
         self.assertIn(b'id="geo-calor-camada"', response.data)

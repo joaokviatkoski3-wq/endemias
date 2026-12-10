@@ -20,13 +20,13 @@
 }}</script>
 {% endblock %}
 {% block content %}
-<section id="campo-mapa-ovitrampas" class="campo-central campo-mapa" data-usuario="{{ usuario_atual.id_usuario }}">
-  <header class="campo-central-titulo">
-    <h1>Mapa de ovitrampas</h1>
+<section id="campo-mapa-ovitrampas" class="campo-mapa campo-mapa-tela" data-usuario="{{ usuario_atual.id_usuario }}">
+  <div id="campo-mapa-area" aria-label="Mapa municipal de ruas, quarteirões e ovitrampas"></div>
+  <header class="campo-mapa-topo">
+    <div><h1>Mapa de ovitrampas</h1>
+      <p id="campo-mapa-status" class="campo-mapa-resumo" role="status">Carregando o mapa…</p></div>
     <a class="btn btn-outline" href="{{ url_for('formularios_kobo.campo_offline') }}">Voltar à Central</a>
   </header>
-  <p id="campo-mapa-status" class="campo-mapa-resumo" role="status">Carregando o mapa…</p>
-  <div class="campo-mapa-palco">
   <details class="campo-mapa-menu" id="campo-mapa-menu">
     <summary><span aria-hidden="true">☰</span> Filtros e ferramentas</summary>
     <div class="campo-mapa-barra">
@@ -42,9 +42,7 @@
     <p id="campo-mapa-download-status" role="status"></p>
     <p class="campo-mapa-ajuda">Pressione o mapa para copiar as coordenadas de um ponto.</p>
   </details>
-  <div id="campo-mapa-area" aria-label="Mapa municipal de ruas, quarteirões e ovitrampas"></div>
     <button class="btn btn-outline campo-mapa-localizar" id="campo-mapa-gps" type="button" aria-pressed="false">Minha localização</button>
-  </div>
   <p id="campo-mapa-retorno" role="status" hidden></p>
   <div class="campo-mapa-ponto" id="campo-mapa-ponto" hidden>
     <label>Latitude, longitude <input id="campo-mapa-valor" readonly></label>

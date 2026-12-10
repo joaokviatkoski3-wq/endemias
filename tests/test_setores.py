@@ -368,8 +368,9 @@ class SetoresTests(unittest.TestCase):
         self.assertNotIn('Set-Cookie',response.headers)
         home=self.client('ambiental').get('/').data
         self.assertIn(b'ambiental-home-grid',home)
-        self.assertIn(b'id="release-dialog"',home)
-        self.assertIn(b'id="release-dialog"',self.client('endemias').get('/').data)
+        from app_core.release_notes import POPUPS_ATIVOS
+        self.assertEqual(b'id="release-dialog"' in home, POPUPS_ATIVOS)
+        self.assertEqual(b'id="release-dialog"' in self.client('endemias').get('/').data, POPUPS_ATIVOS)
         self.assertNotIn(b'id="ambiental-filtros"',home)
         self.assertNotIn(b'<canvas',home)
 
