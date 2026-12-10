@@ -4,6 +4,11 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.49.0": {
+        "areas": ("endemias",),
+        "titulo": "Bases do mapa de ovitrampas",
+        "mudancas": ["Baixe uma área OpenFreeMap, use o satélite Esri online e veja a rota do diário no mapa giratório."],
+    },
     "2.48.1": {
         "areas": ("endemias",),
         "titulo": "Mapa de ovitrampas em campo",

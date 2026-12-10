@@ -6,6 +6,10 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.49.0": [
+        "O mapa de ovitrampas permite baixar uma área do OpenFreeMap e oferece imagens Esri com conexão.",
+        "As armadilhas têm cor distinta do GPS. A rota segue o diário e o mapa gira com dois dedos.",
+    ],
     "2.48.1": [
         "O mapa de ovitrampas tem filtros recolhíveis e rótulos alinhados às ruas.",
         "Pressione o mapa para copiar coordenadas e limpar o ponto depois.",

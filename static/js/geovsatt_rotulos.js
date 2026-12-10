@@ -77,7 +77,7 @@
       overlay.setAttribute('width', largura);
       overlay.setAttribute('height', altura);
       overlay.setAttribute('viewBox', `0 0 ${largura} ${altura}`);
-      L.DomUtil.setPosition(overlay, map.containerPointToLayerPoint([0, 0]));
+      L.DomUtil.setPosition(overlay, map._rotate ? map._getMapPanePos().multiplyBy(-1) : map.containerPointToLayerPoint([0, 0]));
       const recorte = L.bounds([[16, 26], [largura - 16, altura - 22]]);
       const vista = map.getBounds();
       const ocupadas = [];
@@ -133,7 +133,7 @@
             id, d: pontos.map((ponto, i) => `${i ? 'L' : 'M'}${ponto.x},${ponto.y}`).join(' '),
             fill: 'none', stroke: 'none',
           });
-          const texto = svg('text', {class: 'geo-rotulo-rua', 'text-anchor': 'middle', dy: -3,
+          const texto = svg('text', {class: 'geo-rotulo-rua', 'text-anchor': 'middle', dy: options.offset ?? -3,
             fill: options.color || '#24362b', 'font-size': options.size,
             stroke: options.haloColor || '#fff', 'stroke-width': options.halo ?? 3});
           const trilha = svg('textPath', {href: `#${id}`, startOffset: '50%'});
@@ -159,6 +159,7 @@
       schedule();
     });
     map.on('resize', schedule);
+    map.on('rotate', schedule);
     function alternarTooltip(layer, nome, visivel) {
       if (!visivel) layer.unbindTooltip();
       else {

@@ -4,7 +4,21 @@
 {% block extra_css %}
 <link rel="manifest" href="/manifest-campo.webmanifest">
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.min.css">
+<link rel="stylesheet" href="/static/vendor/leaflet-rotate/leaflet-rotate.css?v={{ APP_VERSION }}">
+<link rel="stylesheet" href="/static/vendor/maplibre/maplibre-gl.css?v={{ APP_VERSION }}">
 <link rel="stylesheet" href="/static/css/central_campo.css?v={{ APP_VERSION }}">
+<link rel="modulepreload" href="/static/js/geovsatt_vetorial.mjs?v={{ APP_VERSION }}">
+<link rel="modulepreload" href="/static/js/geovsatt_dados_offline.mjs?v={{ APP_VERSION }}">
+<link rel="modulepreload" href="/static/js/geovsatt_leaflet.mjs?v={{ APP_VERSION }}">
+<link rel="modulepreload" href="/static/vendor/maplibre/maplibre-gl.mjs?v={{ APP_VERSION }}">
+<link rel="modulepreload" href="/static/vendor/maplibre/leaflet-maplibre-gl.mjs?v={{ APP_VERSION }}">
+<link rel="prefetch" href="/static/vendor/maplibre/maplibre-gl-worker.mjs?v={{ APP_VERSION }}">
+<link rel="prefetch" href="/static/js/campo_rota_ovitrampas.js?v={{ APP_VERSION }}">
+<script type="importmap" nonce="{{ csp_nonce() }}">{"imports": {
+  "leaflet": "/static/js/geovsatt_leaflet.mjs?v={{ APP_VERSION }}",
+  "maplibre-gl": "/static/vendor/maplibre/maplibre-gl.mjs?v={{ APP_VERSION }}",
+  "maplibre-leaflet": "/static/vendor/maplibre/leaflet-maplibre-gl.mjs?v={{ APP_VERSION }}"
+}}</script>
 {% endblock %}
 {% block content %}
 <section id="campo-mapa-ovitrampas" class="campo-central campo-mapa" data-usuario="{{ usuario_atual.id_usuario }}">
@@ -16,8 +30,18 @@
     <summary>Filtros e ferramentas</summary>
     <div class="campo-mapa-barra">
       <label>Diário <select id="campo-mapa-diario"><option value="">Todos</option></select></label>
+      <label>Mapa-base <select id="campo-mapa-base">
+        <option value="municipal">Municipal</option>
+        <option value="openfreemap">OpenFreeMap</option>
+        <option value="openfreemap-offline">OpenFreeMap · área baixada</option>
+        <option value="esri">Satélite Esri · online</option>
+      </select></label>
       <button class="btn btn-outline" id="campo-mapa-gps" type="button" aria-pressed="false">Minha localização</button>
+      <button class="btn btn-outline" id="campo-mapa-baixar" type="button">Baixar área do OpenFreeMap</button>
+      <button class="btn btn-outline" id="campo-mapa-rota" type="button" aria-pressed="false" disabled>Mostrar rota do diário</button>
     </div>
+    <p id="campo-mapa-download-status" role="status"></p>
+    <p id="campo-mapa-rota-status" role="status"></p>
     <p class="campo-mapa-ajuda">Pressione o mapa para copiar as coordenadas de um ponto.</p>
   </details>
   <p id="campo-mapa-status" role="status">Carregando o mapa…</p>
@@ -32,6 +56,7 @@
 {% endblock %}
 {% block extra_js %}
 <script nonce="{{ csp_nonce() }}" src="/static/vendor/leaflet/leaflet.min.js"></script>
+<script nonce="{{ csp_nonce() }}" src="/static/vendor/leaflet-rotate/leaflet-rotate.umd.js?v={{ APP_VERSION }}"></script>
 <script nonce="{{ csp_nonce() }}" src="/static/js/geovsatt_rotulos.js?v={{ APP_VERSION }}"></script>
 <script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>
 <script nonce="{{ csp_nonce() }}" src="/static/js/mapa_ovitrampas_campo.js?v={{ APP_VERSION }}"></script>

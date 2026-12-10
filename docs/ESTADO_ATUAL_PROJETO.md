@@ -1,7 +1,17 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 09/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 10/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
+
+## Preparado para publicação
+
+- A worktree `bases-mapa-ovitrampas` prepara a versão **2.49.0** da Central.
+  O mapa oferece Esri online, OpenFreeMap online e uma área baixada offline,
+  rótulos sobre as vias, ovitrampas em outra cor, bússola e rotação por dois
+  dedos. A rota segue a ordem do diário e a malha de ruas, com conexões
+  aproximadas pontilhadas. O download substitui a área anterior no aparelho.
+  Os ensaios usaram dados fictícios, uma área real do OpenFreeMap e GPS
+  simulado. A versão ainda precisa de validação em aparelho físico.
 
 ## Produção confirmada
 

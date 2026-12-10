@@ -1,12 +1,14 @@
 """Captura online em piloto, revisão humana e aplicação pelos importadores existentes."""
 import json
+import math
 from pathlib import Path
 
-from flask import Blueprint,jsonify,render_template,request,current_app,redirect,url_for
+from flask import Blueprint,jsonify,render_template,request,current_app,redirect,url_for,stream_with_context
 from app_core import auth,blueprint_helpers as bh,formularios as forms,formularios_kobo as core
 from app_core import audit,db,permissoes,setores,campo_protocolo,formulario_campo,formulario_fluxo,formulario_piloto
 from app_core.formulario_revisao import versao as etag
 from app_core import ajuda, campo_push, campo_release, mapa_ovitrampas_campo, minhas_visitas, rg_consulta_campo
+from app_core import geovsatt_openfreemap
 
 bp=Blueprint('formularios_kobo',__name__)
 
@@ -165,6 +167,28 @@ def mapa_ovitrampas_dados():
     except (OSError, ValueError):
         current_app.logger.exception("Base cartográfica indisponível no mapa de ovitrampas.")
         return jsonify({"erro": "Base cartográfica temporariamente indisponível."}), 503
+
+
+@bp.post('/api/formularios/campo/mapa-ovitrampas/openfreemap')
+def mapa_ovitrampas_base_offline():
+    if not mapa_ovitrampas_campo.permitido(user()):
+        return jsonify({'erro': 'Mapa indisponível para esta conta.'}), 403
+    request.max_content_length = 2048
+    dados = request.get_json(silent=True) or {}
+    recorte = dados.get('recorte')
+    if (not isinstance(recorte, list) or len(recorte) != 4
+            or any(type(v) not in (int, float) or not math.isfinite(v) for v in recorte)):
+        return jsonify({'erro': 'Confira a área selecionada.'}), 400
+    oeste, sul, leste, norte = recorte
+    if not (-180 <= oeste < leste <= 180 and -85 <= sul < norte <= 85):
+        return jsonify({'erro': 'Confira a área selecionada.'}), 400
+    try:
+        geovsatt_openfreemap.planejar(recorte, geovsatt_openfreemap.ZOOM_FINAL)
+    except ValueError as exc:
+        return jsonify({'erro': str(exc)}), 400
+    return current_app.response_class(
+        stream_with_context(geovsatt_openfreemap.transmitir(recorte, geovsatt_openfreemap.MAX_BYTES)),
+        mimetype='application/x-ndjson')
 
 
 @bp.get('/formularios/campo-offline/registro-geografico')

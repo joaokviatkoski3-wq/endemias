@@ -72,7 +72,9 @@
             consulta.put({usuario,id:bloco.id,validade,linhas:rg.linhas[bloco.id]});
           }
         }
-        tx.objectStore('pacotes').put({...data,validade});
+        const pacotes=tx.objectStore('pacotes');
+        const anterior=pacotes.get(usuario);
+        anterior.onsuccess=()=>pacotes.put({...data,validade,base_openfreemap:anterior.result?.base_openfreemap});
       }catch(e){
         tx.abort();
         reject(e);
@@ -245,7 +247,22 @@
       return null;
     }
   }
-  window.CampoOffline={pacote,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta};
+  async function guardarBase(usuario,base){
+    if(blocked)throw Error('Entre novamente na sua conta.');
+    const db=await database();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('pacotes','readwrite'),store=tx.objectStore('pacotes');
+      const req=store.get(usuario);
+      req.onsuccess=()=>{
+        const atual=req.result;
+        if(blocked || !atual || atual.validade<=Date.now()) { tx.abort(); return; }
+        store.put({...atual,base_openfreemap:base});
+      };
+      tx.oncomplete=()=>resolve();
+      tx.onabort=tx.onerror=()=>reject(Error('Prepare a Central neste aparelho antes de baixar a base.'));
+    });
+  }
+  window.CampoOffline={pacote,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta,guardarBase};
   if(!root)return;
   const usuario=Number(root.dataset.usuario),notice=document.getElementById('campo-offline-status');
   const actions=[...root.querySelectorAll('button')];

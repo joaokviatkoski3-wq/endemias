@@ -211,6 +211,7 @@ summary.campo-visita-resumo { cursor: pointer; border-radius: 14px; }
 .campo-mapa-menu { margin-bottom:.5rem; }
 .campo-mapa-menu .campo-mapa-barra { margin-top:.75rem; }
 .campo-mapa-ajuda { margin:.6rem 0 0; font-size:.88rem; }
+.campo-mapa .leaflet-control-rotate { --lrc-control-size: 28px; }
 .campo-mapa-barra label, .campo-mapa-ponto label { flex:1 1 11rem; min-width:0; }
 .campo-mapa-barra select, .campo-mapa-ponto input { width:100%; }
 .campo-mapa-barra button[aria-pressed=true] { background:#1856a5; color:#fff; }
@@ -233,7 +234,7 @@ summary.campo-visita-resumo { cursor: pointer; border-radius: 14px; }
 
 .campo-mapa-armadilha { display:grid; place-items:center; }
 .campo-mapa-armadilha::before { content:""; width:16px; height:16px; border:2px solid #fff;
-  background:#175cbe; border-radius:50%; box-shadow:0 1px 4px #172c436b; }
+  background:#d74916; border-radius:50%; box-shadow:0 1px 4px #172c436b; }
 .campo-mapa-armadilha.inativa::before { background:#64748b; }
 
 .leaflet-geo-rotulos-pane { z-index:480; pointer-events:none; }

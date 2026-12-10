@@ -321,6 +321,16 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertEqual(page.headers["X-Endemias-Campo-Offline"], "1")
         self.assertIn("geolocation=(self)", page.headers["Permissions-Policy"])
 
+    def test_base_offline_campo_exige_permissao_e_valida_recorte(self):
+        url = "/api/formularios/campo/mapa-ovitrampas/openfreemap"
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        with mock.patch("app_core.geovsatt_openfreemap.transmitir", return_value=iter([b'{}\n'])):
+            self.assertEqual(self.client.post(url, json={"recorte": [-49.4,-25.4,-49.3,-25.3]}).status_code, 200)
+        self.assertEqual(self.client.post(url, json={"recorte": [0,0,0,1]}).status_code, 400)
+        self.assertEqual(self.client.post(url, json={"recorte": [-180,-80,180,80]}).status_code, 400)
+        self.assertEqual(self.f.client("ambiental", 1).post(url, json={"recorte": [-49.4,-25.4,-49.3,-25.3]}).status_code, 403)
+        self.assertEqual(self.f.client("endemias", 2).post(url, json={"recorte": [-49.4,-25.4,-49.3,-25.3]}).status_code, 403)
+
     def test_minhas_visitas_mantem_devolucao_ate_o_reenvio(self):
         resposta = self.send()
         self.assertEqual(resposta.status_code, 200, resposta.json)
