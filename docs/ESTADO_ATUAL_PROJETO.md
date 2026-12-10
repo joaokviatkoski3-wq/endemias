@@ -5,6 +5,13 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.50.0**, release `9606a4e`, ativa desde 10/12/2026. A Central
+  prepara acesso offline por 30 dias e renova a validade após validação
+  online da conta. Mostra indicador de atualização e a contagem de arquivos
+  da base offline. O mapa agrupa atualizações da câmera por quadro.
+  A ativação preservou 121 tabelas e restabeleceu o Kobo.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-campo2500-resultado.json`.
+
 - **2.49.3**, release `13ff1a2`, ativa desde 10/12/2026. A pausa dos
   pop-ups de atualização também vale nas Centrais de campo instaladas
   com código antigo. A atualização manual segue disponível em
