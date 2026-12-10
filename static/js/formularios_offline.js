@@ -74,7 +74,7 @@
         }
         const pacotes=tx.objectStore('pacotes');
         const anterior=pacotes.get(usuario);
-        anterior.onsuccess=()=>pacotes.put({...data,validade,base_openfreemap:anterior.result?.base_openfreemap});
+        anterior.onsuccess=()=>pacotes.put({...data,validade,base_openfreemap:data.base_openfreemap ?? anterior.result?.base_openfreemap});
       }catch(e){
         tx.abort();
         reject(e);
@@ -140,7 +140,7 @@
     if(result.usuario!==usuario || !result.offline)throw Error('Entre novamente na mesma conta para sincronizar.');
     return result;
   }
-  async function prepare(usuario){
+  async function prepare(usuario, progresso){
     if(!window.isSecureContext || !navigator.serviceWorker)throw Error('Abra o sistema pelo endereço HTTPS.');
     const data=await json('/api/formularios/kobo/pacote-offline');
     if(data.usuario!==usuario || !data.esquemas)throw Error('Confira a conta e a versão do servidor.');
@@ -158,6 +158,38 @@
         throw Error('O mapa de ovitrampas veio incompleto. Tente preparar novamente.');
       }
       data.mapa_ovitrampas=mapa;
+      const recorte=[Infinity, Infinity, -Infinity, -Infinity];
+      function incluir(coordenadas){
+        if(typeof coordenadas[0]!=='number') { coordenadas.forEach(incluir); return; }
+        const [x,y]=coordenadas;
+        recorte[0]=Math.min(recorte[0],x); recorte[1]=Math.min(recorte[1],y);
+        recorte[2]=Math.max(recorte[2],x); recorte[3]=Math.max(recorte[3],y);
+      }
+      for(const camada of [mapa.quarteiroes,mapa.ovitrampas]){
+        for(const item of camada.features) incluir(item.geometry.coordinates);
+      }
+      if(recorte.every(Number.isFinite)){
+        const margem=.005;
+        const area=recorte.map((v,i)=>v + (i<2 ? -margem : margem));
+        try{
+          progresso('Baixando o mapa OpenFreeMap do município…');
+          const resposta=await fetch('/api/formularios/campo/mapa-ovitrampas/openfreemap',{
+            method:'POST', cache:'no-store', redirect:'manual',
+            headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('[name="csrf-token"]').content},
+            body:JSON.stringify({recorte:area, automatico:true}),
+            signal:AbortSignal.timeout(180000)
+          });
+          if(!resposta.ok || !resposta.body) throw Error('OpenFreeMap indisponível.');
+          const versao=encodeURIComponent(document.documentElement.dataset.versao);
+          const {lerBaseVetorial}=await import('/static/js/geovsatt_dados_offline.mjs?v='+versao);
+          data.base_openfreemap=await lerBaseVetorial(resposta.body,50000000,(atual,total)=>{
+            progresso('Baixando OpenFreeMap · '+atual+' de '+total);
+          });
+        }catch{
+          data.aviso_openfreemap='O OpenFreeMap não foi renovado. Tente preparar novamente com internet.';
+        }
+      }
+
     }
     const script='/sw.js?v='+encodeURIComponent(data.release.versao);
     const registration=await navigator.serviceWorker.register(script,{updateViaCache:'none'});
@@ -247,22 +279,7 @@
       return null;
     }
   }
-  async function guardarBase(usuario,base){
-    if(blocked)throw Error('Entre novamente na sua conta.');
-    const db=await database();
-    return new Promise((resolve,reject)=>{
-      const tx=db.transaction('pacotes','readwrite'),store=tx.objectStore('pacotes');
-      const req=store.get(usuario);
-      req.onsuccess=()=>{
-        const atual=req.result;
-        if(blocked || !atual || atual.validade<=Date.now()) { tx.abort(); return; }
-        store.put({...atual,base_openfreemap:base});
-      };
-      tx.oncomplete=()=>resolve();
-      tx.onabort=tx.onerror=()=>reject(Error('Prepare a Central neste aparelho antes de baixar a base.'));
-    });
-  }
-  window.CampoOffline={pacote,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta,guardarBase};
+  window.CampoOffline={pacote,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta};
   if(!root)return;
   const usuario=Number(root.dataset.usuario),notice=document.getElementById('campo-offline-status');
   const actions=[...root.querySelectorAll('button')];
@@ -355,7 +372,8 @@
   function ready(current){
     const versao=current.release?.versao;
     notice.textContent='Pronto para uso offline até '+new Date(current.validade).toLocaleString('pt-BR')
-      +(versao?' · versão '+versao:'')+'.';
+      +(versao?' · versão '+versao:'')+'.'
+      +(current.aviso_openfreemap?' '+current.aviso_openfreemap:'');
   }
   async function checkUpdate(){
     if(blocked||running||!navigator.onLine)return;
@@ -394,7 +412,7 @@
     notice.textContent=root.dataset.rgConsulta==='1'
       ? 'Preparando a Central, os diários e o Registro Geográfico…'
       : 'Preparando a Central de campo e os diários…';
-    const current=await prepare(usuario);
+    const current=await prepare(usuario, mensagem=>{notice.textContent=mensagem;});
     updateButton.hidden=true;
     ready(current);
     if(document.documentElement.dataset.versao!==current.release.versao)location.reload();

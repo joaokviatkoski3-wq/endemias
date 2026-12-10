@@ -3,6 +3,15 @@
 Atualizado em 10/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Preparado para publicação
+
+- **2.49.1** atualiza o mapa de ovitrampas. A preparação offline inclui
+  o OpenFreeMap do município e mantém a preparação da Central se o
+  fornecedor estiver indisponível. O satélite Esri é online e tem
+  contornos de quadras com contraste reforçado. O painel permite
+  alternar os números das quadras, as armadilhas exibem seus IDs,
+  a ponta vermelha da bússola aponta o norte e a rota foi removida.
+
 ## Produção confirmada
 
 - **2.49.0**, release `ca59232`, ativa desde 10/12/2026. O mapa de

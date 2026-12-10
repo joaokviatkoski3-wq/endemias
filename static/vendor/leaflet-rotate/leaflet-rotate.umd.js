@@ -1444,9 +1444,9 @@
 
         link.innerHTML =
           '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill-rule="evenodd" clip-rule="evenodd" style="display:block;transform-origin:center;transform-box:fill-box">' +
-          '<path fill="#ebebeb" stroke="#333" stroke-width=".6" d="m11.81.44 3.6 11.27h-7.2z"/>' +
-          '<path fill="#b95358" stroke="#333" stroke-width=".6" d="m11.81 23.18-3.6-11.27h7.2z"/>' +
-        '<text x="12" y="7" text-anchor="middle" font-size="6" font-weight="bold" fill="#222">N</text>' +
+          '<path fill="#b95358" stroke="#333" stroke-width=".6" d="m11.81.44 3.6 11.27h-7.2z"/>' +
+          '<path fill="#ebebeb" stroke="#333" stroke-width=".6" d="m11.81 23.18-3.6-11.27h7.2z"/>' +
+        '<text x="12" y="7" text-anchor="middle" font-size="6" font-weight="bold" fill="#fff">N</text>' +
           "</svg>";
         this._needle = link.firstChild;
 

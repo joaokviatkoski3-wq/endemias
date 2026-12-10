@@ -24,9 +24,7 @@
   let bloqueado = false;
   let baseAtiva = null;
   let sequenciaBase = 0;
-  let copiandoBase = false;
-  let rota = null;
-  let processadorRota = null;
+  let ruas, quadras, rotulos;
   const versao = encodeURIComponent(document.documentElement.dataset.versao);
   const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 22, maxNativeZoom: 19, attribution: 'Imagens © Esri e colaboradores',
@@ -70,50 +68,29 @@
       $('base').value = 'municipal';
       $('download-status').textContent = error.message || 'Não foi possível abrir esta base.';
     }
+    atualizarCamadas();
   }
 
+  function atualizarCamadas() {
+    if (!rotulos || bloqueado) return;
+    const base = $('base').value;
+    const mostrarRuas = !base.startsWith('openfreemap');
+    if (mostrarRuas) ruas.addTo(mapa);
+    else ruas.remove();
+    rotulos.mostrarGrupo('ruas', mostrarRuas);
+    rotulos.mostrarGrupo('quadras', $('etiquetas').checked);
+    const sateliteAtivo = base === 'esri';
+    quadras.setStyle(sateliteAtivo
+      ? {color: '#fff078', weight: 3, opacity: 1, fillColor: '#fff0a1', fillOpacity: .17}
+      : {color: '#47766b', weight: 1, opacity: 1, fillColor: '#b5cbbf', fillOpacity: .1});
+  }
+
+  $('etiquetas').addEventListener('change', atualizarCamadas);
   $('base').addEventListener('change', selecionarBase);
   mapa.on('rotate', () => { if (baseAtiva?._glMap) baseAtiva._update(); });
   window.addEventListener('offline', () => {
     if ($('base').value !== 'municipal') selecionarBase();
   });
-  $('baixar').addEventListener('click', async () => {
-    if (copiandoBase) return;
-    copiandoBase = true;
-    $('baixar').disabled = true;
-    try {
-      if (!navigator.onLine) throw Error('Conecte-se para baixar a área.');
-      if (!await window.CampoOffline.pacote(owner)) {
-        throw Error('Prepare a Central para uso offline antes de baixar a área.');
-      }
-      const limites = mapa.getBounds();
-      const recorte = [limites.getWest(), limites.getSouth(), limites.getEast(), limites.getNorth()];
-      const resposta = await fetch('/api/formularios/campo/mapa-ovitrampas/openfreemap', {
-        method: 'POST', cache: 'no-store', credentials: 'same-origin',
-        headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name="csrf-token"]').content},
-        body: JSON.stringify({recorte}),
-      });
-      if (!resposta.ok || !resposta.body) {
-        const erro = await resposta.json().catch(() => null);
-        throw Error(erro?.erro || 'Não foi possível baixar a área.');
-      }
-      const {lerBaseVetorial} = await import('/static/js/geovsatt_dados_offline.mjs?v=' + versao);
-      const copia = await lerBaseVetorial(resposta.body, 50000000, (atual, total) => {
-        $('download-status').textContent = 'Baixando OpenFreeMap · ' + atual + ' de ' + total;
-      });
-      if (bloqueado) throw Error('Entre novamente na sua conta.');
-      const sessao = await fetch('/api/formularios/kobo/versao-offline', {cache: 'no-store', redirect: 'manual'});
-      if (!sessao.ok || (await sessao.json()).usuario !== owner) throw Error('A conta mudou durante o download.');
-      await window.CampoOffline.guardarBase(owner, copia);
-      $('download-status').textContent = 'Área do OpenFreeMap salva para uso offline.';
-    } catch (error) {
-      $('download-status').textContent = error.message || 'Não foi possível baixar a área.';
-    } finally {
-      copiandoBase = false;
-      $('baixar').disabled = false;
-    }
-  });
-
   function aviso(texto) {
     $('retorno').textContent = texto;
     $('retorno').hidden = !texto;
@@ -152,8 +129,6 @@
   function atualizarPontos(ajustar = false) {
     if (!dados) return;
     const diario = $('diario').value;
-    limparRota();
-    $('rota').disabled = !diario;
     const pontos = dados.ovitrampas.features.filter(({properties: p}) =>
       !diario || p.diarios.some(d => String(d.id) === diario));
     marcas?.remove();
@@ -162,8 +137,8 @@
         const inativa = feature.properties.situacao === 'Inativa';
         return L.marker(posicao, {
           pane: 'armadilhas', autoPanOnFocus: false, title: 'Ovitrampa ' + feature.properties.ovitrampa_id,
-          icon: L.divIcon({className: 'campo-mapa-armadilha' + (inativa ? ' inativa' : ''),
-            iconSize: [28, 28], iconAnchor: [14, 14]}),
+          icon: L.divIcon({html: texto('span', feature.properties.ovitrampa_id), className: 'campo-mapa-armadilha' + (inativa ? ' inativa' : ''),
+            iconSize: [32, 32], iconAnchor: [16, 16]}),
         });
       },
       onEachFeature: (feature, marker) => {
@@ -181,50 +156,6 @@
       + (dados.offline ? ' · Cópia offline' : '');
   }
 
-  function limparRota() {
-    processadorRota?.terminate();
-    processadorRota = null;
-    rota?.remove();
-    rota = null;
-    $('rota').setAttribute('aria-pressed', 'false');
-    $('rota').textContent = 'Mostrar rota do diário';
-    $('rota-status').textContent = '';
-  }
-
-  $('rota').addEventListener('click', () => {
-    if ($('rota').getAttribute('aria-pressed') === 'true') { limparRota(); return; }
-    const diario = $('diario').value;
-    const paradas = dados.ovitrampas.features.flatMap(feature => {
-      const vinculo = feature.properties.diarios.find(d => String(d.id) === diario);
-      return vinculo ? [{ordem: vinculo.ordem, coordenadas: feature.geometry.coordinates}] : [];
-    }).sort((a,b) => a.ordem - b.ordem);
-    if (paradas.length < 2) { $('rota-status').textContent = 'São necessárias duas ovitrampas com coordenadas.'; return; }
-    if (paradas.some((p,i) => !p.ordem || i && p.ordem === paradas[i-1].ordem)) {
-      $('rota-status').textContent = 'Confira a sequência cadastrada das ovitrampas neste diário.';
-      return;
-    }
-    $('rota').setAttribute('aria-pressed', 'true');
-    $('rota').textContent = 'Ocultar rota';
-    $('rota-status').textContent = 'Calculando a rota pela malha de ruas…';
-    processadorRota = new Worker('/static/js/campo_rota_ovitrampas.js?v=' + versao);
-    processadorRota.onmessage = ({data}) => {
-      processadorRota?.terminate();
-      processadorRota = null;
-      if (data.erro) { limparRota(); $('rota-status').textContent = data.erro; return; }
-      const linhas = tipo => data.partes.filter(p => p.aproximado === tipo)
-        .map(p => [p.a.slice().reverse(), p.b.slice().reverse()]);
-      rota = L.layerGroup([
-        L.polyline(linhas(false), {color: '#6c38b5', weight: 4, opacity: .9, interactive: false}),
-        L.polyline(linhas(true), {color: '#6c38b5', weight: 4, opacity: .9, dashArray: '6 7', interactive: false}),
-      ]).addTo(mapa);
-      const faltam = dados.diarios.find(d => String(d.id) === diario)?.sem_coordenadas || 0;
-      $('rota-status').textContent = 'Rota aproximada · trechos pontilhados indicam ligações estimadas.'
-        + (faltam ? ' ' + faltam + ' armadilha(s) sem coordenadas ficaram fora da rota.' : '');
-    };
-    processadorRota.onerror = () => { limparRota(); $('rota-status').textContent = 'Não foi possível calcular a rota.'; };
-    processadorRota.postMessage({ruas: dados.ruas, pontos: paradas.map(p => p.coordenadas)});
-  });
-
   function rotular(camada, label, cor, tipo) {
     return L.geoJSON(camada, {
       pane: tipo,
@@ -238,7 +169,7 @@
   }
 
   function etiquetas(ruas, quadras) {
-    const rotulos = window.GeoVSATTRotulos.create(mapa);
+    rotulos = window.GeoVSATTRotulos.create(mapa);
     ruas.eachLayer(layer => {
       const p = layer.feature.properties;
       const nome = p.nome || p.Nome || p.NOME || p.logradouro || p.name;
@@ -333,15 +264,14 @@
     }
   });
   $('diario').addEventListener('change', () => atualizarPontos(true));
-  window.addEventListener('pagehide', () => { pararGPS(); limparRota(); });
+  window.addEventListener('pagehide', pararGPS);
   window.addEventListener('campo-bloqueado', () => {
     bloqueado = true;
-    limparRota();
     pararGPS();
     mapa.remove();
     $('ponto').hidden = true;
     $('diario').replaceChildren(new Option('Todos', ''));
-    for (const id of ['diario', 'gps', 'base', 'baixar', 'rota']) $(id).disabled = true;
+    for (const id of ['diario', 'gps', 'base', 'etiquetas']) $(id).disabled = true;
     $('status').textContent = 'Entre novamente na sua conta para abrir o mapa.';
   });
 
@@ -364,15 +294,23 @@
     if (dados?.usuario !== owner) {
       throw Error('Conecte-se e prepare a Central para baixar o mapa neste aparelho.');
     }
-    const quadras = rotular(dados.quarteiroes, p => p.id_quart && ('Quarteirão ' + p.id_quart
+    quadras = rotular(dados.quarteiroes, p => p.id_quart && ('Quarteirão ' + p.id_quart
       + (p.Localidade_nome ? ' · ' + p.Localidade_nome : '')), '#47766b', 'quarteiroes');
-    const ruas = rotular(dados.ruas, p => p.nome || p.Nome || p.NOME || p.logradouro || p.name, '#8a98a3', 'ruas');
+    ruas = rotular(dados.ruas, p => p.nome || p.Nome || p.NOME || p.logradouro || p.name, '#8a98a3', 'ruas');
     for (const {id, nome} of dados.diarios.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', {numeric: true}))) {
       $('diario').add(new Option(nome, id));
     }
     if (quadras.getBounds().isValid()) mapa.fitBounds(quadras.getBounds(), {animate: false});
     atualizarPontos();
     etiquetas(ruas, quadras);
+    if (dados.offline) {
+      const pacote = await window.CampoOffline.pacote(owner);
+      if (pacote?.base_openfreemap) {
+        $('base').value = 'openfreemap-offline';
+        await selecionarBase();
+      }
+    }
+    atualizarCamadas();
   }
 
   abrir().catch(error => {

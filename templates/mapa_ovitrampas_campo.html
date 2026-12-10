@@ -13,7 +13,6 @@
 <link rel="modulepreload" href="/static/vendor/maplibre/maplibre-gl.mjs?v={{ APP_VERSION }}">
 <link rel="modulepreload" href="/static/vendor/maplibre/leaflet-maplibre-gl.mjs?v={{ APP_VERSION }}">
 <link rel="prefetch" href="/static/vendor/maplibre/maplibre-gl-worker.mjs?v={{ APP_VERSION }}">
-<link rel="prefetch" href="/static/js/campo_rota_ovitrampas.js?v={{ APP_VERSION }}">
 <script type="importmap" nonce="{{ csp_nonce() }}">{"imports": {
   "leaflet": "/static/js/geovsatt_leaflet.mjs?v={{ APP_VERSION }}",
   "maplibre-gl": "/static/vendor/maplibre/maplibre-gl.mjs?v={{ APP_VERSION }}",
@@ -26,8 +25,10 @@
     <h1>Mapa de ovitrampas</h1>
     <a class="btn btn-outline" href="{{ url_for('formularios_kobo.campo_offline') }}">Voltar à Central</a>
   </header>
-  <details class="campo-painel campo-mapa-menu" id="campo-mapa-menu">
-    <summary>Filtros e ferramentas</summary>
+  <p id="campo-mapa-status" class="campo-mapa-resumo" role="status">Carregando o mapa…</p>
+  <div class="campo-mapa-palco">
+  <details class="campo-mapa-menu" id="campo-mapa-menu">
+    <summary><span aria-hidden="true">☰</span> Filtros e ferramentas</summary>
     <div class="campo-mapa-barra">
       <label>Diário <select id="campo-mapa-diario"><option value="">Todos</option></select></label>
       <label>Mapa-base <select id="campo-mapa-base">
@@ -36,16 +37,14 @@
         <option value="openfreemap-offline">OpenFreeMap · área baixada</option>
         <option value="esri">Satélite Esri · online</option>
       </select></label>
-      <button class="btn btn-outline" id="campo-mapa-gps" type="button" aria-pressed="false">Minha localização</button>
-      <button class="btn btn-outline" id="campo-mapa-baixar" type="button">Baixar área do OpenFreeMap</button>
-      <button class="btn btn-outline" id="campo-mapa-rota" type="button" aria-pressed="false" disabled>Mostrar rota do diário</button>
+      <label class="campo-mapa-opcao"><input type="checkbox" id="campo-mapa-etiquetas" checked> Números dos quarteirões</label>
     </div>
     <p id="campo-mapa-download-status" role="status"></p>
-    <p id="campo-mapa-rota-status" role="status"></p>
     <p class="campo-mapa-ajuda">Pressione o mapa para copiar as coordenadas de um ponto.</p>
   </details>
-  <p id="campo-mapa-status" role="status">Carregando o mapa…</p>
   <div id="campo-mapa-area" aria-label="Mapa municipal de ruas, quarteirões e ovitrampas"></div>
+    <button class="btn btn-outline campo-mapa-localizar" id="campo-mapa-gps" type="button" aria-pressed="false">Minha localização</button>
+  </div>
   <p id="campo-mapa-retorno" role="status" hidden></p>
   <div class="campo-mapa-ponto" id="campo-mapa-ponto" hidden>
     <label>Latitude, longitude <input id="campo-mapa-valor" readonly></label>

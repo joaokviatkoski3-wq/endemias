@@ -4,6 +4,11 @@ from app_core.version import APP_VERSION
 
 
 RELEASES = {
+    "2.49.1": {
+        "areas": ("endemias",),
+        "titulo": "Mapa de ovitrampas em campo",
+        "mudancas": ["O OpenFreeMap acompanha a preparação offline. Os pontos exibem os números das ovitrampas."],
+    },
     "2.49.0": {
         "areas": ("endemias",),
         "titulo": "Bases do mapa de ovitrampas",

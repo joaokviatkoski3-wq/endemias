@@ -85,14 +85,14 @@ def planejar(recorte, max_zoom):
     return chaves
 
 
-def _estilo_e_recursos(recorte):
+def _estilo_e_recursos(recorte, zoom=ZOOM_FINAL):
     estilo = json.loads(_recurso("/styles/positron"))
     origem = estilo["sources"][FONTE]
     meta = json.loads(_recurso(_caminho_remoto(origem["url"], _CAMINHO_TILEJSON)))
     modelo = _caminho_remoto(meta["tiles"][0], _MODELO_DOS_MOSAICOS)
     if meta.get("scheme") not in (None, "xyz") or not ZOOM_INICIAL <= int(meta["maxzoom"]) <= 22:
         raise ValueError("O esquema de mosaicos do OpenFreeMap mudou.")
-    zoom_max = min(ZOOM_FINAL, int(meta["maxzoom"]))
+    zoom_max = min(zoom, int(meta["maxzoom"]))
     tiles = planejar(recorte, zoom_max)
 
     sprite = _caminho_remoto(estilo["sprite"], _CAMINHO_SPRITE)
@@ -123,13 +123,13 @@ def _estilo_e_recursos(recorte):
     return local, arquivos, len(tiles)
 
 
-def transmitir(recorte, limite):
+def transmitir(recorte, limite, *, zoom=ZOOM_FINAL):
     """Cada linha é independente, com confirmação final após todos os recursos."""
     serializar = lambda dados: json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
     try:
         # Envia os cabeçalhos enquanto o leitor monta o plano no fornecedor.
         yield serializar({"preparando": True})
-        estilo, arquivos, total_mosaicos = _estilo_e_recursos(recorte)
+        estilo, arquivos, total_mosaicos = _estilo_e_recursos(recorte, zoom)
         inicio = serializar({"estilo": estilo, "recorte": recorte, "total": len(arquivos), "mosaicos": total_mosaicos})
         saldo = min(limite, MAX_BYTES) - len(inicio)
         if saldo < 0:

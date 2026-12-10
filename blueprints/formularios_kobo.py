@@ -174,20 +174,27 @@ def mapa_ovitrampas_base_offline():
     if not mapa_ovitrampas_campo.permitido(user()):
         return jsonify({'erro': 'Mapa indisponível para esta conta.'}), 403
     request.max_content_length = 2048
-    dados = request.get_json(silent=True) or {}
-    recorte = dados.get('recorte')
+    dados = request.get_json(silent=True)
+    recorte = dados.get('recorte') if isinstance(dados, dict) else None
     if (not isinstance(recorte, list) or len(recorte) != 4
             or any(type(v) not in (int, float) or not math.isfinite(v) for v in recorte)):
         return jsonify({'erro': 'Confira a área selecionada.'}), 400
     oeste, sul, leste, norte = recorte
     if not (-180 <= oeste < leste <= 180 and -85 <= sul < norte <= 85):
         return jsonify({'erro': 'Confira a área selecionada.'}), 400
+    zoom = geovsatt_openfreemap.ZOOM_FINAL
     try:
-        geovsatt_openfreemap.planejar(recorte, geovsatt_openfreemap.ZOOM_FINAL)
+        if dados.get('automatico') is True:
+            zoom = geovsatt_openfreemap.ZOOM_INICIAL
+            for nivel in range(zoom + 1, geovsatt_openfreemap.ZOOM_FINAL + 1):
+                if len(geovsatt_openfreemap.planejar(recorte, nivel)) > 120:
+                    break
+                zoom = nivel
+        geovsatt_openfreemap.planejar(recorte, zoom)
     except ValueError as exc:
         return jsonify({'erro': str(exc)}), 400
     return current_app.response_class(
-        stream_with_context(geovsatt_openfreemap.transmitir(recorte, geovsatt_openfreemap.MAX_BYTES)),
+        stream_with_context(geovsatt_openfreemap.transmitir(recorte, geovsatt_openfreemap.MAX_BYTES, zoom=zoom)),
         mimetype='application/x-ndjson')
 
 
