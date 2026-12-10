@@ -237,6 +237,28 @@ class OvitrampasLaboratorioTests(unittest.TestCase):
         conn.commit()
         conn.close()
 
+    def test_localidades_vazias_usam_nome_do_grupo_sem_antecipar_eventos(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = str(Path(tmpdir) / 'grupos.db')
+            self._banco(path)
+            conn = db_core.connect(path)
+            conn.execute("UPDATE ovitrampas_calendario_grupos SET localidades=NULL WHERE nome='Cachoeira / Roma'")
+            grupo = conn.execute("SELECT id_grupo FROM ovitrampas_calendario_grupos WHERE nome='Cachoeira / Roma'").fetchone()[0]
+            conn.execute(
+                """INSERT INTO ovitrampas_calendario_eventos
+                   (data,movimento,id_grupo,ciclo,criado_em)
+                   VALUES ('2026-07-27','retirada',?,'9','2026-07-20')""",
+                (grupo,),
+            )
+            conn.commit()
+            conn.close()
+
+            pendentes = laboratorio_core.listar_para_laboratorista(path, hoje='2026-07-24')
+            self.assertEqual([(r['diario_nome'], r['data_movimento']) for r in pendentes['registros']],
+                             [('Roma 1', '2026-07-24')])
+            self.assertEqual(laboratorio_core.gerar_lotes_pendentes(path, hoje='2026-07-24'), 0)
+            self.assertEqual(laboratorio_core.listar_para_laboratorista(path, hoje='2026-07-27')['total'], 2)
+
     def test_lote_concluido_nao_recebe_nova_armadilha_nem_e_excluido_com_evento(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = str(Path(tmpdir) / 'historico.db')

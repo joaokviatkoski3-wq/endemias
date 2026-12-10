@@ -44,7 +44,7 @@ def gerar_lotes_pendentes(db_path, hoje=None):
         _ensure_schema_conn(conn)
         eventos = conn.execute(
             """SELECT e.id_evento, e.data, e.movimento, e.ciclo,
-                      g.localidades AS grupo_localidades
+                      g.localidades AS grupo_localidades, g.nome AS grupo_nome
                  FROM ovitrampas_calendario_eventos e
                  JOIN ovitrampas_calendario_grupos g ON g.id_grupo=e.id_grupo
                 WHERE e.movimento IN ('troca','retirada')
@@ -57,6 +57,8 @@ def gerar_lotes_pendentes(db_path, hoje=None):
         criados = 0
         for evento in eventos:
             localidades = _localidades(evento["grupo_localidades"])
+            if not localidades:
+                localidades = _localidades(evento["grupo_nome"])
             for diario in diarios:
                 if not localidades.intersection(diario["localidades"]):
                     continue
