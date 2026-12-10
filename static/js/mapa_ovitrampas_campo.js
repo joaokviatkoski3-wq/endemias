@@ -59,9 +59,17 @@
           gl.jumpTo({center: [centro.lng, centro.lat], zoom: mapa.getZoom() - 1,
             bearing: -mapa.getBearing()});
         };
+        let quadro = null;
+        const agendarSincronizacao = () => {
+          if (quadro !== null) return;
+          quadro = requestAnimationFrame(() => {
+            quadro = null;
+            sincronizar();
+          });
+        };
         nova._transformGL = sincronizar;
         nova.getEvents = () => ({
-          move: sincronizar, zoom: sincronizar, rotate: sincronizar,
+          move: agendarSincronizacao, zoom: agendarSincronizacao, rotate: agendarSincronizacao,
           resize: () => {
             nova._resizeContainer();
             nova.getMaplibreMap()?.resize();

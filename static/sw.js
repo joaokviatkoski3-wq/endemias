@@ -13,7 +13,7 @@ const FIELD_RG = FIELD_HOME + '/registro-geografico';
 const FIELD_OVITRAPS = FIELD_HOME + '/mapa-ovitrampas';
 const DIARY = /^\/formularios\/kobo\/[A-Z_]+$/;
 const isFieldPage = path => path === FIELD_HOME || path === FIELD_VISITS || path === FIELD_RG || path === FIELD_OVITRAPS || path === RG || DIARY.test(path);
-const TTL = 24*60*60*1000;
+const TTL = 30*24*60*60*1000;
 let pageEpoch=0,fieldEpoch=0;
 self.addEventListener('install', event => event.waitUntil(
   self.clients.matchAll({type:'window',includeUncontrolled:true}).then(clients=>{
@@ -50,6 +50,10 @@ self.addEventListener('message', event => {
     event.waitUntil(prepareField(event.data.user).then(validade=>event.ports[0].postMessage({validade}),
       ()=>event.ports[0].postMessage({erro:'Não foi possível preparar todas as páginas. Confira a conexão e tente de novo.'})));
   }
+  if(event.data?.type === 'RENOVAR_CAMPO' && event.ports[0]) {
+    event.waitUntil(renovarCampo(event.data.user).then(validade=>event.ports[0].postMessage({validade}),
+      ()=>event.ports[0].postMessage({erro:'Não foi possível renovar o acesso offline.'})));
+  }
 });
 self.addEventListener('push',event=>{
   event.waitUntil(caches.open(CACHE).then(async cache=>{
@@ -68,6 +72,21 @@ self.addEventListener('notificationclick',event=>{
 async function fieldIdentity(cache) {
   const saved=await cache.match(FIELD_IDENTITY);
   return saved ? await saved.json().catch(()=>null) : null;
+}
+async function renovarCampo(user) {
+  const epoch=fieldEpoch;
+  const response=await fetch('/api/formularios/kobo/versao-offline', {
+    credentials:'same-origin',cache:'no-store',redirect:'error'
+  });
+  if(!response.ok)throw Error('Conta indisponível');
+  const info=await response.json();
+  const cache=await caches.open(FIELD_CACHE), identity=await fieldIdentity(cache);
+  if(!identity || String(info.usuario)!==String(user) || identity.usuario!==String(user) || epoch!==fieldEpoch)
+    throw Error('Conta ou preparação indisponível');
+  const validade=Date.now()+TTL;
+  await cache.put(FIELD_IDENTITY,new Response(JSON.stringify({...identity,validade})));
+  if(epoch!==fieldEpoch){await cache.delete(FIELD_IDENTITY);throw Error('Conta mudou');}
+  return validade;
 }
 async function clearField() {
   fieldEpoch++;

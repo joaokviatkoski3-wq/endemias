@@ -51,6 +51,40 @@
     return stored?.validade>Date.now()?stored:null;
   }
   const pacoteSalvo=usuario=>operation('pacotes','readonly',s=>s.get(usuario));
+  async function renovarValidade(usuario){
+    if(blocked || !navigator.onLine)return null;
+    const atual=await pacoteSalvo(usuario);
+    if(!atual || atual.validade>Date.now()+29*24*60*60*1000)return null;
+    const worker=navigator.serviceWorker?.controller;
+    if(!worker)return null;
+    const channel=new MessageChannel();
+    const validade=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Renovação indisponível.')),15000);
+      channel.port1.onmessage=({data})=>{
+        clearTimeout(timer);channel.port1.close();
+        if(data.erro)reject(Error(data.erro));else resolve(data.validade);
+      };
+      worker.postMessage({type:'RENOVAR_CAMPO',user:usuario},[channel.port2]);
+    });
+    if(blocked)return null;
+    const base=await database();
+    await new Promise((resolve,reject)=>{
+      const tx=base.transaction(['pacotes','rg_consulta'],'readwrite');
+      const pacotes=tx.objectStore('pacotes'), consulta=tx.objectStore('rg_consulta');
+      const pedido=pacotes.get(usuario);
+      pedido.onsuccess=()=>{
+        if(pedido.result)pacotes.put({...pedido.result,validade});
+      };
+      const cursor=consulta.openCursor(IDBKeyRange.bound([usuario,0],[usuario,Number.MAX_SAFE_INTEGER]));
+      cursor.onsuccess=()=>{
+        const item=cursor.result;
+        if(item){item.update({...item.value,validade});item.continue();}
+      };
+      tx.oncomplete=resolve;
+      tx.onerror=tx.onabort=()=>reject(tx.error||Error('Falha ao renovar acesso offline.'));
+    });
+    return pacoteSalvo(usuario);
+  }
   async function rgConsulta(usuario,id=0){
     if(blocked)return null;
     const registro=await operation('rg_consulta','readonly',store=>store.get([usuario,id]));
@@ -183,7 +217,7 @@
           const versao=encodeURIComponent(document.documentElement.dataset.versao);
           const {lerBaseVetorial}=await import('/static/js/geovsatt_dados_offline.mjs?v='+versao);
           data.base_openfreemap=await lerBaseVetorial(resposta.body,50000000,(atual,total)=>{
-            progresso('Baixando OpenFreeMap · '+atual+' de '+total);
+            progresso('Baixando mapa offline · '+atual+' de '+total+' arquivos');
           });
         }catch{
           data.aviso_openfreemap='O OpenFreeMap não foi renovado. Tente preparar novamente com internet.';
@@ -293,6 +327,7 @@
   }
   const installButton=document.getElementById('campo-offline-instalar');
   const updateButton=document.getElementById('campo-offline-ver-atualizacao');
+  const updateIndicator=document.getElementById('campo-atualizacao-indicador');
   const updateDialog=document.getElementById('campo-offline-atualizacao');
   const abrirInstalacao=()=>{
     if(location.hash==='#campo-dispositivo')document.getElementById('campo-dispositivo').open=true;
@@ -380,11 +415,14 @@
     try{
       const current=await pacoteSalvo(usuario);
       if(!current)return;
+      const renovado=await renovarValidade(usuario).catch(()=>null);
+      if(renovado)ready(renovado);
       const desde=current.release?.versao||'';
       const latest=await json('/api/formularios/kobo/versao-offline?controle_popup=1&desde='+encodeURIComponent(desde));
       if(latest.usuario!==usuario||blocked||running)return;
       const available=latest.versao!==current.release?.versao;
       updateButton.hidden=!available;
+      updateIndicator.hidden=!available;
       if(!latest.popup_ativo){
         if(updateDialog?.open)updateDialog.close();
         updateButton.onclick=download;
@@ -420,6 +458,7 @@
       : 'Preparando a Central de campo e os diários…';
     const current=await prepare(usuario, mensagem=>{notice.textContent=mensagem;});
     updateButton.hidden=true;
+    updateIndicator.hidden=true;
     ready(current);
     if(document.documentElement.dataset.versao!==current.release.versao)location.reload();
   });
@@ -434,7 +473,7 @@
   });
   window.addEventListener('campo-bloqueado',()=>{
     if(updateDialog?.open)updateDialog.close();
-    updateButton.hidden=true;homeList.replaceChildren();atualizarContagem(0);notice.textContent='Entre novamente na sua conta da Central de campo.';
+    updateButton.hidden=true;updateIndicator.hidden=true;homeList.replaceChildren();atualizarContagem(0);notice.textContent='Entre novamente na sua conta da Central de campo.';
   });
   window.addEventListener('online',()=>{refresh().catch(e=>{notice.textContent=e.message;});checkUpdate();});
   window.addEventListener('offline',()=>refresh().catch(e=>{notice.textContent=e.message;}));
