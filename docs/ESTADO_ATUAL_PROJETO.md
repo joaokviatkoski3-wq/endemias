@@ -3,15 +3,15 @@
 Atualizado em 10/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
-## Preparado para publicação
+## Produção confirmada
 
-- **2.49.2** exibe o mapa de ovitrampas em tela inteira com controles
+- **2.49.2**, release `20bd66f`, ativa desde 10/12/2026, exibe o mapa de ovitrampas em tela inteira com controles
   sobrepostos e pontos menores. A câmera do OpenFreeMap acompanha o
   mapa e a base abre por padrão quando disponível. O sinalizador
   `POPUPS_ATIVOS` em `app_core/release_notes.py` pausa os avisos de versão.
   A atualização manual da Central segue disponível em Instalação e uso offline.
-
-## Produção confirmada
+  A ativação preservou 121 tabelas, dispensou migração e restabeleceu o Kobo.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-mapa-campo2492-resultado.json`.
 
 - **2.49.1**, release `0158eb7`, ativa desde 10/12/2026, atualiza o mapa de ovitrampas. A preparação offline inclui
   o OpenFreeMap do município e mantém a preparação da Central se o
