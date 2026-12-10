@@ -6,6 +6,7 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.51.0": ["O mapa de ovitrampas oferece Protomaps offline e ruas Esri online."],
     "2.50.0": ["A Central renova o acesso offline por 30 dias e indica atualizações disponíveis."],
     "2.49.3": ["A pausa dos avisos de versão também vale para instalações antigas da Central de campo."],
     "2.49.2": ["O mapa de ovitrampas abre em tela inteira com o OpenFreeMap alinhado às feições."],

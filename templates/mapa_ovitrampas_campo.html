@@ -13,6 +13,16 @@
 <link rel="modulepreload" href="/static/vendor/maplibre/maplibre-gl.mjs?v={{ APP_VERSION }}">
 <link rel="modulepreload" href="/static/vendor/maplibre/leaflet-maplibre-gl.mjs?v={{ APP_VERSION }}">
 <link rel="prefetch" href="/static/vendor/maplibre/maplibre-gl-worker.mjs?v={{ APP_VERSION }}">
+<link rel="prefetch" href="/static/vendor/protomaps/almirante.pmtiles?v={{ APP_VERSION }}">
+<link rel="modulepreload" href="/static/vendor/protomaps/protomaps.mjs?v={{ APP_VERSION }}">
+{% for fonte in ['Noto Sans Regular', 'Noto Sans Medium', 'Noto Sans Italic'] %}
+{% for faixa in ['0-255', '256-511', '8192-8447'] %}
+<link rel="prefetch" href="/static/vendor/protomaps/fonts/{{ fonte | urlencode }}/{{ faixa }}.pbf">
+{% endfor %}
+{% endfor %}
+{% for sufixo in ['.json', '.png', '@2x.json', '@2x.png'] %}
+<link rel="prefetch" href="/static/vendor/protomaps/light{{ sufixo }}">
+{% endfor %}
 <script type="importmap" nonce="{{ csp_nonce() }}">{"imports": {
   "leaflet": "/static/js/geovsatt_leaflet.mjs?v={{ APP_VERSION }}",
   "maplibre-gl": "/static/vendor/maplibre/maplibre-gl.mjs?v={{ APP_VERSION }}",
@@ -35,7 +45,9 @@
         <option value="municipal">Municipal</option>
         <option value="openfreemap">OpenFreeMap</option>
         <option value="openfreemap-offline">OpenFreeMap · área baixada</option>
+        <option value="protomaps">Protomaps · área baixada</option>
         <option value="esri">Satélite Esri · online</option>
+        <option value="esri-ruas">Ruas Esri · online</option>
       </select></label>
       <label class="campo-mapa-opcao"><input type="checkbox" id="campo-mapa-etiquetas" checked> Números dos quarteirões</label>
     </div>

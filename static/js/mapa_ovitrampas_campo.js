@@ -30,6 +30,9 @@
   const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 22, maxNativeZoom: 19, attribution: 'Imagens © Esri e colaboradores',
   });
+  const ruasEsri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 22, maxNativeZoom: 19, attribution: 'Mapa © Esri e colaboradores',
+  });
 
   async function selecionarBase() {
     const pedido = ++sequenciaBase;
@@ -40,15 +43,20 @@
       if (escolha === 'esri') {
         if (!navigator.onLine) throw Error('Conecte-se para usar a imagem de satélite.');
         nova = satelite;
-      } else if (escolha === 'openfreemap' || escolha === 'openfreemap-offline') {
-        const {criarBaseVetorial, criarBaseVetorialOffline} = await import('/static/js/geovsatt_vetorial.mjs?v=' + versao);
+      } else if (escolha === 'esri-ruas') {
+        if (!navigator.onLine) throw Error('Conecte-se para usar o mapa de ruas Esri.');
+        nova = ruasEsri;
+      } else if (escolha === 'openfreemap' || escolha === 'openfreemap-offline' || escolha === 'protomaps') {
+        const {criarBaseVetorial, criarBaseVetorialOffline, criarProtomaps} = await import('/static/js/geovsatt_vetorial.mjs?v=' + versao);
         const pacote = await window.CampoOffline.pacote(owner);
         if (pedido !== sequenciaBase || bloqueado) return;
         const usarCopia = escolha === 'openfreemap-offline' || !navigator.onLine;
-        if (usarCopia && !pacote?.base_openfreemap) {
+        if (escolha !== 'protomaps' && usarCopia && !pacote?.base_openfreemap) {
           throw Error('Prepare a Central com internet para baixar o OpenFreeMap.');
         }
-        nova = usarCopia ? criarBaseVetorialOffline(mapa, pacote.base_openfreemap) : criarBaseVetorial(mapa);
+        nova = escolha === 'protomaps' ? await criarProtomaps(mapa) :
+          usarCopia ? criarBaseVetorialOffline(mapa, pacote.base_openfreemap) : criarBaseVetorial(mapa);
+        if (pedido !== sequenciaBase || bloqueado) return;
         nova.options.pane = 'base-vetorial-campo';
         nova.options.padding = 0;
         // A camada usa a mesma câmera que as feições do Leaflet em cada movimento.
@@ -81,7 +89,8 @@
           integrar.call(this, map);
           L.DomUtil.setPosition(this.getContainer(), L.point(0, 0));
         };
-        if (usarCopia) $('download-status').textContent = 'Exibindo a área baixada do OpenFreeMap.';
+        if (escolha === 'protomaps') $('download-status').textContent = 'Exibindo a área baixada do Protomaps.';
+        else if (usarCopia) $('download-status').textContent = 'Exibindo a área baixada do OpenFreeMap.';
       }
       if (baseAtiva) mapa.removeLayer(baseAtiva);
       baseAtiva = nova;
@@ -99,7 +108,7 @@
   function atualizarCamadas() {
     if (!rotulos || bloqueado) return;
     const base = $('base').value;
-    const mostrarRuas = !base.startsWith('openfreemap');
+    const mostrarRuas = !base.startsWith('openfreemap') && base !== 'esri-ruas' && base !== 'protomaps';
     if (mostrarRuas) ruas.addTo(mapa);
     else ruas.remove();
     rotulos.mostrarGrupo('ruas', mostrarRuas);

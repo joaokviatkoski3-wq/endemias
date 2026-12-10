@@ -56,6 +56,38 @@ export function criarBaseVetorialOffline(map, copia) {
   return criarCamadaVetorial(map, {style: copia.estilo, attributionControl: {customAttribution: creditos}});
 }
 
+export async function criarProtomaps(map) {
+  const {PMTiles, layers, namedFlavor} = await import(`/static/vendor/protomaps/protomaps.mjs?v=${versao}`);
+  const resposta = await fetch(`/static/vendor/protomaps/almirante.pmtiles?v=${versao}`);
+  if (!resposta.ok) throw Error('Prepare a Central com internet para baixar o Protomaps.');
+  const arquivo = await resposta.blob();
+  const fonte = {
+    getKey: () => 'protomaps-almirante-20261209',
+    getBytes: async (offset, length) => ({data: await arquivo.slice(offset, offset + length).arrayBuffer()}),
+  };
+  const pmtiles = new PMTiles(fonte);
+  await pmtiles.getHeader();
+  addProtocol('geovsatt-protomaps', async ({url}) => {
+    const partes = new URL(url);
+    const [z, x, y] = (partes.hostname + partes.pathname).split('/').map(Number);
+    const tile = await pmtiles.getZxy(z, x, y);
+    return {data: tile?.data || new ArrayBuffer(0)};
+  });
+  return criarCamadaVetorial(map, {
+    style: {
+      version: 8,
+      glyphs: location.origin + '/static/vendor/protomaps/fonts/{fontstack}/{range}.pbf',
+      sprite: location.origin + '/static/vendor/protomaps/light',
+      sources: {protomaps: {
+        type: 'vector', tiles: ['geovsatt-protomaps://{z}/{x}/{y}'],
+        minzoom: 0, maxzoom: 14, bounds: [-49.5, -25.5, -49.15, -25.15],
+        attribution: 'Protomaps · © OpenStreetMap',
+      }},
+      layers: layers('protomaps', namedFlavor('light'), {lang: 'pt'}),
+    },
+  });
+}
+
 export function criarMapaCalor(map, dados, {raio, intensidade, opacidade}) {
   return criarCamadaVetorial(map, {
     pane: 'heatmap',

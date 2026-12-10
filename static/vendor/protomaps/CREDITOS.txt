@@ -1,0 +1,7 @@
+Protomaps Basemap v4.15.2, recorte gerado de 2026-12-09.
+Dados cartográficos © contribuidores do OpenStreetMap, sob ODbL.
+https://www.openstreetmap.org/copyright
+https://docs.protomaps.com/basemaps/downloads
+
+O arquivo protomaps.mjs reúne pmtiles 4.5.0 e @protomaps/basemaps 5.7.2.
+Os glifos Noto Sans e os sprites foram obtidos de protomaps/basemaps-assets.
