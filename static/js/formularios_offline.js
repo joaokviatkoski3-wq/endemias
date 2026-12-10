@@ -381,10 +381,16 @@
       const current=await pacoteSalvo(usuario);
       if(!current)return;
       const desde=current.release?.versao||'';
-      const latest=await json('/api/formularios/kobo/versao-offline?desde='+encodeURIComponent(desde));
+      const latest=await json('/api/formularios/kobo/versao-offline?controle_popup=1&desde='+encodeURIComponent(desde));
       if(latest.usuario!==usuario||blocked||running)return;
       const available=latest.versao!==current.release?.versao;
       updateButton.hidden=!available;
+      if(!latest.popup_ativo){
+        if(updateDialog?.open)updateDialog.close();
+        updateButton.onclick=download;
+        return;
+      }
+      updateButton.onclick=openUpdate;
       if(!available||!updateDialog)return;
       document.getElementById('campo-offline-atualizacao-versao').textContent='Versão '+latest.versao;
       const changes=latest.atualizacoes??[{versao:latest.versao,mudancas:latest.mudancas}];
@@ -419,7 +425,8 @@
   });
   document.getElementById('campo-offline-preparar').onclick=download;
   if(updateDialog) document.getElementById('campo-offline-atualizar').onclick=download;
-  updateButton.onclick=()=>updateDialog ? updateDialog.showModal() : download();
+  const openUpdate=()=>updateDialog ? updateDialog.showModal() : download();
+  updateButton.onclick=openUpdate;
   document.getElementById('campo-offline-sincronizar').onclick=()=>run(async()=>{
     notice.textContent='Enviando a fila para revisão…';
     const {sent,errors}=await sync(usuario);

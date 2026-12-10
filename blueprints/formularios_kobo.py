@@ -8,7 +8,7 @@ from app_core import auth,blueprint_helpers as bh,formularios as forms,formulari
 from app_core import audit,db,permissoes,setores,campo_protocolo,formulario_campo,formulario_fluxo,formulario_piloto
 from app_core.formulario_revisao import versao as etag
 from app_core import ajuda, campo_push, campo_release, mapa_ovitrampas_campo, minhas_visitas, rg_consulta_campo
-from app_core import geovsatt_openfreemap
+from app_core import geovsatt_openfreemap, release_notes
 
 bp=Blueprint('formularios_kobo',__name__)
 
@@ -261,10 +261,16 @@ def pacote_offline():
 def versao_offline():
     if not formulario_piloto.habilitado(user()):
         return jsonify({'erro': 'Uso offline indisponível para esta conta.'}), 403
-    info=campo_release.atual()
-    if 'desde' in request.args:
-        info['atualizacoes']=campo_release.historico(request.args['desde'])
-    return jsonify({'usuario':user()['id_usuario'], **info})
+    usuario = user()['id_usuario']
+    desde = request.args.get('desde')
+    popup_ativo = release_notes.POPUPS_ATIVOS
+    if desde is not None and not popup_ativo and request.args.get('controle_popup') != '1':
+        # Cópias antigas abrem o modal ao detectar uma diferença de versão.
+        return jsonify(usuario=usuario, **({'versao': desde} if desde else {}))
+    info = campo_release.atual()
+    if desde is not None and popup_ativo:
+        info['atualizacoes'] = campo_release.historico(desde)
+    return jsonify(usuario=usuario, popup_ativo=popup_ativo, **info)
 
 
 @bp.get('/api/formularios/kobo/<tipo>/catalogos')

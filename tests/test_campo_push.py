@@ -10,7 +10,7 @@ from Cryptodome.Hash import SHA256
 from Cryptodome.PublicKey import ECC
 from Cryptodome.Signature import DSS
 
-from app_core import campo_push, campo_release, db, sessoes
+from app_core import campo_push, campo_release, db, release_notes, sessoes
 
 
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/token-sintetico-com-20-caracteres"
@@ -86,10 +86,25 @@ class CampoPushTests(unittest.TestCase):
 
     def test_atualizacao_reune_so_os_resumos_das_versoes_puladas(self):
         cliente = self.f.client("endemias")
-        with patch.object(campo_release, "APP_VERSION", "2.14.2"):
+        with patch.object(campo_release, "APP_VERSION", "2.14.2"), patch.object(
+            release_notes, "POPUPS_ATIVOS", True
+        ):
             resposta = cliente.get("/api/formularios/kobo/versao-offline?desde=2.14.0")
             self.assertEqual([item["versao"] for item in resposta.json["atualizacoes"]], ["2.14.2", "2.14.1"])
             self.assertEqual(campo_release.historico("2.14.2"), [])
+
+    def test_pausa_impede_popup_instalado_e_preserva_consulta_atual(self):
+        cliente = self.f.client("endemias")
+        url = "/api/formularios/kobo/versao-offline"
+        with patch.object(release_notes, "POPUPS_ATIVOS", False):
+            legada = cliente.get(url, query_string={"desde": "2.49.1"}).json
+            self.assertEqual(legada["versao"], "2.49.1")
+            self.assertNotIn("versao", cliente.get(url, query_string={"desde": ""}).json)
+            atual = cliente.get(url, query_string={"desde": "2.49.1", "controle_popup": "1"}).json
+            self.assertEqual(atual["versao"], campo_release.APP_VERSION)
+            self.assertFalse(atual["popup_ativo"])
+            self.assertNotIn("atualizacoes", atual)
+            self.assertEqual(cliente.get(url).json["versao"], campo_release.APP_VERSION)
 
     def test_transporte_assina_sem_dados_da_coleta_e_restringe_destino(self):
         hdr = campo_push._cabecalhos(self.key, self.subject, 1000)
