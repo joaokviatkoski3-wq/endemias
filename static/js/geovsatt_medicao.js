@@ -101,7 +101,9 @@
         }
         const detalhes = [`RG em ${formatar(dados.quarteiroes_com_cadastro)} de ${formatar(total)} quarteirões do recorte.`];
         if (pessoas != null) {
-          detalhes.push(`${formatar(dados.residencias_equivalentes)} residências equivalentes × ${formatar(dados.media_pessoas_por_residencia)} pessoas por residência (${dados.fonte_populacao.replace(/^Fonte:\s*/i, '')}).`);
+          detalhes.push(`${formatar(dados.residencias_equivalentes)} residências consideradas. A estimativa usa ${formatar(dados.media_pessoas_por_residencia)} pessoas por residência e os moradores informados dos condomínios vinculados (${dados.fonte_populacao.replace(/^Fonte:\s*/i, '')}).`);
+          if (dados.obras_sem_vinculo_rg) detalhes.push(`${formatar(dados.obras_sem_vinculo_rg)} obra(s) no município ainda não têm vínculo confirmado com o RG.`);
+          if (dados.condominios_revisao) detalhes.push(`${formatar(dados.condominios_revisao)} vínculo(s) no recorte requer(em) conferência da ocupação.`);
           if (dados.quarteiroes_parciais) detalhes.push('Quarteirões cortados pelo contorno são ponderados pela proporção da área incluída.');
         }
         cobertura.textContent = detalhes.join(' ');

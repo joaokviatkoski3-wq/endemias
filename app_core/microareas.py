@@ -184,7 +184,8 @@ def _montar_relatorio(dados, resumo_rg, ids=None, incluir_condominios=True):
             })
         for parte in r["partes"]:
             rg = parte["rg"]
-            pop_com = round(rg["residencias_reais"] * rg_core.MEDIA_PESSOAS_POR_RESIDENCIA) if rg else None
+            pop_com = round(rg.get("populacao_estimativa_exata",
+                            rg["residencias_reais"] * rg_core.MEDIA_PESSOAS_POR_RESIDENCIA)) if rg else None
             pop_sem = round(rg["residencias_sem_condominio"] * rg_core.MEDIA_PESSOAS_POR_RESIDENCIA) if rg else None
             detalhes.append({
                 "quarteirao": parte["quarteirao"], "logradouro": parte["logradouro"],

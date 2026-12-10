@@ -1253,7 +1253,9 @@ async function rgCarregar(){
   rgEl('rg-kpi-imoveis').textContent = rgFmt(t.imoveis);
   rgEl('rg-kpi-reais').textContent = rgFmt(t.imoveis_reais);
   rgEl('rg-kpi-populacao').textContent = rgFmt(t.populacao_aproximada);
-  rgEl('rg-fonte-populacao').textContent = t.fonte_populacao || 'Fonte: IBGE Censo 2022';
+  rgEl('rg-fonte-populacao').textContent = (t.fonte_populacao || 'Fonte: IBGE Censo 2022')
+    + (t.obras_sem_vinculo_rg ? ` · ${t.obras_sem_vinculo_rg} obra(s) sem vínculo confirmado com o RG no município.` : '')
+    + (t.condominios_revisao ? ` · ${t.condominios_revisao} vínculo(s) requer(em) conferência da ocupação.` : '');
   rgEl('rg-kpi-quarteiroes').textContent = rgFmt(t.quarteiroes);
   rgEl('rg-kpi-atualizados').textContent = rgFmt(t.atualizados);
   rgEl('rg-kpi-pe-tb').textContent = `${rgFmt(t.pe)} / ${rgFmt(t.tb)}`;

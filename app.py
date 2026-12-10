@@ -39,6 +39,7 @@ from blueprints.boletim_mensal import bp as boletim_mensal_bp
 from blueprints.consultas import bp as consultas_bp
 from blueprints.conta_ovos_sispncd import bp as conta_ovos_sispncd_bp
 from blueprints.controle_pessoal import bp as controle_pessoal_bp
+from blueprints.condominios import bp as condominios_bp
 from blueprints.esporotricose import bp as esporotricose_bp
 from blueprints.exportacoes import bp as exportacoes_bp
 from blueprints.formularios import bp as formularios_bp
@@ -173,6 +174,7 @@ def _register_blueprints(flask_app):
     flask_app.register_blueprint(boletim_mensal_bp)
     flask_app.register_blueprint(conta_ovos_sispncd_bp)
     flask_app.register_blueprint(controle_pessoal_bp)
+    flask_app.register_blueprint(condominios_bp)
     flask_app.register_blueprint(consultas_bp)
     flask_app.register_blueprint(esporotricose_bp)
     flask_app.register_blueprint(exportacoes_bp)

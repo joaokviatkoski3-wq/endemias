@@ -52,13 +52,14 @@ class CondominiosCadastroTests(unittest.TestCase):
         features = condominios.camada(self.path)["features"]
         self.assertEqual(len(features), 1)
         self.assertEqual(features[0]["geometry"]["coordinates"], [-49.3, -25.3])
-        self.assertEqual(features[0]["properties"]["situacao"], "desconhecida")
+        self.assertEqual(features[0]["properties"]["situacao"], "A conferir")
 
     def test_cadastro_manual_e_edicao_validam_coordenadas(self):
         ident = condominios.salvar(self.path, {"nome": "Teste", "situacao": "obra",
                                   "latitude": "-25.3", "longitude": "-49.3"}, 1)
+        versao = db.scalar(self.path, "SELECT atualizado_em FROM condominios WHERE id_condominio=?", (ident,))
         condominios.salvar(self.path, {"nome": "Teste atualizado", "situacao": "operacao",
-                                      "unidades_ocupadas": "5"}, 1, ident)
+                                      "unidades_ocupadas": "5"}, 1, ident, versao)
         item = db.query_one(self.path, "SELECT * FROM condominios WHERE id_condominio=?", (ident,))
         self.assertEqual(item["unidades_ocupadas"], 5)
         self.assertEqual(item["situacao"], "operacao")
@@ -73,7 +74,7 @@ class CondominiosCadastroTests(unittest.TestCase):
         primeiro = condominios.salvar(self.path, {"nome": "Primeiro"}, 1)
         segundo = condominios.salvar(self.path, {"nome": "Segundo"}, 1)
         condominios.vincular_rg(self.path, primeiro, 1, unidades_ocupadas=3)
-        with self.assertRaises(sqlite3.IntegrityError):
+        with self.assertRaisesRegex(ValueError, "outro condomínio"):
             condominios.vincular_rg(self.path, segundo, 1)
 
 

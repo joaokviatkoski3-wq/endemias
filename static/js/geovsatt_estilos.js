@@ -30,6 +30,8 @@
     'suscetibilidade-inundacao': {color: '#355eb0', categories: 'Classe', colors: {Alta: '#1e4398', Media: '#3f82c9', Baixa: '#9ecbed'}},
     'suscetibilidade-movimento-massa': {color: '#af5521', categories: 'Classe', colors: {Alta: '#a93a22', Media: '#d07c21', Baixa: '#e9b652'}},
     predios_publicos: {pane: 'localities', color: '#a03d74', categories: 'tipo', label: 'nome'},
+    condominios: {pane: 'localities', color: '#5f6f76', label: 'nome', categories: 'situacao',
+      colors: {'Em obra': '#c86615', 'Em operação': '#177451', 'A conferir': '#695c99'}},
     ovitrampas: {pane: 'localities', color: '#6b5294', label: 'ovitrampa_id', categories: 'resultado',
       colors: {Positiva: '#b32e3b', Negativa: '#25866c', 'Sem contagem': '#656e73'}},
     pontos_estrategicos: {pane: 'localities', color: '#975521', label: 'nome', categories: 'tipo'},

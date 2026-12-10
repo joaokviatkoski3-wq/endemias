@@ -25,7 +25,23 @@ def trechos_rg(conn, id_localidade, quarteirao):
           AND COALESCE(i.tipo,'')<>'REF'
         GROUP BY TRIM(i.logradouro), TRIM(i.lado)
         ORDER BY TRIM(i.logradouro), TRIM(i.lado)""", (id_localidade, quarteirao)).fetchall()
-    return [db_core.serialize_row(row) for row in rows]
+    from app_core import registro_geografico as rg_core
+    ajustes = rg_core._ajustes_condominios(
+        conn, " WHERE i.id_localidade=? AND i.quarteirao=?", (id_localidade, quarteirao)
+    )
+    trechos = [db_core.serialize_row(row) for row in rows]
+    for trecho in trechos:
+        correspondentes = [ajuste for ajuste in ajustes.values()
+                           if ajuste["logradouro"] == trecho["logradouro"] and ajuste["lado"] == trecho["lado"]]
+        trecho["populacao_estimativa_exata"] = (
+            (trecho["residencias_reais"] or 0) * rg_core.MEDIA_PESSOAS_POR_RESIDENCIA
+            + sum(ajuste["populacao"] for ajuste in correspondentes)
+        )
+        trecho["residencias_sem_condominio"] += sum(
+            ajuste["sem_condominio"] for ajuste in correspondentes
+        )
+        trecho["condominios_revisao"] = sum(ajuste["revisao"] for ajuste in correspondentes)
+    return trechos
 
 
 def hash_base(geometry):

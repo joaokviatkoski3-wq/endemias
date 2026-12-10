@@ -268,6 +268,17 @@ MODULES: Tuple[AppModule, ...] = (
         endpoints=("registro_geografico", "registro_geografico.page"),
     ),
     AppModule(
+        key="condominios",
+        title="Condomínios",
+        href="/condominios",
+        endpoint="condominios.page",
+        icon="casas.svg",
+        nav_section="Gestao",
+        description="Cadastro, obras e estimativas de condomínios residenciais.",
+        tags=("Condomínios", "Obras", "Território"),
+        endpoints=("condominios", "condominios.page"),
+    ),
+    AppModule(
         key="liraa",
         title="LIRAa",
         href="/liraa",

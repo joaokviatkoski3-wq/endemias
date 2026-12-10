@@ -122,7 +122,7 @@ def permite_endpoint(endpoint):
     if setor=='endemias':
         if endpoint in {"geovsatt.pacientes_dengue", "geovsatt.imprimir_dengue"}:
             return True
-        return blueprint in {'acoes_setor','bri','boletim_mensal','conta_ovos_sispncd',
+        return blueprint in {'acoes_setor','bri','boletim_mensal','condominios','conta_ovos_sispncd',
             'consultas','exportacoes','formularios','laboratorio_lancamentos','liraa','mapa',
             'notificacoes','ovitrampas','pontos_estrategicos','recolhimentos','registro_geografico','relatorio_agente'}
     return (blueprint in {'esporotricose','amostras_animais','ambiental'}

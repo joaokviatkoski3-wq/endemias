@@ -41,6 +41,7 @@ CAMADAS = (
         "tipo": "ponto",
         "disponivel": True,
         "visivel_inicial": False,
+        "niveis_padrao": ["admin"],
     },
     {
         "id": "localidades",
@@ -202,7 +203,7 @@ DADOS_RESTRITOS_EXPORTACAO = {*vigilancia.DENGUE, vigilancia.TUBOS, visitas_core
 FILTROS_VIGILANCIA = {*vigilancia.DENGUE, *vigilancia.OVITRAMPAS, vigilancia.RECORTE_ESPO, vigilancia.TUBOS,
                       "indicadores_endemias", "visitas_ambientais", visitas_core.CODIGO}
 FONTES_TERRITORIAIS = {"localidades": "localidades-areas-dispersas", "quarteiroes": "quarteiroes-qgis"}
-SETORES_VIGILANCIA = {visitas_core.CODIGO: "endemias", "microareas-acs": "endemias", "esporotricose": "ambiental", "ovitrampas": "endemias", "pontos_estrategicos": "endemias",
+SETORES_VIGILANCIA = {visitas_core.CODIGO: "endemias", "condominios": "endemias", "microareas-acs": "endemias", "esporotricose": "ambiental", "ovitrampas": "endemias", "pontos_estrategicos": "endemias",
                      "acoes_atendimentos": "endemias", trabalhos_core.CODIGO: "endemias",
                      vigilancia.RECORTE_ESPO: "ambiental", "visitas_ambientais": "ambiental",
                      "indicadores_endemias": "endemias",
@@ -551,10 +552,11 @@ def estimar_populacao(db_path, base_dir, pontos, *, usuario, incluir_condominios
             continue
         blocos.setdefault(chave, []).append(geom if geom.is_valid else make_valid(geom))
 
-    cadastrados = rg_core.resumo_mapa(db_path, base_dir)["quarteiroes"]
-    com_cadastro = sem_cadastro = parciais = 0
+    resumo_rg = rg_core.resumo_mapa(db_path, base_dir)
+    cadastrados = resumo_rg["quarteiroes"]
+    com_cadastro = sem_cadastro = parciais = condominios_revisao = 0
     residencias = 0.0
-    campo = "residencias_reais" if incluir_condominios else "residencias_sem_condominio"
+    populacao = 0.0
     for chave, formas in blocos.items():
         if not any(recorte.intersects(forma) for forma in formas):
             continue
@@ -569,15 +571,25 @@ def estimar_populacao(db_path, base_dir, pontos, *, usuario, incluir_condominios
         com_cadastro += 1
         proporcao = min(1, area / bloco.area)
         parciais += proporcao < .999999
-        residencias += proporcao * cadastro[campo]
+        if incluir_condominios:
+            condominios_revisao += cadastro.get("condominios_revisao", 0)
+            residencias += proporcao * cadastro.get("residencias_estimativa", cadastro["residencias_reais"])
+            populacao += proporcao * cadastro.get(
+                "populacao_estimativa_exata", cadastro["residencias_reais"] * rg_core.MEDIA_PESSOAS_POR_RESIDENCIA
+            )
+        else:
+            residencias += proporcao * cadastro["residencias_sem_condominio"]
+            populacao += proporcao * cadastro["residencias_sem_condominio"] * rg_core.MEDIA_PESSOAS_POR_RESIDENCIA
 
     media = rg_core.MEDIA_PESSOAS_POR_RESIDENCIA
     return {
-        "populacao_estimada": round(residencias * media) if com_cadastro else None,
+        "populacao_estimada": round(populacao) if com_cadastro else None,
         "residencias_equivalentes": round(residencias, 2) if com_cadastro else None,
         "quarteiroes_com_cadastro": com_cadastro,
         "quarteiroes_sem_cadastro": sem_cadastro,
         "quarteiroes_parciais": parciais,
+        "obras_sem_vinculo_rg": resumo_rg.get("total", {}).get("obras_sem_vinculo_rg", 0),
+        "condominios_revisao": condominios_revisao,
         "media_pessoas_por_residencia": media,
         "fonte_populacao": rg_core.FONTE_POPULACAO,
         "origem_malha": dados["metadata"]["origem"],

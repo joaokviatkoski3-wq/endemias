@@ -1288,10 +1288,70 @@ def totais(conn, filtros=None):
     ).fetchone()
     data = db_core.serialize_row(row) if row else {}
     residencias_reais = data.get("residencias_reais") or 0
+    ajustes = _ajustes_condominios(conn, where, params)
+    data["residencias_estimativa"] = residencias_reais + sum(a["residencias"] for a in ajustes.values())
     data["media_pessoas_por_residencia"] = MEDIA_PESSOAS_POR_RESIDENCIA
-    data["populacao_aproximada"] = round(residencias_reais * MEDIA_PESSOAS_POR_RESIDENCIA)
+    data["populacao_aproximada"] = round(
+        residencias_reais * MEDIA_PESSOAS_POR_RESIDENCIA + sum(a["populacao"] for a in ajustes.values())
+    )
+    data["condominios_revisao"] = sum(a["revisao"] for a in ajustes.values())
+    data["obras_sem_vinculo_rg"] = _obras_sem_vinculo(conn)
     data["fonte_populacao"] = FONTE_POPULACAO
     return data
+
+
+def _obras_sem_vinculo(conn):
+    if not db_core.table_exists(conn, "condominios_imoveis_rg"):
+        return 0
+    return conn.execute("""SELECT COUNT(*) FROM condominios c
+        WHERE c.situacao='obra' AND NOT EXISTS
+        (SELECT 1 FROM condominios_imoveis_rg v WHERE v.id_condominio=c.id_condominio)
+    """).fetchone()[0]
+
+
+def _ajustes_condominios(conn, where="", params=()):
+    """Devolve diferenças por imóvel, aplicadas uma vez à população do RG."""
+    if not db_core.table_exists(conn, "condominios_imoveis_rg"):
+        return {}
+    from app_core.condominios_estimativa import contribuicao
+
+    rows = conn.execute(
+        """SELECT i.id_imovel, i.id_localidade, i.quarteirao, i.logradouro, i.lado, i.condominio,
+                  c.situacao, v.unidades_ocupadas, v.moradores,
+                  c.unidades_ocupadas AS total_ocupadas, c.moradores AS total_moradores,
+                  (SELECT COUNT(*) FROM condominios_imoveis_rg v2
+                    WHERE v2.id_condominio=c.id_condominio) AS vinculos
+             FROM registro_geografico_imoveis i
+             JOIN condominios_imoveis_rg v ON v.id_imovel_rg=i.id_imovel
+             JOIN condominios c ON c.id_condominio=v.id_condominio""" + where
+        + (" AND " if where else " WHERE ") + "i.tipo='R'",
+        params,
+    ).fetchall()
+    ajustes = {}
+    for row in rows:
+        if row["situacao"] not in {"obra", "operacao", "desconhecida"}:
+            continue
+        anterior = int(row["condominio"] or 0) or 1
+        unidades = row["unidades_ocupadas"]
+        moradores = row["moradores"]
+        if row["vinculos"] == 1:
+            if unidades is None:
+                unidades = row["total_ocupadas"]
+            if moradores is None:
+                moradores = row["total_moradores"]
+        item = contribuicao(anterior, situacao=row["situacao"],
+                             unidades_ocupadas=unidades, moradores=moradores)
+        estimativa = item.moradores if item.moradores is not None else item.residencias * MEDIA_PESSOAS_POR_RESIDENCIA
+        ajustes[row["id_imovel"]] = {
+            "chave": f"{row['id_localidade']}:{_quarteirao_display(row['quarteirao'])}",
+            "logradouro": (row["logradouro"] or "").strip(),
+            "lado": (row["lado"] or "").strip(),
+            "residencias": item.residencias - anterior,
+            "sem_condominio": -1 if int(row["condominio"] or 0) <= 0 else 0,
+            "populacao": estimativa - anterior * MEDIA_PESSOAS_POR_RESIDENCIA,
+            "revisao": int(item.revisao or (row["vinculos"] > 1 and unidades is None and moradores is None)),
+        }
+    return ajustes
 
 
 def acompanhamento_atualizacoes(db_path, filtros=None, base_dir=None):
@@ -1372,6 +1432,10 @@ def acompanhamento_atualizacoes(db_path, filtros=None, base_dir=None):
             """,
             params + having_params,
         ).fetchall()
+        ajustes_quarteirao = {}
+        for ajuste in _ajustes_condominios(conn).values():
+            chave = ajuste["chave"]
+            ajustes_quarteirao[chave] = ajustes_quarteirao.get(chave, 0.0) + ajuste["populacao"]
     finally:
         conn.close()
 
@@ -1405,7 +1469,10 @@ def acompanhamento_atualizacoes(db_path, filtros=None, base_dir=None):
             "atualizado_por_em": item["atualizado_por_em"] or "",
             "agentes": item["agentes"] or "",
             "imoveis_reais": item["imoveis_reais"] or 0,
-            "populacao_aproximada": round(residencias * MEDIA_PESSOAS_POR_RESIDENCIA),
+            "populacao_aproximada": round(
+                residencias * MEDIA_PESSOAS_POR_RESIDENCIA
+                + ajustes_quarteirao.get(f"{item['id_localidade']}:{_quarteirao_display(item['quarteirao'])}", 0.0)
+            ),
         })
 
     totais_status = {"atualizado": 0, "parcial": 0, "pendente": 0, "sem_cadastro": 0}
@@ -1470,6 +1537,29 @@ def resumo_mapa(db_path, base_dir=None):
                 "tipos": {},
             }
 
+        for ajuste in _ajustes_condominios(conn).values():
+            item = quarteiroes.get(ajuste["chave"])
+            if item is None:
+                continue
+            item.setdefault("residencias_estimativa", item["residencias_reais"])
+            item.setdefault("_populacao_ajuste", 0.0)
+            item.setdefault("condominios_revisao", 0)
+            item["residencias_estimativa"] += ajuste["residencias"]
+            item["residencias_sem_condominio"] += ajuste["sem_condominio"]
+            item["_populacao_ajuste"] += ajuste["populacao"]
+            item["condominios_revisao"] += ajuste["revisao"]
+        for item in quarteiroes.values():
+            item.setdefault("residencias_estimativa", item["residencias_reais"])
+            item["populacao_estimativa_exata"] = (
+                item["residencias_reais"] * MEDIA_PESSOAS_POR_RESIDENCIA
+                + item.pop("_populacao_ajuste", 0.0)
+            )
+            item["populacao_aproximada"] = round(item["populacao_estimativa_exata"])
+            item["populacao_sem_condominios"] = round(
+                item["residencias_sem_condominio"] * MEDIA_PESSOAS_POR_RESIDENCIA
+            )
+            item.setdefault("condominios_revisao", 0)
+
         tipo_rows = conn.execute(
             """
             SELECT q.id_localidade,
@@ -1505,6 +1595,7 @@ def resumo_mapa(db_path, base_dir=None):
             "residencias_reais": sum(item["residencias_reais"] for item in quarteiroes.values()),
             "populacao_aproximada": sum(item["populacao_aproximada"] for item in quarteiroes.values()),
             "populacao_sem_condominios": sum(item["populacao_sem_condominios"] for item in quarteiroes.values()),
+            "obras_sem_vinculo_rg": _obras_sem_vinculo(conn),
         }
         return {
             "quarteiroes": quarteiroes,
@@ -1564,6 +1655,9 @@ def quarteirao(db_path, id_localidade, quarteirao_numero, base_dir=None):
             (id_localidade, q),
         ).fetchall()
         registros = [_formatar(dict(r)) for r in rows]
+        ajustes = _ajustes_condominios(conn, " WHERE i.id_localidade=? AND i.quarteirao=?", (id_localidade, q))
+        for registro in registros:
+            registro["_ajuste_condominio"] = ajustes.get(registro["id_imovel"])
         resumo = _resumo_quarteirao(registros)
         agentes_ids = []
         data_atualizacao = ""
@@ -1617,10 +1711,13 @@ def detalhes_quarteiroes_offline(db_path, blocos):
              ORDER BY i.id_localidade, i.quarteirao, COALESCE(i.ordem, i.id_imovel), i.id_imovel
             """
         )
+        ajustes = _ajustes_condominios(conn)
         for row in cursor:
             chave = f"{row['id_localidade']}:{_quarteirao_display(row['quarteirao'])}"
             if chave in registros:
-                registros[chave].append(_formatar(dict(row)))
+                item = _formatar(dict(row))
+                item["_ajuste_condominio"] = ajustes.get(item["id_imovel"])
+                registros[chave].append(item)
     finally:
         conn.close()
     campos = ("id_imovel", "localidade", "logradouro", "numero", "sequencia", "tipo", "tipo_label", "agentes")
@@ -1660,13 +1757,16 @@ def _resumo_quarteirao(registros):
         total_sem += sem
         total_com += com
         resumo.append({"codigo": "", "label": "Sem tipo", "sem_condominio": sem, "com_condominio": com})
+    ajustes = [r["_ajuste_condominio"] for r in registros if r.get("_ajuste_condominio")]
     return {
         "linhas": resumo,
         "total_sem_condominio": total_sem,
         "total_com_condominio": total_com,
         "residencias_com_condominio": residencias_com,
         "media_pessoas_por_residencia": MEDIA_PESSOAS_POR_RESIDENCIA,
-        "populacao_aproximada": round(residencias_com * MEDIA_PESSOAS_POR_RESIDENCIA),
+        "populacao_aproximada": round(residencias_com * MEDIA_PESSOAS_POR_RESIDENCIA
+                                       + sum(a["populacao"] for a in ajustes)),
+        "condominios_revisao": sum(a["revisao"] for a in ajustes),
         "fonte_populacao": FONTE_POPULACAO,
     }
 

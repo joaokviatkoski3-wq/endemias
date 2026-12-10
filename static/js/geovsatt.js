@@ -650,6 +650,11 @@ function iniciarGeoVSATT() {
             if (Number.isInteger(indice) && feature.geometry.type === 'Point') {
               action = element('a', 'geo-feature-action', 'Editar equipamento');
               action.href = `/geovsatt/admin/equipamentos/${data.metadata.versao}/${indice}/editar`;
+            } else if (id === 'condominios' && mapNode.dataset.endemias && Number.isSafeInteger(props.id_condominio)) {
+              action = element('a', 'geo-feature-action', 'Abrir ficha do condomínio');
+              action.href = `${mapNode.dataset.endemias}/condominios/${props.id_condominio}`;
+              action.target = '_blank';
+              action.rel = 'noopener noreferrer';
             } else if (id === 'coletas_tubos' && painelColeta && !props.vinculado_pe) {
               if (props.localizacao_aproximada) {
                 action = element('a', 'geo-feature-action', 'Confirmar posição no mapa');

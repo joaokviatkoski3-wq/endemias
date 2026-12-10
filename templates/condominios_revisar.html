@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Conferir importação{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/condominios.css', v=APP_VERSION) }}">{% endblock %}
+{% block content %}<main class="cond-page"><header class="cond-header"><div><h1>Conferir importação</h1><p class="cond-muted">{{ preview.arquivo_nome }} · {{ preview.registros|length }} registros</p></div><a href="{{ url_for('condominios.page') }}">Voltar</a></header>
+{% if erro %}<p class="cond-alert" role="alert">{{ erro }}</p>{% endif %}
+{% if preview.concluido_em %}<p class="cond-alert">Esta importação já foi concluída.</p>{% else %}
+<p>Confira os registros selecionados e escolha a situação quando houver confirmação. Se selecionar um cadastro existente, serão atualizados os campos preenchidos na planilha. Ocupação e moradores permanecem na ficha. Os vínculos com o RG são feitos após a importação.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="cond-overflow cond-panel"><table class="cond-table"><thead><tr><th>Selecionar</th><th>Condomínio</th><th>Área e quarteirão</th><th>Situação na fonte</th><th>Situação confirmada</th><th>Localização</th></tr></thead><tbody>
+{% for item in preview.registros %}{% set c=item.cadastro %}{% set g=item.geolocalizacao %}
+<tr><td><input type="checkbox" name="selecionados" value="{{ item.id_origem }}" aria-label="Selecionar {{ item.id_origem }}" {% if not item.existente and not item.divergente %}checked{% endif %} {% if item.divergente %}disabled{% endif %}></td>
+<td><strong>{{ c.get('denominacao pesquisada') or c.get('entrada da lista') }}</strong><br>{{ item.id_origem }}{% if item.divergente %} · Cadastro alterado, refaça a prévia{% elif item.existente %} · Já cadastrado, selecione para atualizar{% endif %}</td>
+<td>{{ c.get('area da ubs') or 'Não informada' }}{% if c.get('quarteirao') %} · {{ c.get('quarteirao') }}{% endif %}</td>
+<td>{{ c.get('situacao apurada') or 'A conferir' }}</td>
+<td><select name="situacao_{{ item.id_origem }}" aria-label="Situação de {{ item.id_origem }}" {% if item.divergente %}disabled{% endif %}>
+{% if item.existente %}<option value="">Manter situação atual</option>{% else %}<option value="desconhecida">A conferir</option>{% endif %}<option value="obra">Em obra</option><option value="operacao">Em operação</option>{% if item.existente %}<option value="desconhecida">A conferir</option>{% endif %}</select></td>
+<td>{{ g.get('confianca da localizacao') or 'Não informada' }}{% if item.existente and not item.divergente and g.get('latitude (epsg:4674)') is not none and g.get('longitude (epsg:4674)') is not none %}<br><label><input type="checkbox" name="atualizar_localizacao" value="{{ item.id_origem }}"> Atualizar coordenadas</label>{% endif %}</td></tr>
+{% endfor %}</tbody></table></div><button class="btn btn-primary">Importar selecionados</button></form>{% endif %}
+</main>{% endblock %}

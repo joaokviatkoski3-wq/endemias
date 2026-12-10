@@ -21,7 +21,10 @@ def contribuicao(residencias_rg, *, situacao, unidades_ocupadas=None, moradores=
     if situacao not in {"obra", "operacao", "desconhecida"}:
         raise ValueError("Situação do condomínio inválida.")
     if moradores is not None:
-        return Contribuicao(unidades_ocupadas or 0, moradores, "moradores_informados", False)
+        unidades = unidades_ocupadas if unidades_ocupadas is not None else (
+            0 if situacao == "obra" else residencias_rg
+        )
+        return Contribuicao(unidades, moradores, "moradores_informados", unidades_ocupadas is None)
     if unidades_ocupadas is not None:
         return Contribuicao(unidades_ocupadas, None, "unidades_ocupadas", False)
     if situacao == "obra":

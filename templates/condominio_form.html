@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar condomínio' if ident else 'Novo condomínio' }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.min.css"><link rel="stylesheet" href="{{ url_for('static', filename='css/condominios.css', v=APP_VERSION) }}">{% endblock %}
+{% block content %}
+<main class="cond-page"><header class="cond-header"><h1>{{ 'Editar condomínio' if ident else 'Novo condomínio' }}</h1><a href="{{ url_for('condominios.detalhe', ident=ident) if ident else url_for('condominios.page') }}">Voltar</a></header>
+{% if erro %}<p class="cond-alert" role="alert">{{ erro }}</p>{% endif %}
+<form class="cond-panel" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="atualizado_em" value="{{ item.get('atualizado_em','') }}">
+<div class="cond-grid">
+  <label>Nome<input name="nome" value="{{ item.get('nome','') }}" maxlength="200" required></label>
+  <label>Área ou localidade<input name="localidade" value="{{ item.get('localidade') or '' }}"></label>
+  <label>Quarteirão<input name="quarteirao" value="{{ item.get('quarteirao') or '' }}"></label>
+  <label>Endereço<input name="endereco" value="{{ item.get('endereco') or '' }}"></label>
+  <label>Bairro<input name="bairro" value="{{ item.get('bairro') or '' }}"></label>
+  <label>CEP<input name="cep" value="{{ item.get('cep') or '' }}"></label>
+  <label>Tipologia<input name="tipologia" value="{{ item.get('tipologia') or '' }}"></label>
+  <label>Responsável pela obra ou administração<input name="responsavel" value="{{ item.get('responsavel') or '' }}"></label>
+  <label>Marco ou previsão<input name="previsao" value="{{ item.get('previsao') or '' }}"></label>
+  <label>Situação<select name="situacao">{% for codigo,nome in [('desconhecida','A conferir'),('obra','Em obra'),('operacao','Em operação')] %}<option value="{{ codigo }}" {% if item.get('situacao','desconhecida') == codigo %}selected{% endif %}>{{ nome }}</option>{% endfor %}</select></label>
+  {% for campo,rotulo in [('unidades_publicadas','Unidades publicadas'),('unidades_liberadas','Unidades liberadas'),('unidades_ocupadas','Unidades ocupadas confirmadas'),('moradores','Moradores informados'),('blocos','Blocos ou torres'),('pavimentos','Pavimentos')] %}
+  <label>{{ rotulo }}<input type="number" min="0" name="{{ campo }}" value="{{ item.get(campo) if item.get(campo) is not none else '' }}"></label>{% endfor %}
+  <label>Latitude<input name="latitude" inputmode="decimal" value="{{ item.get('latitude') if item.get('latitude') is not none else '' }}"></label>
+  <label>Longitude<input name="longitude" inputmode="decimal" value="{{ item.get('longitude') if item.get('longitude') is not none else '' }}"></label>
+  <label>Confiança da localização<input name="confianca_localizacao" value="{{ item.get('confianca_localizacao') or '' }}"></label>
+</div>
+<details><summary>Ajustar localização no mapa</summary>
+  <p class="cond-muted">Toque na posição desejada ou arraste o marcador. Confira se a posição representa o condomínio.</p>
+  <div id="cond-mapa-localizacao" aria-label="Mapa para escolher a localização"></div>
+</details>
+<label>Observações<textarea name="observacoes" rows="3" maxlength="300">{{ item.get('observacoes') or '' }}</textarea></label>
+<p class="cond-muted">Deixe quantidades desconhecidas em branco. Zero representa uma quantidade confirmada.</p>
+<div class="cond-actions"><button class="btn btn-primary">Salvar</button></div></form></main>
+{% endblock %}
+{% block extra_js %}<script nonce="{{ csp_nonce() }}" src="/static/vendor/leaflet/leaflet.min.js"></script><script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='js/condominio_mapa.js', v=APP_VERSION) }}"></script>{% endblock %}

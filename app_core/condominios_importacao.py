@@ -4,6 +4,7 @@ from datetime import date, datetime
 from io import BytesIO
 import re
 import unicodedata
+from zipfile import BadZipFile, ZipFile
 
 from openpyxl import load_workbook
 
@@ -63,6 +64,15 @@ def _fontes(sheet):
 
 def ler_planilha(conteudo):
     """Retorna registros para revisão, preservando campos e fontes da planilha."""
+    if len(conteudo) > 10 * 1024 * 1024:
+        raise ValueError("A planilha deve ter no máximo 10 MB.")
+    try:
+        with ZipFile(BytesIO(conteudo)) as arquivo:
+            partes = arquivo.infolist()
+            if len(partes) > 1000 or sum(parte.file_size for parte in partes) > 80 * 1024 * 1024:
+                raise ValueError("A planilha descompactada excede o tamanho permitido.")
+    except BadZipFile as exc:
+        raise ValueError("Não foi possível abrir a planilha XLSX.") from exc
     try:
         workbook = load_workbook(BytesIO(conteudo), read_only=True, data_only=True)
     except Exception as exc:

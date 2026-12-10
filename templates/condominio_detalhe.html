@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ item.nome }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/condominios.css', v=APP_VERSION) }}">{% endblock %}
+{% block content %}
+<main class="cond-page"><header class="cond-header"><div><h1>{{ item.nome }}</h1><p class="cond-muted">{{ item.localidade or 'Área não informada' }}{% if item.quarteirao %} · Quarteirão {{ item.quarteirao }}{% endif %}</p></div>
+<div class="cond-actions"><a href="{{ url_for('condominios.page') }}">Voltar</a>{% if gerencia %}<a class="btn btn-primary" href="{{ url_for('condominios.editar', ident=item.id_condominio) }}">Editar</a>{% endif %}</div></header>
+{% for categoria, mensagem in get_flashed_messages(with_categories=true) %}<p class="cond-alert" role="{{ 'alert' if categoria=='erro' else 'status' }}">{{ mensagem }}</p>{% endfor %}
+<section class="cond-panel"><h2>Cadastro</h2><div class="cond-grid">
+<div><strong>Situação</strong><p>{{ {'obra':'Em obra','operacao':'Em operação','desconhecida':'A conferir'}[item.situacao] }}</p></div>
+<div><strong>Endereço</strong><p>{{ item.endereco or 'Não informado' }}</p></div>
+<div><strong>Bairro e CEP</strong><p>{{ item.bairro or 'Não informado' }}{% if item.cep %} · {{ item.cep }}{% endif %}</p></div>
+<div><strong>Responsável</strong><p>{{ item.responsavel or 'Não informado' }}</p></div>
+<div><strong>Marco ou previsão</strong><p>{{ item.previsao or 'Não informado' }}</p></div>
+<div><strong>Observações</strong><p>{{ item.observacoes or 'Não informadas' }}</p></div>
+<div><strong>Localização</strong><p>{% if item.latitude is not none %}{{ item.latitude }}, {{ item.longitude }}<br>{{ item.confianca_localizacao or 'Confiança não informada' }}{% else %}Sem coordenadas{% endif %}</p></div>
+{% for campo,rotulo in [('unidades_publicadas','Unidades publicadas'),('unidades_liberadas','Unidades liberadas'),('unidades_ocupadas','Unidades ocupadas'),('moradores','Moradores informados'),('blocos','Blocos ou torres'),('pavimentos','Pavimentos')] %}
+<div><strong>{{ rotulo }}</strong><p>{{ item[campo] if item[campo] is not none else 'Não informado' }}</p></div>{% endfor %}
+</div>
+{% if item.dados_origem %}<details><summary>Informações e fontes da importação</summary>
+{% set c=item.dados_origem.get('cadastro',{}) %}{% set g=item.dados_origem.get('geolocalizacao',{}) %}
+<p><strong>Situação na fonte</strong> {{ c.get('situacao apurada') or 'Não informada' }}</p>
+<p><strong>Evidências</strong> {{ c.get('evidencia e divergencias') or 'Não informadas' }}</p>
+<p><strong>Conferência sugerida</strong> {{ c.get('acao de conferencia') or 'Não informada' }}</p>
+<p><strong>Localização</strong> {{ g.get('observacoes de localizacao') or 'Sem observações' }}</p>
+<ul>{% for fonte in item.dados_origem.get('fontes',[]) %}<li>{{ fonte.codigo }} · {{ fonte.titulo or fonte.tipo }}{% if fonte.url and fonte.url.startswith(('https://','http://')) %} · <a href="{{ fonte.url }}" target="_blank" rel="noopener noreferrer">Abrir fonte</a>{% endif %}</li>{% endfor %}</ul>
+</details>{% endif %}</section>
+<section class="cond-panel"><h2>Imóveis vinculados ao RG</h2>
+<p class="cond-muted">O vínculo substitui a contribuição do imóvel na estimativa. Para obras sem ocupação confirmada, as unidades não entram na população e ficam sinalizadas para revisão.</p>
+<p class="cond-muted">Quando há vários imóveis vinculados, informe a ocupação de cada um. Os totais da ficha são usados automaticamente apenas quando há um imóvel vinculado.</p>
+<ul class="cond-list">{% for vinculo in item.vinculos %}<li><strong>{{ vinculo.logradouro }}, {{ vinculo.numero }}</strong><p>{{ vinculo.localidade }} · Quarteirão {{ vinculo.quarteirao }} · Tipo {{ vinculo.tipo or 'não informado' }} · {{ vinculo.condominio or 1 }} unidade(s) no RG</p>
+<p>Unidades ocupadas {{ vinculo.unidades_ocupadas if vinculo.unidades_ocupadas is not none else 'não informadas' }} · Moradores {{ vinculo.moradores if vinculo.moradores is not none else 'não informados' }}</p>
+{% if gerencia %}<form method="post" action="{{ url_for('condominios.desvincular', ident=item.id_condominio, imovel=vinculo.id_imovel_rg) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline">Remover vínculo</button></form>{% endif %}</li>{% else %}<li>Nenhum imóvel vinculado. Revise o RG antes de usar este cadastro na estimativa.</li>{% endfor %}</ul>
+{% if gerencia %}<details {% if busca %}open{% endif %}><summary>Vincular imóvel do RG</summary><form method="get" class="cond-actions"><label>Logradouro ou quarteirão <input name="q" value="{{ busca }}" minlength="2" required></label><button class="btn btn-outline">Buscar no RG</button></form>
+{% if busca %}<ul class="cond-list">{% for candidato in candidatos %}<li><strong>{{ candidato.logradouro }}, {{ candidato.numero }}</strong><p>{{ candidato.localidade }} · Quarteirão {{ candidato.quarteirao }} · Tipo {{ candidato.tipo or 'não informado' }} · {{ candidato.condominio or 1 }} unidade(s) no RG</p>
+<form method="post" action="{{ url_for('condominios.vincular', ident=item.id_condominio) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="imovel" value="{{ candidato.id_imovel }}">
+<div class="cond-grid"><label>Unidades ocupadas neste imóvel<input name="unidades_ocupadas" type="number" min="0"></label><label>Moradores neste imóvel<input name="moradores" type="number" min="0"></label></div><div class="cond-actions"><button class="btn btn-outline">Confirmar vínculo</button></div></form></li>{% else %}<li>Nenhum imóvel encontrado.</li>{% endfor %}</ul>{% endif %}</details>{% endif %}</section>
+<section class="cond-panel"><h2>Acompanhamentos</h2><ul class="cond-list">{% for visita in item.acompanhamentos %}<li><strong>{{ visita.data_visita }}</strong><p>{{ visita.descricao }}</p>{% if visita.proximo_retorno %}<p>Retorno previsto {{ visita.proximo_retorno }}</p>{% endif %}</li>{% else %}<li>Nenhum acompanhamento registrado.</li>{% endfor %}</ul>
+{% if gerencia %}<details><summary>Registrar acompanhamento</summary><form method="post" action="{{ url_for('condominios.acompanhar', ident=item.id_condominio) }}" class="cond-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="cond-grid"><label>Data<input type="date" name="data_visita" required></label><label>Próximo retorno<input type="date" name="proximo_retorno"></label></div><label>Informações da visita<textarea name="descricao" rows="4" maxlength="5000" required></textarea></label><div><button class="btn btn-primary">Registrar</button></div></form></details>{% endif %}</section>
+<section class="cond-panel"><details><summary>Histórico de alterações</summary>
+<ul class="cond-list">{% for evento in item.historico %}<li><strong>{{ {'cadastro':'Cadastro criado','edicao':'Cadastro editado','importacao':'Importação','atualizacao_importacao':'Atualização pela planilha','vinculo_rg':'Vínculo com RG','remocao_vinculo_rg':'Vínculo removido','acompanhamento':'Acompanhamento'}.get(evento.acao, evento.acao) }}</strong>
+<p>{{ evento.criado_em }} · {{ evento.usuario or 'Sistema' }}</p>
+{% if evento.alteracoes %}<details><summary>Campos alterados</summary><ul>{% for alteracao in evento.alteracoes %}<li>{{ alteracao.campo|replace('_',' ') }} · {{ alteracao.antes if alteracao.antes is not none else 'não informado' }} → {{ alteracao.depois if alteracao.depois is not none else 'não informado' }}</li>{% endfor %}</ul></details>{% endif %}</li>{% else %}<li>Sem alterações registradas.</li>{% endfor %}</ul></details></section>
+</main>
+{% endblock %}

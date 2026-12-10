@@ -3,6 +3,14 @@
 Atualizado em 10/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Em desenvolvimento: condomínios
+
+- A branch `codex/condominios` prepara o cadastro, importação assistida,
+  vínculos residenciais ao RG, estimativas e camada GeoVSATT. A regra de
+  ocupação e os cuidados operacionais estão em [Condomínios](CONDOMINIOS.md).
+  O trabalho nessa branch não é confirmação de implantação nem de importação
+  de registros reais; produção permanece na versão indicada abaixo.
+
 ## Produção confirmada
 
 - **2.52.0**, release `f8e378c`, ativa desde 10/12/2026. O mapa de
