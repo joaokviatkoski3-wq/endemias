@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 import json
+import math
 
 from app_core import db
 
@@ -115,3 +116,89 @@ def camada(target):
         features.append({"type": "Feature", "geometry": {"type": "Point",
                          "coordinates": [longitude, latitude]}, "properties": data})
     return {"type": "FeatureCollection", "features": features}
+
+
+def _quantidade(valor, campo):
+    if valor is None or valor == "":
+        return None
+    if isinstance(valor, bool) or not str(valor).isdigit():
+        raise ValueError(f"{campo} deve ser um inteiro não negativo.")
+    return int(valor)
+
+
+def salvar(target, dados, usuario_id, ident=None):
+    nome = str(dados.get("nome") or "").strip()
+    situacao = dados.get("situacao") or "desconhecida"
+    if not nome or len(nome) > 200:
+        raise ValueError("Informe o nome do condomínio, com até 200 caracteres.")
+    if situacao not in {"obra", "operacao", "desconhecida"}:
+        raise ValueError("Situação inválida.")
+    campos = ("unidades_publicadas", "unidades_liberadas", "unidades_ocupadas", "moradores")
+    quantidades = [_quantidade(dados.get(campo), campo) for campo in campos]
+    lat, lon = dados.get("latitude"), dados.get("longitude")
+    if (lat in (None, "")) != (lon in (None, "")):
+        raise ValueError("Informe latitude e longitude juntas.")
+    if lat not in (None, ""):
+        try:
+            lat, lon = float(lat), float(lon)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Coordenadas inválidas.") from exc
+        if not math.isfinite(lat) or not math.isfinite(lon) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError("Coordenadas inválidas.")
+    else:
+        lat = lon = None
+    texto = [str(dados.get(campo) or "").strip() for campo in
+             ("localidade", "quarteirao", "endereco", "confianca_localizacao")]
+    if any(len(valor) > 300 for valor in texto):
+        raise ValueError("Um dos campos de texto é longo demais.")
+    ensure_schema(target)
+    conn = db.connect(target)
+    try:
+        agora = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        valores = (nome, texto[0], texto[1], texto[2], situacao, *quantidades,
+                   lat, lon, texto[3], agora, usuario_id)
+        if ident is None:
+            ident = db.insert_and_get_id(conn, """INSERT INTO condominios
+                (nome,localidade,quarteirao,endereco,situacao,unidades_publicadas,
+                 unidades_liberadas,unidades_ocupadas,moradores,latitude,longitude,
+                 confianca_localizacao,atualizado_em,atualizado_por,criado_em)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (*valores, agora), "id_condominio")
+        else:
+            cur = conn.execute("""UPDATE condominios SET nome=?,localidade=?,quarteirao=?,
+                endereco=?,situacao=?,unidades_publicadas=?,unidades_liberadas=?,
+                unidades_ocupadas=?,moradores=?,latitude=?,longitude=?,
+                confianca_localizacao=?,atualizado_em=?,atualizado_por=? WHERE id_condominio=?""",
+                (*valores, ident))
+            if not cur.rowcount:
+                raise ValueError("Condomínio não encontrado.")
+        conn.commit()
+        return ident
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def vincular_rg(target, condominio, imovel, *, unidades_ocupadas=None, moradores=None):
+    unidades = _quantidade(unidades_ocupadas, "Unidades ocupadas")
+    pessoas = _quantidade(moradores, "Moradores")
+    ensure_schema(target)
+    conn = db.connect(target)
+    try:
+        row = conn.execute("SELECT tipo FROM registro_geografico_imoveis WHERE id_imovel=?", (imovel,)).fetchone()
+        if not row or row["tipo"] != "R":
+            raise ValueError("Selecione um imóvel residencial do Registro Geográfico.")
+        if not conn.execute("SELECT 1 FROM condominios WHERE id_condominio=?", (condominio,)).fetchone():
+            raise ValueError("Condomínio não encontrado.")
+        conn.execute("""INSERT INTO condominios_imoveis_rg
+            (id_condominio,id_imovel_rg,unidades_ocupadas,moradores) VALUES (?,?,?,?)
+            ON CONFLICT (id_condominio,id_imovel_rg) DO UPDATE SET
+            unidades_ocupadas=excluded.unidades_ocupadas,moradores=excluded.moradores""",
+            (condominio, imovel, unidades, pessoas))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

@@ -14,7 +14,7 @@ class CondominiosCadastroTests(unittest.TestCase):
         conn = sqlite3.connect(self.path)
         conn.executescript("""
             CREATE TABLE usuarios (id_usuario INTEGER PRIMARY KEY);
-            CREATE TABLE registro_geografico_imoveis (id_imovel INTEGER PRIMARY KEY);
+            CREATE TABLE registro_geografico_imoveis (id_imovel INTEGER PRIMARY KEY, tipo TEXT);
             INSERT INTO usuarios VALUES (1);
         """)
         conn.close()
@@ -53,6 +53,28 @@ class CondominiosCadastroTests(unittest.TestCase):
         self.assertEqual(len(features), 1)
         self.assertEqual(features[0]["geometry"]["coordinates"], [-49.3, -25.3])
         self.assertEqual(features[0]["properties"]["situacao"], "desconhecida")
+
+    def test_cadastro_manual_e_edicao_validam_coordenadas(self):
+        ident = condominios.salvar(self.path, {"nome": "Teste", "situacao": "obra",
+                                  "latitude": "-25.3", "longitude": "-49.3"}, 1)
+        condominios.salvar(self.path, {"nome": "Teste atualizado", "situacao": "operacao",
+                                      "unidades_ocupadas": "5"}, 1, ident)
+        item = db.query_one(self.path, "SELECT * FROM condominios WHERE id_condominio=?", (ident,))
+        self.assertEqual(item["unidades_ocupadas"], 5)
+        self.assertEqual(item["situacao"], "operacao")
+        with self.assertRaises(ValueError):
+            condominios.salvar(self.path, {"nome": "Teste", "latitude": "-25"}, 1)
+
+    def test_um_imovel_nao_pode_ser_vinculado_a_dois_condominios(self):
+        conn = db.connect(self.path)
+        conn.execute("INSERT INTO registro_geografico_imoveis(id_imovel,tipo) VALUES (1,'R')")
+        conn.commit()
+        conn.close()
+        primeiro = condominios.salvar(self.path, {"nome": "Primeiro"}, 1)
+        segundo = condominios.salvar(self.path, {"nome": "Segundo"}, 1)
+        condominios.vincular_rg(self.path, primeiro, 1, unidades_ocupadas=3)
+        with self.assertRaises(sqlite3.IntegrityError):
+            condominios.vincular_rg(self.path, segundo, 1)
 
 
 if __name__ == "__main__":
