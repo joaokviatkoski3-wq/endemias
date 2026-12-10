@@ -112,7 +112,11 @@
     if (mostrarRuas) ruas.addTo(mapa);
     else ruas.remove();
     rotulos.mostrarGrupo('ruas', mostrarRuas);
-    rotulos.mostrarGrupo('quadras', $('etiquetas').checked);
+    const mostrarQuadras = $('quarteiroes').checked;
+    if (mostrarQuadras) quadras.addTo(mapa);
+    else quadras.remove();
+    $('etiquetas').disabled = !mostrarQuadras;
+    rotulos.mostrarGrupo('quadras', mostrarQuadras && $('etiquetas').checked);
     const sateliteAtivo = base === 'esri';
     quadras.setStyle(sateliteAtivo
       ? {color: '#fff078', weight: 3, opacity: 1, fillColor: '#fff0a1', fillOpacity: .17}
@@ -120,6 +124,7 @@
   }
 
   mapa.on('popupopen', () => { $('menu').open = false; });
+  $('quarteiroes').addEventListener('change', atualizarCamadas);
   $('etiquetas').addEventListener('change', atualizarCamadas);
   $('base').addEventListener('change', () => {
     $('base').dataset.escolhida = '1';
@@ -307,7 +312,7 @@
     mapa.remove();
     $('ponto').hidden = true;
     $('diario').replaceChildren(new Option('Todos', ''));
-    for (const id of ['diario', 'gps', 'base', 'etiquetas']) $(id).disabled = true;
+    for (const id of ['diario', 'gps', 'base', 'quarteiroes', 'etiquetas']) $(id).disabled = true;
     $('status').textContent = 'Entre novamente na sua conta para abrir o mapa.';
   });
 
