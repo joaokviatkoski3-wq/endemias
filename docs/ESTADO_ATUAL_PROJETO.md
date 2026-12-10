@@ -5,6 +5,14 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.49.3**, release `13ff1a2`, ativa desde 10/12/2026. A pausa dos
+  pop-ups de atualização também vale nas Centrais de campo instaladas
+  com código antigo. A atualização manual segue disponível em
+  Instalação e uso offline. A ativação preservou 121 tabelas, dispensou
+  migração e restabeleceu o Kobo. Endemias, Ambiental e GeoVSATT
+  confirmaram a versão no login público e o portal respondeu.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-campo2493-resultado.json`.
+
 - **2.49.2**, release `20bd66f`, ativa desde 10/12/2026, exibe o mapa de ovitrampas em tela inteira com controles
   sobrepostos e pontos menores. A câmera do OpenFreeMap acompanha o
   mapa e a base abre por padrão quando disponível. O sinalizador
