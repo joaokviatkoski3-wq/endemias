@@ -3,17 +3,17 @@
 Atualizado em 10/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
-## Preparado para publicação
-
-- A worktree `bases-mapa-ovitrampas` prepara a versão **2.49.0** da Central.
-  O mapa oferece Esri online, OpenFreeMap online e uma área baixada offline,
-  rótulos sobre as vias, ovitrampas em outra cor, bússola e rotação por dois
-  dedos. A rota segue a ordem do diário e a malha de ruas, com conexões
-  aproximadas pontilhadas. O download substitui a área anterior no aparelho.
-  Os ensaios usaram dados fictícios, uma área real do OpenFreeMap e GPS
-  simulado. A versão ainda precisa de validação em aparelho físico.
-
 ## Produção confirmada
+
+- **2.49.0**, release `ca59232`, ativa desde 10/12/2026. O mapa de
+  ovitrampas oferece Esri online, OpenFreeMap online e uma área baixada
+  offline, rótulos sobre as vias, pontos em outra cor, bússola e rotação
+  por dois dedos. A rota segue a ordem do diário e a malha de ruas, com
+  conexões aproximadas pontilhadas. O download substitui a área anterior.
+  Os ensaios usaram dados fictícios, uma área real do OpenFreeMap e GPS
+  simulado. A validação em aparelho físico continua pendente. A ativação
+  preservou 121 tabelas, dispensou migração e restabeleceu o Kobo.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-mapa-campo2490-resultado.json`.
 
 - **2.48.1**, release `dbc0c86`, ativa desde 09/12/2026. O mapa de
   ovitrampas apresenta filtros e ferramentas recolhíveis, nomes de ruas
