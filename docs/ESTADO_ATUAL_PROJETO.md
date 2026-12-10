@@ -5,6 +5,14 @@ regras de trabalho e isolamento de testes.
 
 ## Produção confirmada
 
+- **2.51.0**, release `bb44d61`, ativa desde 10/12/2026, adiciona
+  Protomaps offline e Esri World Street Map online ao mapa de campo.
+  O recorte Protomaps de 09/12/2026 cobre os quarteirões locais e é
+  preparado com o pacote offline. O ensaio Chromium abriu ambas as bases,
+  incluindo zoom no Protomaps sem rede. A ativação preservou 121 tabelas
+  e restabeleceu o Kobo.
+  Relatório em `C:/ProgramData/EndemiasWeb/ativacao-campo2510-resultado.json`.
+
 - **2.50.0**, release `9606a4e`, ativa desde 10/12/2026. A Central
   prepara acesso offline por 30 dias e renova a validade após validação
   online da conta. Mostra indicador de atualização e a contagem de arquivos
