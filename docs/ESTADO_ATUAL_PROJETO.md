@@ -5,6 +5,13 @@ regras de trabalho e isolamento de testes.
 
 ## Risco e alertas em produção
 
+- A versão **2.54.1**, release `1bce19c4`, foi ativada em 11/12/2026
+  após backup e comparação das 128 tabelas existentes. As coletas da fila
+  começam no ciclo 14, em 03/12/2026. O ensaio em leitura confirmou 17
+  prévias para admin e superadmin (12 amarelas, 4 laranjas e 1 vermelha),
+  mapa do quarteirão e acesso ao app de campo. A simulação de 01/01/2027
+  retornou as 17 prévias no arquivo e zero no contador. Relatório:
+  `C:/ProgramData/EndemiasWeb/ativacao-risco-ovitrampas2541-resultado.json`.
 - A versão **2.54.0**, release `87bd3cf`, foi integrada à `master` e ativada
   em 11/12/2026. A migração `0063_ovitrampas_risco.sql` preservou as 126
   tabelas anteriores. O ativador confirmou as entradas e a retomada da
