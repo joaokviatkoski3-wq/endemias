@@ -155,7 +155,7 @@ class OvitrampasRiscoTests(unittest.TestCase):
                 sess["uid"] = uid
             for url in ("/ovitrampas", "/api/ovitrampas/armadilhas", "/api/ovitrampas/risco",
                         "/ovitrampas/risco/mapa/1?armadilha=A-01"):
-                with self.subTest(uid=uid, url=url), patch.object(ovitrampas.auth_core, "render_template"):
+                with self.subTest(uid=uid, url=url), patch.object(ovitrampas, "render_template"):
                     self.assertEqual(client.get(url).status_code, 403)
         for uid in (1, 3):
             with client.session_transaction() as sess:

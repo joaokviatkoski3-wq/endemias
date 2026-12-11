@@ -9121,7 +9121,6 @@ class PermissionMatrixTests(unittest.TestCase):
             "/visitas",
             "/laboratorio",
             "/conta-ovos-sispncd",
-            "/ovitrampas",
             "/esporotricose",
             "/notificacoes",
             "/mapa",
@@ -9140,6 +9139,7 @@ class PermissionMatrixTests(unittest.TestCase):
             "/admin/sistema",
             "/admin/usuarios",
             "/admin/auditoria",
+            "/ovitrampas",
         ]
 
         for rota in rotas:

@@ -7,6 +7,14 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.54.0": {
+        "areas": ("endemias",),
+        "titulo": "Risco e alertas em Ovitrampas",
+        "mudancas": [
+            "Admin e superadmin acompanham a prioridade das armadilhas após a conclusão das leituras.",
+            "O menu mostra as pendências e a aba reúne mapas de bloqueio e acompanhamento das ações.",
+        ],
+    },
     "2.49.1": {
         "areas": ("endemias",),
         "titulo": "Mapa de ovitrampas em campo",

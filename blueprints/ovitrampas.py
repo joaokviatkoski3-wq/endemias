@@ -30,6 +30,7 @@ from app_core import ovitrampas_export
 from app_core import ovitrampas_kml
 from app_core import ovitrampas_laboratorio as ovi_lab_core
 from app_core import ovitrampas_risco as risco
+from app_core import permissoes
 
 
 bp = Blueprint("ovitrampas", __name__)
@@ -63,9 +64,13 @@ def nivel_min(nivel):
 
 @bp.before_request
 @login_required
-@nivel_min("admin")
 def restringir_a_gestao():
     """Todas as abas deste módulo são da gestão. Campo e Laboratório têm rotas próprias."""
+    if permissoes.gerencia(_usuario_atual()):
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify({"erro": "Somente administradores podem acessar Ovitrampas."}), 403
+    return render_template("403.html"), 403
 
 
 @bp.route("/ovitrampas")
