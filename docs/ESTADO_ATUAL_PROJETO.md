@@ -3,13 +3,14 @@
 Atualizado em 10/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
-## Em desenvolvimento: condomínios
+## Condomínios em produção
 
-- A branch `codex/condominios` prepara o cadastro, importação assistida,
-  vínculos residenciais ao RG, estimativas e camada GeoVSATT. A regra de
-  ocupação e os cuidados operacionais estão em [Condomínios](CONDOMINIOS.md).
-  O trabalho nessa branch não é confirmação de implantação nem de importação
-  de registros reais; produção permanece na versão indicada abaixo.
+- A versão **2.53.0**, release `c7ec401`, foi ativada em 11/12/2026 com a
+  migração `0062_condominios.sql`. A ativação confirmou a preservação de 121
+  tabelas, o acesso aos três setores e a retomada da automação Kobo. Relatório:
+  `C:/ProgramData/EndemiasWeb/ativacao-condominios2530-resultado.json`.
+  A planilha real ainda não foi importada. A regra de ocupação e os cuidados
+  operacionais estão em [Condomínios](CONDOMINIOS.md).
 
 ## Produção confirmada
 

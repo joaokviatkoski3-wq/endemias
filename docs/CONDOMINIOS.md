@@ -1,7 +1,7 @@
 # Condomínios: cadastro e estimativa populacional
 
-Esta funcionalidade está preparada na versão de desenvolvimento 2.53.0; sua
-presença neste documento não indica implantação em produção ou importação de dados.
+Esta funcionalidade foi implantada na versão 2.53.0 em 11/12/2026. A planilha
+municipal não foi importada em produção; os registros exigem revisão.
 
 O cadastro permite registrar a situação, unidades, ocupação confirmada,
 moradores, coordenadas e acompanhamentos. A importação assistida aceita a
@@ -28,8 +28,7 @@ intersectada; isso é aproximação, não a localização exata de cada morador.
 A camada de condomínios aparece no GeoVSATT com as coordenadas cadastradas;
 coordenadas de origem precisam ser conferidas antes de uso operacional.
 
-Antes da implantação, aplicar a migração PostgreSQL `0062_condominios.sql`
-conforme o procedimento de produção e validar a disponibilidade dos módulos.
+A migração PostgreSQL `0062_condominios.sql` foi aplicada na implantação.
 Nenhuma importação de registros reais deve ser presumida a partir dos testes.
 
 Em 11/12/2026, o ensaio `scripts/testar_condominios_postgresql.py` passou em
