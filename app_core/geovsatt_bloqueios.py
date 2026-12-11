@@ -224,18 +224,21 @@ def folha_risco_ovitrampa(target, base_dir, acao, malha):
     localidade = registro_geografico._norm(acao["localidade"])
     if not codigo or not localidade:
         return None
-    geometrias = []
+    quarteiroes = []
     for feature in (malha or {}).get("features", []):
         props = feature["properties"]
         nome = registro_geografico._norm(props.get("Localidade_nome") or props.get("Localidade_origem"))
         if nome == localidade and quarteirao_canonico(props.get("id_quart") or props.get("id_Q")) == codigo:
-            geometrias.append(make_valid(shape(feature["geometry"])))
-    if len(geometrias) != 1 or geometrias[0].is_empty or geometrias[0].area <= 0:
+            quarteiroes.append(feature)
+    if len(quarteiroes) != 1:
         return None
-    area = geometrias[0]
+    quarteirao = quarteiroes[0]
+    area = make_valid(shape(quarteirao["geometry"]))
+    if area.is_empty or area.area <= 0:
+        return None
     mostrar_centro = bool(centro and area.covers(Point(centro[::-1])))
     if not mostrar_centro:
         ponto = area.representative_point()
         centro = (ponto.y, ponto.x)
-    mapa = esporotricose_bloqueio.mapa(target, base_dir, centro, 0, malha=malha, quarteirao=area)
+    mapa = esporotricose_bloqueio.mapa(target, base_dir, centro, 0, malha=malha, quarteirao=quarteirao)
     return mapa | {"somente_quarteirao": True, "ocultar_centro": not mostrar_centro}

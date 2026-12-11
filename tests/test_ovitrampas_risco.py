@@ -131,8 +131,8 @@ class OvitrampasRiscoTests(unittest.TestCase):
         acao = self.fila()["acao"]
         features = [{
             "type": "Feature", "properties": {"Localidade_nome": nome, "id_quart": "0100"},
-            "geometry": mapping(box(-49.301 + deslocamento, -25.311, -49.299 + deslocamento, -25.309)),
-        } for nome, deslocamento in (("Sede", 0), ("Outra", .003))]
+            "geometry": mapping(box(-49.301, -25.311, -49.299, -25.309)),
+        } for nome in ("Sede", "Outra")]
         malha = {"type": "FeatureCollection", "features": features}
         mapa = geovsatt_bloqueios.folha_risco_ovitrampa(self.banco, self.banco.parent, acao, malha)
         self.assertTrue(mapa["somente_quarteirao"])

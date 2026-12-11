@@ -80,7 +80,7 @@ def mapa(target, base_dir, centro, raio_metros=RAIO_METROS, *, malha=None, quart
         oeste, _, leste, _ = _circulo(lat, lon, raio_metros * 1.68).bounds
         janela = box(oeste, sul, leste, norte)
     else:
-        raio = quarteirao
+        raio = make_valid(shape(quarteirao["geometry"]))
         oeste, sul, leste, norte = raio.bounds
         margem = max(leste - oeste, norte - sul) * .35
         janela = box(oeste - margem, sul - margem, leste + margem, norte + margem)
@@ -101,11 +101,11 @@ def mapa(target, base_dir, centro, raio_metros=RAIO_METROS, *, malha=None, quart
         localidade = props.get("Localidade_nome") or props.get("Localidade_origem") or props.get("Localidade") or ""
         if str(localidade).isdecimal():
             localidade = ""
-        area = geometria.intersection(raio).area if quarteirao is None else geometria.equals(quarteirao)
-        if area > 0:
+        atingido = geometria.intersection(raio).area > 0 if quarteirao is None else feature is quarteirao
+        if atingido:
             atingidos.append({"codigo": str(codigo), "localidade": str(localidade),
                               "parcial": not raio.covers(geometria)})
-        camada["features"].append({"type": "Feature", "properties": {"codigo": codigo, "atingido": area > 0},
+        camada["features"].append({"type": "Feature", "properties": {"codigo": codigo, "atingido": atingido},
                                    "geometry": mapping(geometria.intersection(janela))})
     return {"rotulos_ruas": _rotulos_ruas(base_dir, janela, raio), "centro": list(centro), "raio_metros": raio_metros,
             "circulo": mapping(raio), "quarteiroes": camada,
