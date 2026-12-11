@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from contextlib import closing
@@ -182,6 +183,23 @@ class OvitrampasRiscoTests(unittest.TestCase):
         self.assertIsNone(geovsatt_bloqueios.folha_risco_ovitrampa(
             self.banco, self.banco.parent, acao | {"localidade": "Inválida"}, malha,
         ))
+
+    def test_primeiro_laranja_abre_mapa_do_quarteirao_inclusive_em_acompanhamento_antigo(self):
+        item = self.inserir(32)
+        acao = ovitrampas_risco.consultar_acao(self.banco, "A-01", item)
+        self.assertEqual(acao["raio"], 0)
+        self.registrar("em_andamento")
+        with closing(db.connect(self.banco)) as conn, conn:
+            salva = conn.execute("SELECT acao FROM ovitrampas_risco_acompanhamento WHERE id_item=?", (item,)).fetchone()
+            antiga = json.loads(salva["acao"]) | {"raio": None, "descricao": "Alerta laranja"}
+            conn.execute("UPDATE ovitrampas_risco_acompanhamento SET acao=? WHERE id_item=?",
+                         (json.dumps(antiga), item))
+        fila = self.fila()
+        self.assertEqual(fila["acao"]["situacao"], "em_andamento")
+        self.assertEqual(fila["acao"]["raio"], 0)
+        self.assertFalse(fila["revisar"])
+        self.inserir(35)
+        self.assertEqual(self.fila()["acao"]["raio"], 150)
 
     def test_rotas_e_contador_restritos_a_gestao(self):
         self.inserir(105)

@@ -173,7 +173,7 @@
             <input type="checkbox" data-layer="{{ camada.id }}" data-nome="{{ camada.nome }}" data-tipo="{{ camada.tipo }}"
                    data-estilo="{{ camada.estilo | default({}) | tojson | forceescape }}"
                    {% if camada.zoom_minimo %}data-zoom-minimo="{{ camada.zoom_minimo }}"{% endif %}
-                   {% if camada.visivel_inicial and camada.disponivel %}checked{% endif %}
+                   {% if camada.disponivel and (camada.visivel_inicial or camada.id == camada_inicial) %}checked{% endif %}
                    {% if not camada.disponivel %}disabled{% endif %}>
             <span class="geo-layer-symbol geo-layer-symbol--{{ camada.tipo }}" aria-hidden="true"></span>
             <span><strong>{{ camada.nome }}</strong><small>{{ camada.descricao }}</small></span>

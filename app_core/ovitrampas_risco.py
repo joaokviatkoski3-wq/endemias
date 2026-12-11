@@ -25,7 +25,7 @@ FAIXAS = {
 ACOES = {
     "quarteirao": (1, 0, "Orientação preventiva e monitoramento no quarteirão"),
     "amarelo": (2, 100, "Positividade recorrente · orientação preventiva em 100 m"),
-    "laranja": (3, None, "Alerta · busca ativa e visita casa a casa no quarteirão"),
+    "laranja": (3, 0, "Busca ativa e visita casa a casa · bloqueio no quarteirão"),
     "subida_laranja": (3, 100, "Busca ativa no quarteirão e manutenção da ação amarela em 100 m"),
     "laranja_recorrente": (4, 150, "Reincidência laranja · busca ativa e bloqueio em 150 m"),
     "vermelho": (5, 200, "Intervenção prioritária em 200 m e avaliação de tratamento focal"),
@@ -121,10 +121,15 @@ def _leituras(conn, ovitrampa_id, hoje):
     """, args)
 
 
-def _instantaneo(leitura, anterior, codigo):
+def _posicao(leitura):
     mesma_localidade = (leitura["localidade"] or "").strip().casefold() == (
         leitura["localidade_cadastro"] or ""
     ).strip().casefold()
+    return {campo: leitura[campo] if mesma_localidade else None
+            for campo in ("quarteirao", "latitude", "longitude")}
+
+
+def _instantaneo(leitura, anterior, codigo):
     prioridade, raio, descricao = ACOES[codigo]
     return {
         "id_item": leitura["id_item"], "ovitrampa_id": leitura["ovitrampa_id"],
@@ -132,9 +137,7 @@ def _instantaneo(leitura, anterior, codigo):
         "ovos_anteriores": anterior.get("ovos") if anterior else None,
         "data_anterior": anterior.get("data") if anterior else None,
         "localidade": leitura["localidade"],
-        "quarteirao": leitura["quarteirao"] if mesma_localidade else None,
-        "latitude": leitura["latitude"] if mesma_localidade else None,
-        "longitude": leitura["longitude"] if mesma_localidade else None,
+        **_posicao(leitura),
         "codigo": codigo, "prioridade": prioridade, "raio": raio, "descricao": descricao,
     }
 
@@ -179,6 +182,10 @@ def _resumo(conn, ovitrampa_id=None):
     for estado in conn.execute(sql, args):
         estado = dict(estado)
         estado["acao"] = json.loads(estado["acao"])
+        acao = estado["acao"]
+        if acao["codigo"] == "laranja" and acao["raio"] is None:
+            # As ações registradas antes do ajuste também podem abrir a folha.
+            _, acao["raio"], acao["descricao"] = ACOES["laranja"]
         estados[estado["ovitrampa_id"]][estado["id_item"]] = estado
 
     filas = []
@@ -239,6 +246,7 @@ def _resumo(conn, ovitrampa_id=None):
             "ovos_anteriores": anterior["ovos"] if anterior else None,
             "data_anterior": anterior["data"] if anterior else None,
             "localidade": leitura["localidade"], "quarteirao": leitura["quarteirao"],
+            "posicao": _posicao(leitura),
             "ocorrencia": leitura["ocorrencia"], "status_leitura": leitura["status"],
             "acao": principal, "pendentes": pendentes, "historico": historico,
             "revisar": any(acao["revisar"] for acao in historico),

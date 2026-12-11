@@ -304,14 +304,23 @@ def page():
     return _pagina_mapa()
 
 
-def _pagina_mapa(*, coleta_pendente=None):
+@bp.get("/geovsatt/ovitrampas/prioridades")
+@login_required
+def mapa_prioridades_ovitrampas():
+    return _pagina_mapa(camada_inicial=vigilancia.PRIORIDADES_OVITRAMPAS)
+
+
+def _pagina_mapa(*, coleta_pendente=None, camada_inicial=None):
     usuario = bh.usuario_atual()
     catalogo = geo.catalogo(bh.db_target(), usuario, _base_dir())
+    if camada_inicial and not any(c["id"] == camada_inicial and c["disponivel"] for c in catalogo["camadas"]):
+        abort(404)
     pode_rg = setores.pode_entrar(usuario, "endemias")
     pode_estimar = pode_rg and any(item["id"] == "quarteiroes" for item in catalogo["camadas"])
     ambiental = setores.url_setor(usuario, "ambiental") if geo.esporotricose_localizacao_exata(usuario) else None
     endemias = setores.url_setor(usuario, "endemias")
     return render_template("geovsatt.html", catalogo=catalogo, pode_rg=pode_rg, pode_estimar=pode_estimar,
+                           camada_inicial=camada_inicial,
                            esri_licenciado=current_app.config["GEOVSATT_ESRI_LICENSED"], ambiental=ambiental,
                            conta_geo=usuario["id_usuario"], endemias=endemias,
                            coleta_pendente=coleta_pendente,

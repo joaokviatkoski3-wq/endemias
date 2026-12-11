@@ -23,6 +23,12 @@ regras de trabalho e isolamento de testes.
   347 ovitrampas e 1.415 quarteirões, com manifesto e service worker acessíveis.
   A API de gestão bloqueou o perfil de campo. [Regras e operação](OVITRAMPAS_RISCO.md)
 
+## Prioridades no GeoVSATT em desenvolvimento
+
+- A versão **2.55.0** acrescenta **Ovitrampas · Prioridades** ao GeoVSATT.
+  Admin e superadmin consultam a fila de risco no mapa, com destaque do
+  quarteirão ou raio da ação selecionada. [Regras e operação](OVITRAMPAS_RISCO.md)
+
 ## Condomínios em produção
 
 - A versão **2.53.2**, release `e10d56e`, foi ativada em 11/12/2026.

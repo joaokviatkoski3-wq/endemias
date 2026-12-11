@@ -31,6 +31,7 @@ from app_core import ovitrampas_kml
 from app_core import ovitrampas_laboratorio as ovi_lab_core
 from app_core import ovitrampas_risco as risco
 from app_core import permissoes
+from app_core import setores
 
 
 bp = Blueprint("ovitrampas", __name__)
@@ -76,11 +77,13 @@ def restringir_a_gestao():
 @bp.route("/ovitrampas")
 @login_required
 def page():
+    destino_geo = setores.url_setor(_usuario_atual(), "geo")
     return render_template(
         "ovitrampas.html",
         distritos=ovitrampas_core.distritos(_db_path()),
         agentes=bh.catalogo_agentes(ovitrampas_core.agentes(_db_path())),
         previa_risco_2026=date.today().isoformat() < risco.FIM_PREVIA_2026,
+        mapa_prioridades=destino_geo + url_for("geovsatt.mapa_prioridades_ovitrampas") if destino_geo else None,
     )
 
 
@@ -92,7 +95,7 @@ def api_risco():
         return jsonify({"pendentes": pendentes})
     detalhes = []
     for fila in filas:
-        dados = {k: v for k, v in fila.items() if k not in {"pendentes", "revisoes", "revisaveis"}}
+        dados = {k: v for k, v in fila.items() if k not in {"pendentes", "revisoes", "revisaveis", "posicao"}}
         dados["pode_confirmar_revisao"] = bool(fila["revisaveis"])
         dados["faixa_label"] = risco.FAIXAS[fila["faixa"]]
         dados["ocorrencia_label"] = ovi_lab_core.OCORRENCIAS.get(fila["ocorrencia"])

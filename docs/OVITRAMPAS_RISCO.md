@@ -9,7 +9,7 @@ mantêm seus próprios acessos.
 | --- | --- | --- |
 | Verde, negativo | 0 | Rotina e troca de palheta. Reinicia a sequência positiva. |
 | Amarelo, baixo | 1–24 | Mapa do quarteirão na primeira leitura. Duas amarelas seguidas geram 100 m. |
-| Laranja, médio | 25–50 | Alerta para busca ativa e visita casa a casa. Após amarelo, manter a ação amarela em 100 m. Duas laranjas seguidas geram 150 m. |
+| Laranja, médio | 25–50 | Mapa de bloqueio do quarteirão para busca ativa e visita casa a casa. Após amarelo, manter o reforço em 100 m. Duas laranjas seguidas geram 150 m. |
 | Vermelho, alto | 51–99 | Intervenção em 200 m já na primeira leitura. Vermelho consecutivo no mesmo ciclo do Calendário acrescenta a indicação de tratamento perifocal. |
 | Roxo, crítico | 100 ou mais | Mutirão em 300 m imediato, com indicação de perifocal e cruzamento com notificações suspeitas. |
 
@@ -40,3 +40,14 @@ contador e ficam em **Arquivadas de 2026**, com mapa para consulta. Uma leitura
 de dezembro concluída em janeiro entra diretamente no arquivo. Ações
 concluídas preservam seu estado. As leituras de dezembro continuam disponíveis
 para comparar as novas coletas de janeiro.
+
+## Camada de prioridades no GeoVSATT
+
+Em **Vigilância → Ovitrampas · Prioridades**, admin e superadmin podem ver
+as pendências da mesma fila. Use **Abrir no GeoVSATT** na aba de riscos para
+abrir o mapa com a camada ligada. A cor indica a prioridade da ação pendente,
+e os detalhes do ponto mostram a faixa e os ovos da última leitura. Clique
+no ponto para destacar o quarteirão ou o raio da ação. A busca ativa
+laranja inicial destaca o quarteirão. **Incluir armadilhas sem ação
+pendente** amplia a visualização e mostra as leituras ausentes em cinza.
+Os mapas arquivados ficam no histórico de Risco e alertas.

@@ -213,13 +213,7 @@ def folha(target, base_dir, fonte, evento, parametros, malha):
     return esporotricose_bloqueio.mapa(target, base_dir, evento["centro"], raio, malha=malha)
 
 
-def folha_risco_ovitrampa(target, base_dir, acao, malha):
-    centro = esporotricose_bloqueio.coordenadas(acao)
-    if acao["raio"]:
-        if not centro:
-            return None
-        return esporotricose_bloqueio.mapa(target, base_dir, centro, acao["raio"], malha=malha)
-
+def quarteirao_risco_ovitrampa(acao, malha):
     codigo = quarteirao_canonico(acao["quarteirao"])
     localidade = registro_geografico._norm(acao["localidade"])
     if not codigo or not localidade:
@@ -236,6 +230,20 @@ def folha_risco_ovitrampa(target, base_dir, acao, malha):
     area = make_valid(shape(quarteirao["geometry"]))
     if area.is_empty or area.area <= 0:
         return None
+    return quarteirao, area
+
+
+def folha_risco_ovitrampa(target, base_dir, acao, malha):
+    centro = esporotricose_bloqueio.coordenadas(acao)
+    if acao["raio"]:
+        if not centro:
+            return None
+        return esporotricose_bloqueio.mapa(target, base_dir, centro, acao["raio"], malha=malha)
+
+    resultado = quarteirao_risco_ovitrampa(acao, malha)
+    if resultado is None:
+        return None
+    quarteirao, area = resultado
     mostrar_centro = bool(centro and area.covers(Point(centro[::-1])))
     if not mostrar_centro:
         ponto = area.representative_point()

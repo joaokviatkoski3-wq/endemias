@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from base64 import b64decode
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
@@ -20,7 +21,7 @@ from shapely.geometry import box, mapping, shape
 
 import app
 from app_core import auth, db, dominios, geovsatt_busca, geovsatt_openfreemap, liraa, liraa_kobo, registro_geografico, sessoes
-from app_core import geovsatt, geovsatt_bloqueios, geovsatt_dengue, geovsatt_enderecos
+from app_core import geovsatt, geovsatt_bloqueios, geovsatt_dengue, geovsatt_enderecos, ovitrampas_risco
 from app_core.version import APP_VERSION
 from scripts.preparar_massa_web_teste import preparar
 
@@ -750,6 +751,95 @@ class GeoVSATTTests(unittest.TestCase):
         self.assertIn(b'Raio de 200 m', end_client.get(url).data)
         self.assertIn(b'Raio de 250 m', end_client.get(url + "?raio=250").data)
         self.assertEqual(end_client.get("/ovitrampas/mapa-bloqueio/legado:teste-negativa").status_code, 404)
+
+    def test_prioridades_de_ovitrampas_usam_a_fila_e_exigem_gestao(self):
+        codigo = "ovitrampas_prioridades"
+        rota = f"/api/geovsatt/camadas/{codigo}"
+        atalho = "/geovsatt/ovitrampas/prioridades"
+        instante = "2026-12-09T11:00:00"
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.execute("UPDATE usuarios SET nivel='admin' WHERE id_usuario=2")
+            conn.execute("""
+                INSERT INTO geovsatt_camadas (codigo,nome,grupo,descricao,configuracao)
+                VALUES (?,?, 'Vigilância','Prioridades',?)
+            """, (codigo, "Ovitrampas · Prioridades", json.dumps({"usuarios": [3], "niveis": ["admin", "operador"]})))
+            conn.execute("INSERT INTO ovitrampas_calendario_grupos (id_grupo,nome,criado_em) VALUES (980,'Geo teste',?)", (instante,))
+            conn.execute("INSERT INTO ovitrampas_diarios (id_diario,nome,criado_em) VALUES (980,'Geo teste',?)", (instante,))
+            for id_arm, latitude, longitude in (
+                ("vermelha", -25.311, -49.31), ("amarela", -25.31, -49.30),
+                ("laranja", -25.31, -49.30), ("ausente", -25.311, -49.31),
+                ("sem-posicao", None, None),
+            ):
+                conn.execute("""INSERT INTO ovitrampas_armadilhas
+                   (ovitrampa_id,localidade,quarteirao,latitude,longitude,atualizado_em)
+                   VALUES (?,'Sede','101',?,?,?)""", (id_arm, latitude, longitude, instante))
+            for id_lote, dia, leituras in (
+                (980, "2026-12-09", (("vermelha", 78), ("amarela", 10), ("laranja", 32), ("sem-posicao", 15))),
+                (981, "2026-12-10", (("vermelha", 0), ("ausente", None))),
+            ):
+                conn.execute("""
+                    INSERT INTO ovitrampas_calendario_eventos (id_evento,data,movimento,id_grupo,ciclo,criado_em)
+                    VALUES (?,?,'troca',980,'14',?)
+                """, (id_lote, dia, instante))
+                conn.execute("""
+                    INSERT INTO ovitrampas_laboratorio_lotes (id_lote,id_evento,id_diario,diario_nome,data_movimento,
+                        movimento,ciclo,status,concluido_em,criado_em,atualizado_em)
+                    VALUES (?,?,980,'Geo teste',?,'troca','14','concluido',?,?,?)
+                """, (id_lote, id_lote, dia, instante, instante, instante))
+                conn.executemany("""
+                    INSERT INTO ovitrampas_laboratorio_itens (id_lote,ovitrampa_id,localidade,ovos,ocorrencia,atualizado_em)
+                    VALUES (?,?,'Sede',?,?,?)
+                """, [(id_lote, id_arm, ovos or 0, 2 if ovos is None else None, instante if ovos is not None else None)
+                      for id_arm, ovos in leituras])
+
+        area = box(-49.301, -25.311, -49.299, -25.309)
+        malha = {"type": "FeatureCollection", "features": [
+            {"type": "Feature", "geometry": mapping(area),
+             "properties": {"Localidade_nome": "Sede", "id_quart": "0101"}},
+            {"type": "Feature", "geometry": mapping(box(-49.34, -25.32, -49.33, -25.31)),
+             "properties": {"Localidade_nome": "Outra", "id_quart": "0101"}},
+        ]}
+        operador = self.client(uid=3)
+        self.assertNotIn(codigo, {item["id"] for item in operador.get("/api/geovsatt/catalogo").json["camadas"]})
+        self.assertEqual(operador.get(rota).status_code, 404)
+        self.assertEqual(operador.get(atalho).status_code, 404)
+        login = self.geo.test_client().get(atalho)
+        self.assertEqual(parse_qs(urlsplit(login.location).query)["next"], [atalho])
+        with (
+            patch.object(geovsatt, "malha_bloqueios", return_value=malha),
+            patch.object(ovitrampas_risco, "date", wraps=date) as relogio,
+        ):
+            relogio.today.return_value = date(2026, 12, 11)
+            for uid in (1, 2):
+                with self.subTest(uid=uid):
+                    client = self.client(uid=uid)
+                    catalogo = {item["id"]: item for item in client.get("/api/geovsatt/catalogo").json["camadas"]}
+                    self.assertIn(codigo, catalogo)
+                    self.assertIn("ovitrampas_bloqueios", catalogo)
+                    self.assertFalse(catalogo[codigo]["pode_exportar"])
+                    tela = client.get(atalho)
+                    self.assertEqual(tela.status_code, 200)
+                    self.assertRegex(tela.data, rb'data-layer="ovitrampas_prioridades"[^>]*\bchecked\b')
+                    tela_risco = self.client(self.endemias, uid=uid).get("/ovitrampas?aba=risco")
+                    self.assertIn(f'href="http://localhost:5005{atalho}"'.encode(), tela_risco.data)
+                    self.assertEqual(client.get(f"/geovsatt/camadas/{codigo}/exportar/geojson").status_code, 403)
+                    resposta = client.get(rota)
+                    self.assertEqual(resposta.status_code, 200)
+                    self.assertEqual(resposta.json["metadata"]["pendencias_sem_posicao"], 1)
+                    pontos = {f["id"]: f["properties"] for f in resposta.json["features"]}
+                    self.assertEqual(pontos["vermelha"]["faixa_atual"], "Negativo")
+                    self.assertEqual(pontos["vermelha"]["prioridade"], "Alto")
+                    self.assertEqual(pontos["vermelha"]["abrangencia"], "Raio de 200 m")
+                    self.assertTrue(shape(pontos["vermelha"]["area_acao"]).covers(shape({
+                        "type": "Point", "coordinates": [-49.31, -25.311],
+                    })))
+                    for nome in ("amarela", "laranja"):
+                        self.assertTrue(shape(pontos[nome]["area_acao"]).equals(area))
+                    self.assertEqual(pontos["ausente"]["prioridade"], "Sem leitura")
+                    self.assertEqual(pontos["ausente"]["situacao_acao"], "Sem ação pendente")
+            relogio.today.return_value = date(2027, 1, 1)
+            pontos = self.client().get(rota).json["features"]
+            self.assertTrue(all(f["properties"]["situacao_acao"] == "Sem ação pendente" for f in pontos))
 
     def test_dengue_sync_isolada_retem_conflitos_e_protege_camadas_e_folha(self):
         _, bloco = self._malha_vigilancia()

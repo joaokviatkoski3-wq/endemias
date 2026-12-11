@@ -20,12 +20,14 @@ from werkzeug.datastructures import MultiDict
 from app_core import ambiental, db, esporotricose_bloqueio, geovsatt_bloqueios as bloqueios
 from app_core import geovsatt_dengue as dengue, geovsatt_enderecos as enderecos
 from app_core import laboratorio, ovitrampas, pontos_estrategicos, registro_geografico as rg, visitas_integradas
+from app_core import ovitrampas_risco
 from app_core.geovsatt_malha import blocos
 from app_core.territorio import chave_territorial
 
 
 DENGUE = ("dengue", "dengue_bloqueios", "dengue_quarteiroes")
 OVITRAMPAS = ("ovitrampas", "ovitrampas_bloqueios", "ovitrampas_quarteiroes")
+PRIORIDADES_OVITRAMPAS = "ovitrampas_prioridades"
 RECORTE_ESPO = "esporotricose_trabalhados"
 TUBOS = "coletas_tubos"
 ESPECIES_TUBOS = {"aegypt": "Aedes aegypti", "albopictus": "Aedes albopictus", "outra": "Outras espécies"}
@@ -583,6 +585,47 @@ def camada_ovitrampas(target, codigo, parametros, malha):
     if codigo == OVITRAMPAS[2]:
         features = bloqueios.execucao(target, "ovitrampas", eventos, malha, periodo=periodo, raio_mapa=raio)
     return colecao(features, "Leituras válidas no cadastro de ovitrampas do VSATT")
+
+
+def camada_prioridades_ovitrampas(target, malha):
+    features, pendencias_sem_posicao = [], 0
+    for fila in ovitrampas_risco.listar(target):
+        acao = fila["acao"]
+        centro = esporotricose_bloqueio.coordenadas(acao or fila["posicao"])
+        if centro is None:
+            pendencias_sem_posicao += bool(acao or fila["revisar"])
+            continue
+        campos = {
+            "ovitrampa_id": fila["ovitrampa_id"], "ovos": fila["ovos"], "data_coleta": fila["data"],
+            "faixa_atual": ovitrampas_risco.FAIXAS[fila["faixa"]], "ciclo": fila["ciclo"],
+            "localidade": (acao or fila)["localidade"], "quarteirao": (acao or fila)["quarteirao"],
+            "prioridade": "Em revisão" if fila["revisar"] else ovitrampas_risco.FAIXAS[fila["faixa"]],
+            "situacao_acao": "Em revisão" if fila["revisar"] else "Sem ação pendente",
+        }
+        if acao:
+            raio = acao["raio"]
+            area = None
+            if raio:
+                area = esporotricose_bloqueio._circulo(*centro, raio)
+                abrangencia = f"Raio de {raio} m"
+            else:
+                quarteirao = bloqueios.quarteirao_risco_ovitrampa(acao, malha)
+                if quarteirao:
+                    area = quarteirao[1]
+                abrangencia = "Quarteirão da armadilha" if quarteirao else "Quarteirão indisponível na malha"
+            campos.update({
+                "prioridade": ovitrampas_risco.FAIXAS[ovitrampas_risco.faixa(acao["ovos"])],
+                "situacao_acao": "Em andamento" if acao["situacao"] == "em_andamento" else "Pendente",
+                "acao_sugerida": acao["descricao"], "coleta_da_acao": acao["data"],
+                "ovos_da_acao": acao["ovos"], "abrangencia": abrangencia,
+                "periodo_da_acao": "Prévia de 2026" if acao["data"] < ovitrampas_risco.FIM_PREVIA_2026 else None,
+                "area_acao": mapping(area) if area is not None else None,
+            })
+        features.append(_ponto(fila["ovitrampa_id"], centro, campos))
+    # Desenhar as prioridades mais urgentes por cima em pontos sobrepostos.
+    dados = colecao(features[::-1], "Fila Risco e alertas de Ovitrampas")
+    dados["metadata"]["pendencias_sem_posicao"] = pendencias_sem_posicao
+    return dados
 
 
 def camada_esporotricose(target, parametros, malha, pontos):

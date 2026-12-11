@@ -185,6 +185,7 @@ CAMADAS += tuple({
     ("dengue_quarteiroes", "Dengue · Execução no raio", "Recortes dos quarteirões cruzados com visitas de bloqueio.", "poligono"),
     ("ovitrampas_bloqueios", "Ovitrampas · Raios de bloqueio", "Raios por leitura positiva no período.", "poligono"),
     ("ovitrampas_quarteiroes", "Ovitrampas · Execução no raio", "Recortes dos quarteirões cruzados com visitas de bloqueio.", "poligono"),
+    (vigilancia.PRIORIDADES_OVITRAMPAS, "Ovitrampas · Prioridades", "Prioridades da fila de Risco e alertas. Clique para ver a área da ação.", "ponto"),
     (vigilancia.RECORTE_ESPO, "Esporotricose · Execução no raio", "Recortes dos quarteirões cruzados com visitas do Ambiental.", "poligono"),
     ("indicadores_endemias", "Indicadores por quarteirão · Endemias", "Focos, visitas, pontos estratégicos, ovitrampas e áreas de atenção.", "poligono"),
     ("visitas_ambientais", "Visitas por quarteirão · Ambiental", "Visitas de esporotricose e amostras de animais.", "poligono"),
@@ -199,7 +200,8 @@ CAMADAS += (*bases_cartograficas.definicoes(), {
     "niveis_padrao": ["admin"], "rotulo_padrao": "microarea",
 })
 BASES = {item["id"]: item for item in CAMADAS if item["disponivel"]}
-DADOS_RESTRITOS_EXPORTACAO = {*vigilancia.DENGUE, vigilancia.TUBOS, visitas_core.CODIGO, *bases_cartograficas.CAMADAS}
+DADOS_RESTRITOS_EXPORTACAO = {*vigilancia.DENGUE, vigilancia.TUBOS, visitas_core.CODIGO,
+                            vigilancia.PRIORIDADES_OVITRAMPAS, *bases_cartograficas.CAMADAS}
 FILTROS_VIGILANCIA = {*vigilancia.DENGUE, *vigilancia.OVITRAMPAS, vigilancia.RECORTE_ESPO, vigilancia.TUBOS,
                       "indicadores_endemias", "visitas_ambientais", visitas_core.CODIGO}
 FONTES_TERRITORIAIS = {"localidades": "localidades-areas-dispersas", "quarteiroes": "quarteiroes-qgis"}
@@ -207,6 +209,7 @@ SETORES_VIGILANCIA = {visitas_core.CODIGO: "endemias", "condominios": "endemias"
                      "acoes_atendimentos": "endemias", trabalhos_core.CODIGO: "endemias",
                      vigilancia.RECORTE_ESPO: "ambiental", "visitas_ambientais": "ambiental",
                      "indicadores_endemias": "endemias",
+                     vigilancia.PRIORIDADES_OVITRAMPAS: "endemias",
                      **{codigo: "endemias" for codigo in (*vigilancia.DENGUE, *vigilancia.OVITRAMPAS, vigilancia.TUBOS)}}
 BLOQUEIOS_ESPOROTRICOSE = {
     "esporotricose_bloqueios": ("esporotricose",),
@@ -223,6 +226,8 @@ DEPENDENCIAS = BLOQUEIOS_ESPOROTRICOSE | {
 
 def pode_ver_camada(target, camada, usuario, *, cadastradas=None):
     codigo = camada["id"]
+    if codigo == vigilancia.PRIORIDADES_OVITRAMPAS and not permissoes.gerencia(usuario):
+        return False
     setor = SETORES_VIGILANCIA.get(codigo)
     if setor and not setores.pode_entrar(usuario, setor):
         return False
@@ -263,6 +268,8 @@ def dados_nativos(target, base_dir, codigo, usuario, *, parametros=None, cnefe="
         return esporotricose_abrangencia(target, base_dir, codigo, usuario)
     if codigo == "ovitrampas" and not any(parametros.values()):
         return ovitrampas(target)
+    if codigo == vigilancia.PRIORIDADES_OVITRAMPAS:
+        return vigilancia.camada_prioridades_ovitrampas(target, malha_bloqueios(target, base_dir, usuario))
     if codigo in FILTROS_VIGILANCIA:
         malha = malha_bloqueios(target, base_dir, usuario)
         if codigo == "indicadores_endemias":

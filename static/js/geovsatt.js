@@ -30,6 +30,7 @@ function iniciarGeoVSATT() {
   let suggestionTimer;
   let suggestionRequest;
   let highlighted = null;
+  let detalheDaPrioridade = null;
   let marcandoEquipamento = false;
 
   const element = (tag, className, text) => {
@@ -96,6 +97,7 @@ function iniciarGeoVSATT() {
   map.createPane('imported').style.zIndex = 370;
   const renderizadorVisitas = L.canvas({pane: 'imported', padding: .35});
   map.createPane('localities').style.zIndex = 450;
+  map.createPane('ovitrampas-prioridades').style.zIndex = 455;
   map.createPane('rg-selection').style.zIndex = 460;
   L.control.zoom({position: 'topright'}).addTo(map);
   map.setView([-25.32, -49.30], 12);
@@ -465,6 +467,7 @@ function iniciarGeoVSATT() {
   function clearHighlight() {
     if (highlighted) highlighted.remove();
     highlighted = null;
+    detalheDaPrioridade = null;
   }
 
   async function showBlock(idLocality, block, layer, matches = []) {
@@ -529,6 +532,8 @@ function iniciarGeoVSATT() {
   const estilos = window.GeoVSATTEstilos;
   const propertyLabels = {id_quart: 'Quarteirão', Localidade_nome: 'Localidade', id_Q_antig: 'Número anterior',
     codigo_pe: 'Código do ponto', ovitrampa_id: 'Ovitrampa', NOME: 'Nome', Name: 'Nome',
+    faixa_atual: 'Faixa da última leitura', situacao_acao: 'Situação da ação',
+    acao_sugerida: 'Ação sugerida', ovos_da_acao: 'Ovos na coleta da ação',
     data_coleta: 'Data de coleta', CdFerrovia: 'Código da ferrovia', TIPO_DRENA: 'Tipo de drenagem',
     bairro_loteamento: 'Bairro ou loteamento', status_funcionamento: 'Situação', horario: 'Horário de atendimento',
     servicos_no_local: 'Serviços no local', gestao: 'Gestão', codigo_oficial: 'Código oficial', uid: 'Identificador',
@@ -567,11 +572,30 @@ function iniciarGeoVSATT() {
     }
   }
 
+  function mostrarPrioridade(input, props, name, attribute, layer, latlng, cor) {
+    const link = mapNode.dataset.endemias ? element('a', 'geo-feature-action', 'Abrir Risco e alertas') : null;
+    if (link) link.href = mapNode.dataset.endemias + '/ovitrampas?aba=risco';
+    showFeature(input.dataset.nome, props, name, attribute, latlng, link);
+    detalheDaPrioridade = layer;
+    if (!props.area_acao) return;
+    highlighted = L.geoJSON(props.area_acao, {
+      pane: 'rg-selection', interactive: false,
+      style: {className: 'geo-prioridade-area', color: cor, weight: 3, fillColor: cor, fillOpacity: .13},
+    }).addTo(map);
+    const limites = highlighted.getBounds();
+    if (limites.isValid()) map.fitBounds(limites, {
+      maxZoom: 19, paddingTopLeft: [44, 48],
+      paddingBottomRight: [map.getSize().x > 820 ? detail.offsetWidth + 44 : 44, 48],
+    });
+  }
+
   function buildLayer(input, data) {
     const id = input.dataset.layer;
     const versaoEditavel = marcarEquipamento && id === 'predios_publicos' && Number.isInteger(data.metadata?.versao);
     const indices = versaoEditavel ? new Map(data.features.map((feature, indice) => [feature, indice])) : null;
-    const config = JSON.parse(input.dataset.estilo);
+    const salvo = JSON.parse(input.dataset.estilo);
+    const prioridades = id === 'ovitrampas_prioridades';
+    const config = prioridades ? {...salvo, ponto: 'circulo', modo_cor: 'categorias', atributo_cor: 'prioridade', cores: {}} : salvo;
     const base = estilos.padraoDaCamada(id, data.metadata);
     const pane = base.pane || (input.dataset.tipo === 'poligono' ? 'areas' : 'imported');
     const classificar = estilos.classificador(config, base, data.features);
@@ -643,7 +667,9 @@ function iniciarGeoVSATT() {
         }
         layer.on('click', event => {
           if (measure.active() || marcandoEquipamento || ajusteColeta) return;
-          if (id === 'quarteiroes' && podeRg && props.chave) showBlock(props.Localidade, props.id_quart, layer);
+          if (prioridades) {
+            mostrarPrioridade(input, props, name, attribute, layer, event.latlng, simboloDaFeicao(feature).fillColor);
+          } else if (id === 'quarteiroes' && podeRg && props.chave) showBlock(props.Localidade, props.id_quart, layer);
           else {
             let action;
             const indice = indices?.get(feature);
@@ -692,6 +718,9 @@ function iniciarGeoVSATT() {
             showFeature(input.dataset.nome, props, name, attribute || (name === props.rotulo ? 'rotulo' : ''), event.latlng, action);
           }
         });
+        if (prioridades) layer.on('remove', () => {
+          if (detalheDaPrioridade === layer) fecharDetalhe();
+        });
       },
     });
     const temClasses = config.modo_cor !== 'unico' && Boolean(config.atributo_cor || base.categories);
@@ -711,16 +740,23 @@ function iniciarGeoVSATT() {
     }
     if (!input.dataset.zoomMinimo && !document.querySelector(`[data-filtro-vigilancia="${id}"]`) &&
         (id !== 'quarteiroes_trabalhados' || (campo && !campo.temHistoricoTrabalhos))) {
-      setupFilters(input, group);
+      setupFilters(input, group, data.metadata);
     }
     return group;
   }
 
-  function setupFilters(input, group) {
+  function setupFilters(input, group, metadata) {
     const container = document.getElementById(`geo-filter-${input.dataset.layer}`);
     const features = group.getLayers();
     const fields = [...new Set(features.flatMap(layer => detailKeys(layer.feature.properties || {})))];
-    if (!container || !fields.length) return;
+    if (!container) return;
+    const prioridades = input.dataset.layer === 'ovitrampas_prioridades';
+    const semPosicao = Number(metadata?.pendencias_sem_posicao || 0);
+    const mensagemPosicao = semPosicao ? ` · ${number(semPosicao)} pendências sem posição válida` : '';
+    if (!fields.length) {
+      if (prioridades) container.replaceChildren(element('p', 'geo-detail-note', 'Nenhuma prioridade localizada' + mensagemPosicao));
+      return;
+    }
     fields.sort((a, b) => propertyName(a).localeCompare(propertyName(b), 'pt-BR'));
     const filter = element('details');
     const summary = element('summary', '', 'Filtros');
@@ -738,6 +774,15 @@ function iniciarGeoVSATT() {
     actions.append(add, clear);
     filter.append(summary, rules, actions);
     container.replaceChildren(filter);
+    const incluirSemPendencia = prioridades ? element('input') : null;
+    const estadoPrioridades = prioridades ? element('p', 'geo-detail-note') : null;
+    if (incluirSemPendencia) {
+      incluirSemPendencia.type = 'checkbox';
+      const label = element('label');
+      label.append(incluirSemPendencia, document.createTextNode(' Incluir armadilhas sem ação pendente'));
+      container.prepend(label, estadoPrioridades);
+      incluirSemPendencia.addEventListener('change', apply);
+    }
     if (cobertura) {
       const label = element('label', '', 'Cobertura ACS ');
       label.append(cobertura);
@@ -777,7 +822,9 @@ function iniciarGeoVSATT() {
       if (cobertura) cobertura.value = active.find(regra => regra.field === 'cobertura_acs' && regra.match === 'exact')?.value || '';
       let count = 0;
       for (const layer of features) {
-        const show = active.every(rule => {
+        const foraDaFila = incluirSemPendencia && !incluirSemPendencia.checked &&
+          layer.feature.properties.situacao_acao === 'Sem ação pendente';
+        const show = !foraDaFila && active.every(rule => {
           const bruto = layer.feature.properties?.[rule.field];
           const value = normalText(bruto);
           switch (rule.match) {
@@ -798,9 +845,13 @@ function iniciarGeoVSATT() {
         if (show) {
           count += 1;
           if (!group.hasLayer(layer)) group.addLayer(layer);
+          if (prioridades) layer.bringToFront();
         } else if (group.hasLayer(layer)) group.removeLayer(layer);
       }
       summary.textContent = active.length ? `Filtros · ${number(count)}/${number(features.length)}` : 'Filtros';
+      if (estadoPrioridades) {
+        estadoPrioridades.textContent = (count ? `${number(count)} no mapa` : 'Nenhuma prioridade no recorte') + mensagemPosicao;
+      }
       updateBounds();
       calor.atualizar(input.dataset.layer);
       labels.schedule();
@@ -875,6 +926,7 @@ function iniciarGeoVSATT() {
       return ignorados;
     }
     filtrosPorCamada.set(input.dataset.layer, {ler, restaurar});
+    if (prioridades) apply();
   }
 
   const recortes = new Map();
@@ -1264,6 +1316,7 @@ function iniciarGeoVSATT() {
       }
     } else if (mapLayers[id]) {
       map.removeLayer(mapLayers[id]);
+      if (id === 'ovitrampas_prioridades') layers.delete(id);
       document.getElementById(`geo-key-${id}`).hidden = true;
       if (id === 'quarteiroes') clearHighlight();
     }

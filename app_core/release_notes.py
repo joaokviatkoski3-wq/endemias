@@ -7,6 +7,15 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.55.0": {
+        "areas": ("geo",),
+        "titulo": "Prioridades de Ovitrampas no mapa",
+        "mudancas": [
+            "Admin e superadmin podem abrir Ovitrampas · Prioridades na seção Vigilância.",
+            "As cores acompanham a fila de Risco e alertas. Clique no ponto para conferir a área da ação.",
+            "Use Abrir no GeoVSATT na aba de riscos para abrir o mapa com a camada ligada.",
+        ],
+    },
     "2.54.1": {
         "areas": ("endemias",),
         "titulo": "Prévia de Ovitrampas desde o ciclo 14",

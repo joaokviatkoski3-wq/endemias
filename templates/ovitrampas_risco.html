@@ -20,7 +20,12 @@
     #ovi-risco-total { background:var(--surface); color:var(--text); border-radius:12px; padding:.04rem .4rem; margin-left:.22rem; }
   </style>
   <div class="chart-card">
-    <div class="chart-hd"><h2 class="chart-title">Prioridades por armadilha</h2></div>
+    <div class="chart-hd">
+      <h2 class="chart-title">Prioridades por armadilha</h2>
+      {% if mapa_prioridades %}
+      <a href="{{ mapa_prioridades }}" class="btn btn-outline btn-sm"><img src="/static/icons/mapa.svg" alt="" class="icon-svg"> Abrir no GeoVSATT</a>
+      {% endif %}
+    </div>
     {% if previa_risco_2026 %}
     <p>Prévia com as coletas desde 03/12/2026, início do ciclo 14. Confira as prioridades e os mapas sugeridos. Em 01/01/2027, as pendências de 2026 passam para o arquivo.</p>
     {% endif %}
