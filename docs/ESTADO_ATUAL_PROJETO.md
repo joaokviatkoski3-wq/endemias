@@ -5,9 +5,11 @@ regras de trabalho e isolamento de testes.
 
 ## Condomínios em produção
 
-- Na branch `codex/aba-condominios`, a versão 2.53.2 ajusta a aba para abrir
-  dentro da Territorialização, sem trocar de página. A mudança está em
-  desenvolvimento e ainda não indica implantação em produção.
+- A versão **2.53.2**, release `e10d56e`, foi ativada em 11/12/2026.
+  Condomínios abre dentro da Territorialização, sem trocar de página.
+  A ativação preservou 126 tabelas, confirmou os acessos e restabeleceu a
+  automação Kobo. Relatório:
+  `C:/ProgramData/EndemiasWeb/ativacao-abacondominios2532-resultado.json`.
 - A versão **2.53.1**, release `a9ecc42`, foi ativada em 11/12/2026:
   Condomínios integra as abas da Territorialização e a importação pela
   interface foi retirada. A ativação preservou 126 tabelas e confirmou os
