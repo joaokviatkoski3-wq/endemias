@@ -3,13 +3,18 @@
 Atualizado em 11/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
-## Desenvolvimento em Ovitrampas
+## Risco e alertas em produção
 
-- A versão **2.54.0** em `codex/risco-ovitrampas` acrescenta **Risco e alertas**,
-  contador no menu e acesso à página Ovitrampas para admin e superadmin.
-  As rotas da Central de campo e dos lançamentos do Laboratório seguem
-  independentes. Aplicar a migração PostgreSQL `0063_ovitrampas_risco.sql`
-  antes de ativar a versão. [Regras e operação](OVITRAMPAS_RISCO.md)
+- A versão **2.54.0**, release `87bd3cf`, foi integrada à `master` e ativada
+  em 11/12/2026. A migração `0063_ovitrampas_risco.sql` preservou as 126
+  tabelas anteriores. O ativador confirmou as entradas e a retomada da
+  automação Kobo. Relatório:
+  `C:/ProgramData/EndemiasWeb/ativacao-risco-ovitrampas2540-resultado.json`.
+- A conferência com o código implantado e PostgreSQL em leitura confirmou a
+  aba e o contador para admin e superadmin. A fila consultou 347 armadilhas
+  e retornou zero pendências. A Central e o mapa de campo responderam com
+  347 ovitrampas e 1.415 quarteirões, com manifesto e service worker acessíveis.
+  A API de gestão bloqueou o perfil de campo. [Regras e operação](OVITRAMPAS_RISCO.md)
 
 ## Condomínios em produção
 
