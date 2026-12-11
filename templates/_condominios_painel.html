@@ -1,20 +1,15 @@
-{% extends "base.html" %}
-{% block title %}Condomínios{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/condominios.css', v=APP_VERSION) }}">{% endblock %}
-{% block content %}
 <main class="cond-page">
-  <nav class="cond-territorio-tabs" aria-label="Áreas da Territorialização"><a href="{{ url_for('registro_geografico.page') }}">Registro Geográfico</a><a href="{{ url_for('registro_geografico.page') }}#microareas">Microáreas</a><a href="{{ url_for('condominios.page') }}" aria-current="page">Condomínios</a></nav>
-  <header class="cond-header"><div><h1>Condomínios</h1><p class="cond-muted">Cadastro e acompanhamento territorial.</p></div>
+  <header class="cond-header"><div><h2>Condomínios</h2><p class="cond-muted">Cadastro e acompanhamento territorial.</p></div>
     {% if gerencia %}<div class="cond-actions"><a class="btn btn-primary" href="{{ url_for('condominios.editar') }}">Novo condomínio</a><a class="btn btn-outline" href="{{ url_for('condominios.exportar', q=busca, situacao=situacao, localidade=localidade) }}">Exportar Excel</a></div>{% endif %}
   </header>
   {% for categoria, mensagem in get_flashed_messages(with_categories=true) %}<p class="cond-alert" role="status">{{ mensagem }}</p>{% endfor %}
   {% if obras_sem_vinculo %}<p class="cond-alert">{{ obras_sem_vinculo }} condomínio(s) em obra ainda sem vínculo confirmado com o RG. Confira as fichas para aplicar a regra à estimativa.</p>{% endif %}
   <section class="cond-panel">
-    <form method="get"><div class="cond-grid">
+    <form method="get" data-cond-filtro><div class="cond-grid">
       <label>Nome ou endereço<input type="search" name="q" value="{{ busca }}"></label>
       <label>Área ou localidade<input name="localidade" value="{{ localidade }}"></label>
       <label>Situação<select name="situacao"><option value="">Todas</option>{% for codigo,nome in [('obra','Em obra'),('operacao','Em operação'),('desconhecida','A conferir')] %}<option value="{{ codigo }}" {% if situacao==codigo %}selected{% endif %}>{{ nome }}</option>{% endfor %}</select></label>
-    </div><div class="cond-actions"><button class="btn btn-primary">Buscar</button><a href="{{ url_for('condominios.page') }}">Limpar filtros</a></div></form>
+    </div><div class="cond-actions"><button class="btn btn-primary">Buscar</button><a href="{{ url_for('condominios.page') }}" data-cond-limpar>Limpar filtros</a></div></form>
   </section>
   <p class="cond-muted">{{ itens|length }} condomínio(s)</p>
   <ul class="cond-list">{% for item in itens %}<li><strong><a href="{{ url_for('condominios.detalhe', ident=item.id_condominio) }}">{{ item.nome }}</a></strong>
@@ -22,4 +17,3 @@
     <p class="cond-muted">{{ {'obra':'Em obra','operacao':'Em operação','desconhecida':'A conferir'}[item.situacao] }}{% if item.endereco %} · {{ item.endereco }}{% endif %}</p>
   </li>{% else %}<li>Nenhum condomínio encontrado.</li>{% endfor %}</ul>
 </main>
-{% endblock %}

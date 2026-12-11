@@ -74,9 +74,11 @@ class CondominiosFluxoTests(unittest.TestCase):
         condominios.confirmar_importacao(str(self.path), previa, 1, ["AT001"])
         self.assertEqual(client.get('/condominios/importar').status_code, 404)
         self.assertEqual(client.post('/condominios/importar').status_code, 404)
-        self.assertIn('/condominios', client.get('/territorializacao').get_data(as_text=True))
-        pagina = client.get('/condominios').get_data(as_text=True)
-        self.assertIn('Microáreas', pagina)
+        self.assertIn('data-terr-area="condominios"', client.get('/territorializacao').get_data(as_text=True))
+        self.assertEqual(client.get('/condominios').status_code, 302)
+        pagina = client.get('/condominios?fragmento=1').get_data(as_text=True)
+        self.assertIn('Residencial fictício', pagina)
+        self.assertNotIn('Residencial fictício', client.get('/condominios?fragmento=1&q=inexistente').get_data(as_text=True))
         self.assertNotIn('Importar planilha', pagina)
         export = client.get("/condominios/exportar.xlsx")
         self.assertEqual(export.status_code, 200)
@@ -86,7 +88,7 @@ class CondominiosFluxoTests(unittest.TestCase):
         self.assertEqual(sheet["R2"].value, -25.3)
         self.sql("UPDATE usuarios SET nivel='visualizador' WHERE id_usuario=2")
         visualizador = self.client("endemias", 2)
-        self.assertEqual(visualizador.get("/condominios").status_code, 200)
+        self.assertEqual(visualizador.get("/condominios?fragmento=1").status_code, 200)
         self.assertEqual(visualizador.get("/condominios/exportar.xlsx").status_code, 403)
 
     def test_obra_sem_ocupacao_e_moradores_confirmados_no_rg_e_microarea(self):
@@ -122,7 +124,7 @@ class CondominiosFluxoTests(unittest.TestCase):
             condominios.salvar(str(self.path), {"nome": "Nome antigo"}, 1,
                                ident, original["atualizado_em"])
         self.assertIn("sem vínculo confirmado", self.client("endemias").get(
-            "/condominios").get_data(as_text=True))
+            "/condominios?fragmento=1").get_data(as_text=True))
 
     def test_atualizacao_assistida_preserva_ocupacao_e_detecta_edicao_concorrente(self):
         from openpyxl import load_workbook

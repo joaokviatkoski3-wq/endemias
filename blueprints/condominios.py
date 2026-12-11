@@ -27,6 +27,8 @@ def _item(ident):
 @bp.get("/condominios")
 @auth.login_required
 def page():
+    if request.args.get('fragmento') != '1':
+        return redirect(url_for('registro_geografico.page') + '#condominios')
     busca = request.args.get("q", "").strip()[:120]
     situacao = request.args.get("situacao", "")
     localidade = request.args.get("localidade", "").strip()[:120]
@@ -34,7 +36,7 @@ def page():
         itens = condominios.listar(bh.db_target(), busca, situacao, localidade)
     except ValueError:
         abort(400)
-    return render_template("condominios.html", itens=itens, busca=busca,
+    return render_template("_condominios_painel.html", itens=itens, busca=busca,
                            situacao=situacao, localidade=localidade,
                            obras_sem_vinculo=condominios.obras_sem_vinculo(bh.db_target()),
                            gerencia=permissoes.gerencia(_usuario()))

@@ -2,7 +2,7 @@
 {% block title %}Territorialização{% endblock %}
 {% block page_title %}Territorialização{% endblock %}
 
-{% block extra_css %}<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.min.css"><style>
+{% block extra_css %}<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.min.css"><link rel="stylesheet" href="{{ url_for('static', filename='css/condominios.css', v=APP_VERSION) }}"><style>
 .rg-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
 .rg-tab{border:1px solid var(--border);background:var(--surface);color:var(--text2);border-radius:var(--radius-sm);padding:8px 12px;font-weight:900;cursor:pointer;}
 .rg-tab.active{background:#155e75;color:white;border-color:#155e75;}
@@ -201,7 +201,7 @@
 {% block content %}
 <div class="page-header">
   <h1><span class="icon"><img src="/static/icons/registro_geografico.svg" alt="" class="icon-svg"></span> Territorialização</h1>
-  <div class="sub">Registro Geográfico e gestão das microáreas dos ACS</div>
+  <div class="sub">Registro Geográfico, microáreas dos ACS e condomínios</div>
 </div>
 
 {% if opcoes.erro_importacao %}
@@ -211,7 +211,7 @@
 <div class="terr-main-tabs" role="tablist" aria-label="Áreas da Territorialização">
   <button type="button" class="active" data-terr-area="rg">Boletim de Registro de Reconhecimento Geográfico Digital</button>
   <button type="button" data-terr-area="microareas">Microáreas</button>
-  <a href="{{ url_for('condominios.page') }}">Condomínios</a>
+  <button type="button" data-terr-area="condominios">Condomínios</button>
 </div>
 <div class="terr-area" id="terr-area-rg">
 <div class="rg-tabs" role="tablist">
@@ -663,6 +663,8 @@
     </div>
   </div>
 </section>
+
+<section class="terr-area" id="terr-area-condominios" hidden aria-live="polite"><p class="rg-muted">Carregando condomínios…</p></section>
 
 <div id="rg-logradouro-suggest" class="rg-logradouro-suggest" hidden></div>
 

@@ -566,12 +566,27 @@
   function aba(nome) {
     document.querySelectorAll('[data-terr-area]').forEach(b => b.classList.toggle('active', b.dataset.terrArea === nome));
     el('terr-area-rg').hidden = nome !== 'rg'; el('terr-area-microareas').hidden = nome !== 'microareas';
+    el('terr-area-condominios').hidden = nome !== 'condominios';
+    if (nome === 'condominios' && !el('terr-area-condominios').dataset.carregado) carregarCondominios();
     if (nome === 'microareas') {
       iniciar();
       if (!el('micro-pane-geral').hidden) setTimeout(() => estado.geralMapa?.invalidateSize(), 100);
     } else setTimeout(() => {
       if (typeof rgMapState !== 'undefined') rgMapState.map?.invalidateSize();
     }, 100);
+  }
+  async function carregarCondominios(params = new URLSearchParams()) {
+    const painel = el('terr-area-condominios');
+    params.set('fragmento', '1');
+    try {
+      const resposta = await fetch(`/condominios?${params}`, {credentials:'same-origin'});
+      if (!resposta.ok) throw new Error('Não foi possível carregar os condomínios.');
+      painel.innerHTML = await resposta.text();
+      painel.dataset.carregado = '1';
+    } catch (_) {
+      painel.textContent = 'Não foi possível carregar os condomínios. Tente novamente.';
+      delete painel.dataset.carregado;
+    }
   }
   function subAba(nome) {
     document.querySelectorAll('[data-micro-pane]').forEach(b => b.classList.toggle('active', b.dataset.microPane === nome));
@@ -668,6 +683,17 @@
     } catch (e) { alert(e.message); }
   }
   document.querySelectorAll('[data-terr-area]').forEach(b => b.addEventListener('click', () => aba(b.dataset.terrArea)));
+  el('terr-area-condominios').addEventListener('submit', event => {
+    const form = event.target.closest('form[data-cond-filtro]');
+    if (!form) return;
+    event.preventDefault();
+    carregarCondominios(new URLSearchParams(new FormData(form)));
+  });
+  el('terr-area-condominios').addEventListener('click', event => {
+    if (!event.target.closest('[data-cond-limpar]')) return;
+    event.preventDefault();
+    carregarCondominios();
+  });
   document.querySelectorAll('[data-micro-pane]').forEach(b => b.addEventListener('click', () => subAba(b.dataset.microPane)));
   el('micro-geral-busca').addEventListener('input', geralLista);
   el('micro-geral-lista').addEventListener('click', ev => {
@@ -773,4 +799,5 @@
     if (ev.currentTarget.getAttribute('aria-disabled') === 'true') ev.preventDefault();
   }));
   if (location.hash === '#microareas') aba('microareas');
+  if (location.hash === '#condominios') aba('condominios');
 })();

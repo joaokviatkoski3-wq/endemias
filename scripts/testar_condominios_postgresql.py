@@ -100,7 +100,7 @@ def main():
                  mock.patch.object(rotas, "render_template", return_value="página de teste"):
                 assert cliente.get('/condominios/importar').status_code == 404
                 assert cliente.get(f"/condominios/{ident}").status_code == 200
-                assert cliente.get("/condominios").status_code == 200
+                assert cliente.get("/condominios?fragmento=1").status_code == 200
         print(json.dumps({"status": "aprovado", "banco": nome,
                           "populacao": totais["populacao_aproximada"]}))
     finally:
