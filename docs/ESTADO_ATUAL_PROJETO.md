@@ -3,6 +3,21 @@
 Atualizado em 11/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Prioridades no GeoVSATT em produção
+
+- A versão **2.55.0**, release `cda6c625`, foi integrada à `master` e
+  ativada em 11/12/2026. A ativação preservou as 128 tabelas existentes e
+  restabeleceu a automação Kobo. O botão **Abrir no GeoVSATT** abriu a
+  camada de prioridades para admin e superadmin. A conferência em leitura
+  encontrou 17 pendências mapeadas, com 16 áreas por quarteirão e um raio
+  de 200 m, e abriu uma folha laranja com o quarteirão da ação. O perfil
+  de campo teve o acesso à camada bloqueado e consultou 347 ovitrampas
+  pelo mapa da Central.
+  [Regras e operação](OVITRAMPAS_RISCO.md)
+- Relatório do ativador em
+  `C:/ProgramData/EndemiasWeb/ativacao-geovsatt-prioridades2550-resultado.json`
+  e conferência em `C:/VSATT-Temporarios/verificacao-geovsatt-prioridades2550.json`.
+
 ## Risco e alertas em produção
 
 - A versão **2.54.1**, release `1bce19c4`, foi ativada em 11/12/2026
@@ -22,12 +37,6 @@ regras de trabalho e isolamento de testes.
   e retornou zero pendências. A Central e o mapa de campo responderam com
   347 ovitrampas e 1.415 quarteirões, com manifesto e service worker acessíveis.
   A API de gestão bloqueou o perfil de campo. [Regras e operação](OVITRAMPAS_RISCO.md)
-
-## Prioridades no GeoVSATT em desenvolvimento
-
-- A versão **2.55.0** acrescenta **Ovitrampas · Prioridades** ao GeoVSATT.
-  Admin e superadmin consultam a fila de risco no mapa, com destaque do
-  quarteirão ou raio da ação selecionada. [Regras e operação](OVITRAMPAS_RISCO.md)
 
 ## Condomínios em produção
 
