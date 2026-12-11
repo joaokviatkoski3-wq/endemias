@@ -5,6 +5,11 @@ regras de trabalho e isolamento de testes.
 
 ## Condomínios em produção
 
+- A versão **2.53.1**, release `a9ecc42`, foi ativada em 11/12/2026:
+  Condomínios integra as abas da Territorialização e a importação pela
+  interface foi retirada. A ativação preservou 126 tabelas e confirmou os
+  acessos e a automação Kobo. Relatório:
+  `C:/ProgramData/EndemiasWeb/ativacao-condominios2531-resultado.json`.
 - A versão **2.53.0**, release `c7ec401`, foi ativada em 11/12/2026 com a
   migração `0062_condominios.sql`. A ativação confirmou a preservação de 121
   tabelas, o acesso aos três setores e a retomada da automação Kobo. Relatório:
