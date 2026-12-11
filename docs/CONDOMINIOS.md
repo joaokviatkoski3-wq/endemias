@@ -31,3 +31,11 @@ coordenadas de origem precisam ser conferidas antes de uso operacional.
 Antes da implantação, aplicar a migração PostgreSQL `0062_condominios.sql`
 conforme o procedimento de produção e validar a disponibilidade dos módulos.
 Nenhuma importação de registros reais deve ser presumida a partir dos testes.
+
+Em 11/12/2026, o ensaio `scripts/testar_condominios_postgresql.py` passou em
+`endemias_teste`, com tabelas temporárias e dados fictícios. Cobriu migração,
+importação e atualização assistidas, vínculo, acompanhamento e estimativas do
+RG, microárea e GeoVSATT. A planilha municipal também foi ensaiada em banco
+SQLite isolado, sem importá-la para produção. Os testes específicos do módulo
+e os testes selecionados de RG e microáreas passaram; a bateria geral não foi
+concluída.
