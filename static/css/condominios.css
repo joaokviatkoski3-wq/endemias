@@ -16,3 +16,4 @@
 .cond-alert { border-left: 4px solid #c98a13; padding: 10px 14px; background: var(--surface); }
 .cond-page textarea { width: 100%; }
 #cond-mapa-localizacao { height: 340px; margin: 12px 0; border-radius: 10px; background: #e5eee9; }
+.cond-territorio-tabs{display:flex;gap:8px;margin-bottom:15px;flex-wrap:wrap}.cond-territorio-tabs a{border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 16px;background:var(--surface);color:var(--text);font-weight:900;text-decoration:none}.cond-territorio-tabs a[aria-current=page]{background:#155e75;color:#fff;border-color:#155e75}

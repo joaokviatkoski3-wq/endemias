@@ -1,17 +1,13 @@
 # Condomínios: cadastro e estimativa populacional
 
 Esta funcionalidade foi implantada na versão 2.53.0 em 11/12/2026. A planilha
-municipal não foi importada em produção; os registros exigem revisão.
+municipal foi importada em produção no mesmo dia: 86 registros, 72 com
+coordenadas. Situações e vínculos com o RG exigem revisão.
 
 O cadastro permite registrar a situação, unidades, ocupação confirmada,
-moradores, coordenadas e acompanhamentos. A importação assistida aceita a
-planilha municipal original, apresenta uma prévia e só grava os itens escolhidos.
-Uma nova importação pode atualizar um cadastro da mesma origem: campos vazios
-não substituem valores existentes, ocupação e moradores são preservados e
-coordenadas só são alteradas quando escolhidas explicitamente. Se a ficha tiver
-mudado depois da prévia, é necessário preparar outra importação. A exportação
-XLSX é um relatório do cadastro; para atualizações em lote, utilize a planilha
-municipal de origem na importação assistida.
+moradores, coordenadas e acompanhamentos. Novos registros e atualizações são
+feitos manualmente na página; a importação de planilhas não está disponível
+na interface. A exportação XLSX é um relatório do cadastro.
 
 Um administrador deve conferir situação e localização e vincular cada imóvel
 residencial do RG ao condomínio correspondente. O vínculo é exclusivo para
@@ -29,7 +25,9 @@ A camada de condomínios aparece no GeoVSATT com as coordenadas cadastradas;
 coordenadas de origem precisam ser conferidas antes de uso operacional.
 
 A migração PostgreSQL `0062_condominios.sql` foi aplicada na implantação.
-Nenhuma importação de registros reais deve ser presumida a partir dos testes.
+O backup anterior à importação está em `C:/ProgramData/EndemiasWeb` na pasta
+`importacao-condominios-20261211-090057`; o resultado da operação está em
+`C:/VSATT-Temporarios/importacao-condominios-20261211.json`.
 
 Em 11/12/2026, o ensaio `scripts/testar_condominios_postgresql.py` passou em
 `endemias_teste`, com tabelas temporárias e dados fictícios. Cobriu migração,

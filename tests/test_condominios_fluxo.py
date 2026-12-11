@@ -18,14 +18,8 @@ class CondominiosFluxoTests(unittest.TestCase):
     def test_importacao_assistida_cadastro_vinculo_e_estimativa(self):
         client = self.client("endemias")
         planilha = CondominiosImportacaoTests().planilha()
-        resposta = client.post("/condominios/importar",
-                               data={"arquivo": (io.BytesIO(planilha), "ficticio.xlsx")})
-        self.assertEqual(resposta.status_code, 302)
-        preview = client.get(resposta.location)
-        self.assertIn("Residencial fictício", preview.get_data(as_text=True))
-        self.assertEqual(db.scalar(str(self.path), "SELECT COUNT(*) FROM condominios"), 0)
-        resposta = client.post(resposta.location, data={"selecionados": ["AT001"]})
-        self.assertEqual(resposta.status_code, 302)
+        previa = condominios.preparar_importacao(str(self.path), planilha, "ficticio.xlsx", 1)
+        condominios.confirmar_importacao(str(self.path), previa, 1, ["AT001"])
         ident = db.scalar(str(self.path), "SELECT id_condominio FROM condominios WHERE id_origem='AT001'")
         detalhe = client.get(f"/condominios/{ident}")
         self.assertEqual(detalhe.status_code, 200)
@@ -73,18 +67,17 @@ class CondominiosFluxoTests(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_importacao_exige_administrador_e_nao_duplica(self):
+    def test_aba_territorializacao_sem_importacao_e_exportacao_protegida(self):
         client = self.client("endemias")
         planilha = CondominiosImportacaoTests().planilha()
-        resposta = client.post("/condominios/importar",
-                               data={"arquivo": (io.BytesIO(planilha), "ficticio.xlsx")})
-        url = resposta.location
-        self.assertEqual(client.post(url, data={"selecionados": ["AT001"]}).status_code, 302)
-        self.assertEqual(client.post(url, data={"selecionados": ["AT001"]}).status_code, 400)
-        self.assertEqual(db.scalar(str(self.path), "SELECT COUNT(*) FROM condominios"), 1)
-        outra_importacao = client.post("/condominios/importar",
-            data={"arquivo": (io.BytesIO(planilha), "ficticio.xlsx")})
-        self.assertIn("Já cadastrado", client.get(outra_importacao.location).get_data(as_text=True))
+        previa = condominios.preparar_importacao(str(self.path), planilha, "ficticio.xlsx", 1)
+        condominios.confirmar_importacao(str(self.path), previa, 1, ["AT001"])
+        self.assertEqual(client.get('/condominios/importar').status_code, 404)
+        self.assertEqual(client.post('/condominios/importar').status_code, 404)
+        self.assertIn('/condominios', client.get('/territorializacao').get_data(as_text=True))
+        pagina = client.get('/condominios').get_data(as_text=True)
+        self.assertIn('Microáreas', pagina)
+        self.assertNotIn('Importar planilha', pagina)
         export = client.get("/condominios/exportar.xlsx")
         self.assertEqual(export.status_code, 200)
         from openpyxl import load_workbook
@@ -94,7 +87,7 @@ class CondominiosFluxoTests(unittest.TestCase):
         self.sql("UPDATE usuarios SET nivel='visualizador' WHERE id_usuario=2")
         visualizador = self.client("endemias", 2)
         self.assertEqual(visualizador.get("/condominios").status_code, 200)
-        self.assertEqual(visualizador.get("/condominios/importar").status_code, 403)
+        self.assertEqual(visualizador.get("/condominios/exportar.xlsx").status_code, 403)
 
     def test_obra_sem_ocupacao_e_moradores_confirmados_no_rg_e_microarea(self):
         from app_core import microareas_partes

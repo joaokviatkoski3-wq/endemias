@@ -6,6 +6,7 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.53.1": ["Condomínios passa a integrar Territorialização."],
     "2.53.0": ["Cadastro de condomínios e consulta no GeoVSATT."],
     "2.52.0": ["O mapa de ovitrampas permite ocultar os quarteirões e seus números."],
     "2.51.0": ["O mapa de ovitrampas oferece Protomaps offline e ruas Esri online."],

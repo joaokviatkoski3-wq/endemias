@@ -9,8 +9,9 @@ regras de trabalho e isolamento de testes.
   migração `0062_condominios.sql`. A ativação confirmou a preservação de 121
   tabelas, o acesso aos três setores e a retomada da automação Kobo. Relatório:
   `C:/ProgramData/EndemiasWeb/ativacao-condominios2530-resultado.json`.
-  A planilha real ainda não foi importada. A regra de ocupação e os cuidados
-  operacionais estão em [Condomínios](CONDOMINIOS.md).
+  A planilha real foi importada em 11/12/2026: 86 registros, 72 com
+  coordenadas; situação e vínculos requerem conferência. A regra de ocupação
+  e os cuidados estão em [Condomínios](CONDOMINIOS.md).
 
 ## Produção confirmada
 

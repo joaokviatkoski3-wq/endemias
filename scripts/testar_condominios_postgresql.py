@@ -98,11 +98,7 @@ def main():
                  mock.patch.object(rotas.bh, "usuario_atual", return_value=usuario), \
                  mock.patch.object(rotas.auth, "usuario_atual", return_value=usuario), \
                  mock.patch.object(rotas, "render_template", return_value="página de teste"):
-                envio = cliente.post("/condominios/importar",
-                    data={"arquivo": (io.BytesIO(conteudo), "ficticio.xlsx")})
-                assert envio.status_code == 302
-                assert cliente.get(envio.location).status_code == 200
-                assert cliente.post(envio.location, data={"selecionados": ["AT001"]}).status_code == 302
+                assert cliente.get('/condominios/importar').status_code == 404
                 assert cliente.get(f"/condominios/{ident}").status_code == 200
                 assert cliente.get("/condominios").status_code == 200
         print(json.dumps({"status": "aprovado", "banco": nome,

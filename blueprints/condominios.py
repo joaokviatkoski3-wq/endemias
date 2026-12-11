@@ -4,7 +4,6 @@ from io import BytesIO
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
 from openpyxl import Workbook
-from werkzeug.utils import secure_filename
 
 from app_core import auth, blueprint_helpers as bh, condominios, permissoes
 from app_core.excel import excel_safe
@@ -141,45 +140,3 @@ def acompanhar(ident):
     except ValueError as exc:
         flash(str(exc), "erro")
     return redirect(url_for("condominios.detalhe", ident=ident))
-
-
-@bp.route("/condominios/importar", methods=["GET", "POST"])
-@auth.login_required
-@admin
-def importar():
-    if request.method == "POST":
-        arquivo = request.files.get("arquivo")
-        if not arquivo or not arquivo.filename.lower().endswith(".xlsx"):
-            return render_template("condominios_importar.html", erro="Selecione uma planilha XLSX."), 400
-        try:
-            dados = arquivo.stream.read(10 * 1024 * 1024 + 1)
-            ident = condominios.preparar_importacao(bh.db_target(), dados,
-                secure_filename(arquivo.filename), _usuario()["id_usuario"])
-        except ValueError as exc:
-            return render_template("condominios_importar.html", erro=str(exc)), 400
-        return redirect(url_for("condominios.revisar", ident=ident))
-    return render_template("condominios_importar.html")
-
-
-@bp.route("/condominios/importar/<ident>", methods=["GET", "POST"])
-@auth.login_required
-@admin
-def revisar(ident):
-    preview = condominios.obter_importacao(bh.db_target(), ident, _usuario()["id_usuario"])
-    if not preview:
-        abort(404)
-    if request.method == "POST":
-        try:
-            selecionados = request.form.getlist("selecionados")
-            situacoes = {codigo: request.form.get("situacao_" + codigo, "desconhecida")
-                          for codigo in selecionados}
-            resultado = condominios.confirmar_importacao(bh.db_target(), ident,
-                _usuario()["id_usuario"], selecionados, situacoes,
-                request.form.getlist("atualizar_localizacao"))
-        except ValueError as exc:
-            return render_template("condominios_revisar.html", preview=preview, erro=str(exc)), 400
-        flash(f"{len(resultado['criados'])} condomínio(s) importado(s), "
-              f"{len(resultado['atualizados'])} atualizado(s) e "
-              f"{resultado['ignorados']} ignorado(s).", "sucesso")
-        return redirect(url_for("condominios.page"))
-    return render_template("condominios_revisar.html", preview=preview)
