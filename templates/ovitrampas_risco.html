@@ -21,6 +21,9 @@
   </style>
   <div class="chart-card">
     <div class="chart-hd"><h2 class="chart-title">Prioridades por armadilha</h2></div>
+    {% if previa_risco_2026 %}
+    <p>Prévia com as coletas desde 03/12/2026, início do ciclo 14. Confira as prioridades e os mapas sugeridos. Em 01/01/2027, as pendências de 2026 passam para o arquivo.</p>
+    {% endif %}
     <div class="ovi-risco-faixas" aria-label="Faixas em ovos por leitura">
       <span class="ovi-risco-faixa verde">Negativo · 0</span>
       <span class="ovi-risco-faixa amarelo">Baixo · 1–24</span>
@@ -36,6 +39,7 @@
           <option value="pendente">Pendentes</option>
           <option value="em_andamento">Em andamento</option>
           <option value="concluida">Com ações concluídas</option>
+          <option value="arquivada">Arquivadas de 2026</option>
           <option value="sem_leitura">Sem leitura</option>
           <option value="">Todas</option>
         </select>

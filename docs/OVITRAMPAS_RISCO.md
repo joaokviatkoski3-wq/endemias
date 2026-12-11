@@ -29,7 +29,14 @@ No roxo, a camada cruza casos georreferenciados em investigação dentro de
 técnica e registro de execução em campo.
 
 O alerta aparece na conclusão local do lote, antes da sincronização com o
-Conta Ovos. A migração 0063 registra o início do acompanhamento. As leituras
-concluídas antes desse ponto servem de referência para a próxima troca. As
-correções de leituras recalculam a fila e sinalizam o acompanhamento já
-registrado para revisão.
+Conta Ovos. A fila usa a data da coleta e começa em **03/12/2026**, início do
+ciclo 14. Coletas anteriores ao início ficam fora da sequência de reincidência.
+As correções recalculam a fila e sinalizam o acompanhamento já registrado
+para revisão.
+
+Os mapas com coletas de 2026 são identificados como **Prévia**. Em
+**01/01/2027**, as ações de 2026 ainda pendentes ou em andamento saem do
+contador e ficam em **Arquivadas de 2026**, com mapa para consulta. Uma leitura
+de dezembro concluída em janeiro entra diretamente no arquivo. Ações
+concluídas preservam seu estado. As leituras de dezembro continuam disponíveis
+para comparar as novas coletas de janeiro.

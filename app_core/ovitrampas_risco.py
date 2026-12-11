@@ -8,6 +8,10 @@ from datetime import date, datetime
 from app_core import db
 
 
+INICIO_CICLO_14 = "2026-12-03"
+FIM_PREVIA_2026 = "2027-01-01"
+
+
 FAIXAS = {
     "verde": "Negativo",
     "amarelo": "Baixo",
@@ -32,10 +36,6 @@ ACOES = {
 
 def ensure_sqlite_schema(conn):
     conn.executescript("""
-        CREATE TABLE IF NOT EXISTS ovitrampas_risco_inicio (
-            id INTEGER PRIMARY KEY CHECK (id = 1),
-            concluido_desde TEXT NOT NULL
-        );
         CREATE TABLE IF NOT EXISTS ovitrampas_risco_acompanhamento (
             id_item INTEGER PRIMARY KEY REFERENCES ovitrampas_laboratorio_itens(id_item),
             situacao TEXT NOT NULL CHECK (situacao IN ('em_andamento', 'concluida')),
@@ -47,10 +47,6 @@ def ensure_sqlite_schema(conn):
         CREATE INDEX IF NOT EXISTS idx_ovi_lab_itens_armadilha
             ON ovitrampas_laboratorio_itens (ovitrampa_id);
     """)
-    conn.execute(
-        "INSERT INTO ovitrampas_risco_inicio VALUES (1, ?) ON CONFLICT (id) DO NOTHING",
-        (datetime.now().isoformat(timespec="seconds"),),
-    )
 
 
 def faixa(ovos):
@@ -89,9 +85,9 @@ def acao_para(leitura, anterior):
     return "roxo" if atual == "roxo" else None
 
 
-def _leituras(conn, ovitrampa_id):
+def _leituras(conn, ovitrampa_id, hoje):
     filtro = "AND i.ovitrampa_id = ?" if ovitrampa_id is not None else ""
-    args = (date.today().isoformat(),) if ovitrampa_id is None else (date.today().isoformat(), ovitrampa_id)
+    args = (hoje,) if ovitrampa_id is None else (hoje, ovitrampa_id)
     return conn.execute(f"""
         WITH leituras AS (
             SELECT i.id_item, i.ovitrampa_id, i.ocorrencia,
@@ -100,7 +96,7 @@ def _leituras(conn, ovitrampa_id):
                                   OR COALESCE(i.ocorrencia,0) NOT IN (2,3,4,5,6))
                         THEN i.ovos ELSE NULL END AS ovos,
                    CAST(l.data_movimento AS TEXT) AS data,
-                   l.concluido_em, l.status, l.ciclo, e.id_grupo,
+                   l.status, l.ciclo, e.id_grupo,
                    COALESCE(i.localidade, a.localidade) AS localidade,
                    a.localidade AS localidade_cadastro, a.quarteirao, a.latitude, a.longitude,
                    ROW_NUMBER() OVER (
@@ -151,22 +147,22 @@ def _ordem(acao):
     return acao["prioridade"], acao["data"], acao["id_item"]
 
 
-def _resumo(conn, ovitrampa_id=None, *, desde=None):
-    if desde is None:
-        desde = conn.execute(
-            "SELECT concluido_desde FROM ovitrampas_risco_inicio WHERE id = 1"
-        ).fetchone()["concluido_desde"]
+def _resumo(conn, ovitrampa_id=None):
+    hoje = date.today().isoformat()
+    previa_encerrada = hoje >= FIM_PREVIA_2026
     anteriores = {}
     penultimas = {}
     acoes = defaultdict(dict)
     estados = defaultdict(dict)
-    for leitura in _leituras(conn, ovitrampa_id):
+    for leitura in _leituras(conn, ovitrampa_id, hoje):
         leitura = dict(leitura)
         armadilha = leitura["ovitrampa_id"]
         anterior = anteriores.get(armadilha)
-        codigo = acao_para(leitura, anterior)
-        if codigo and (leitura["concluido_em"] or "") >= desde:
-            acoes[armadilha][leitura["id_item"]] = _instantaneo(leitura, anterior, codigo)
+        if leitura["data"] >= INICIO_CICLO_14:
+            referencia = anterior if anterior and anterior["data"] >= INICIO_CICLO_14 else None
+            codigo = acao_para(leitura, referencia)
+            if codigo:
+                acoes[armadilha][leitura["id_item"]] = _instantaneo(leitura, referencia, codigo)
         penultimas[armadilha] = anterior
         anteriores[armadilha] = leitura
 
@@ -190,10 +186,30 @@ def _resumo(conn, ovitrampa_id=None, *, desde=None):
         pendentes, historico = [], []
         atuais = acoes[armadilha]
         acompanhamentos = estados[armadilha]
+        if leitura["data"] < INICIO_CICLO_14 and not acompanhamentos:
+            continue
         revisoes = {}
         for id_item in atuais.keys() | acompanhamentos.keys():
             nova = atuais.get(id_item)
             estado = acompanhamentos.get(id_item)
+            origem = estado["acao"] if estado else nova
+            nova_acao = estado and nova and (
+                nova["prioridade"] > origem["prioridade"] or _territorio(nova) != _territorio(origem)
+            )
+            if previa_encerrada and origem["data"] < FIM_PREVIA_2026:
+                if estado and estado["situacao"] == "concluida":
+                    historico.append(origem | {
+                        "situacao": "concluida", "revisar": False,
+                        "responsavel": estado["responsavel"], "atualizado_em": estado["atualizado_em"],
+                    })
+                    if nova_acao:
+                        historico.append(nova | {"situacao": "arquivada", "revisar": False})
+                else:
+                    arquivada = (nova if nova_acao else origem) | {"situacao": "arquivada", "revisar": False}
+                    if estado and not nova_acao:
+                        arquivada.update(responsavel=estado["responsavel"], atualizado_em=estado["atualizado_em"])
+                    historico.append(arquivada)
+                continue
             if not estado:
                 pendentes.append(nova | {"situacao": "pendente"})
                 continue
@@ -205,7 +221,7 @@ def _resumo(conn, ovitrampa_id=None, *, desde=None):
                 "responsavel": estado["responsavel"], "atualizado_em": estado["atualizado_em"],
             }
             historico.append(registrada)
-            if nova and (nova["prioridade"] > original["prioridade"] or _territorio(nova) != _territorio(original)):
+            if nova_acao:
                 pendentes.append(nova | {"situacao": "pendente", "revisar": True})
             elif estado["situacao"] == "em_andamento":
                 pendentes.append(registrada)
@@ -228,7 +244,7 @@ def _resumo(conn, ovitrampa_id=None, *, desde=None):
             "revisar": any(acao["revisar"] for acao in historico),
             "revisoes": revisoes,
             "revisaveis": revisaveis,
-            "versao": _versao(atuais, acompanhamentos),
+            "versao": _versao({"acoes": atuais, "previa_encerrada": previa_encerrada}, acompanhamentos),
         })
     return sorted(filas, key=lambda fila: (
         -(fila["acao"]["prioridade"] if fila["acao"] else 0),
@@ -250,11 +266,13 @@ def listar(target):
         conn.close()
 
 
-def consultar_acao(target, ovitrampa_id, id_item, *, historico=False):
+def consultar_acao(target, ovitrampa_id, id_item, *, historico=None):
     conn = db.connect(target)
     try:
         for fila in _resumo(conn, ovitrampa_id):
             for acao in fila["historico"] if historico else fila["pendentes"]:
+                if historico and (acao["situacao"] == "arquivada") != (historico == "arquivada"):
+                    continue
                 if acao["id_item"] == id_item and acao["raio"] is not None:
                     return acao
         return None

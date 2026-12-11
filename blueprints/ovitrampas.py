@@ -80,6 +80,7 @@ def page():
         "ovitrampas.html",
         distritos=ovitrampas_core.distritos(_db_path()),
         agentes=bh.catalogo_agentes(ovitrampas_core.agentes(_db_path())),
+        previa_risco_2026=date.today().isoformat() < risco.FIM_PREVIA_2026,
     )
 
 
@@ -106,7 +107,8 @@ def api_risco():
         for anterior in dados["historico"]:
             if anterior["raio"] is not None:
                 anterior["mapa"] = url_for("ovitrampas.page_risco_mapa", id_item=anterior["id_item"],
-                                          armadilha=fila["ovitrampa_id"], historico=1)
+                                          armadilha=fila["ovitrampa_id"],
+                                          historico="arquivada" if anterior["situacao"] == "arquivada" else "1")
         detalhes.append(dados)
     return jsonify({"armadilhas": detalhes, "pendentes": pendentes})
 
@@ -159,18 +161,21 @@ def _suspeitas_no_bloqueio(target, base, usuario, mapa, malha):
 @bp.get("/ovitrampas/risco/mapa/<int:id_item>")
 def page_risco_mapa(id_item):
     target, usuario = _db_path(), _usuario_atual()
+    historico = request.args.get("historico")
     acao = risco.consultar_acao(target, request.args.get("armadilha", ""), id_item,
-                               historico=request.args.get("historico") == "1")
+                               historico=historico if historico in {"1", "arquivada"} else None)
     if acao is None:
         abort(404)
     base = current_app.config["BASE_DIR"]
     malha = geo.malha_bloqueios(target, base, usuario)
     mapa = bloqueios.folha_risco_ovitrampa(target, base, acao, malha)
     cruzamento = _suspeitas_no_bloqueio(target, base, usuario, mapa, malha) if mapa and acao["raio"] == 300 else None
+    titulo = ("Prévia de bloqueio de ovitrampa" if acao["data"] < risco.FIM_PREVIA_2026
+              else "Mapa de bloqueio de ovitrampa")
     return render_template(
         "esporotricose_mapa_bloqueio.html", mapa=mapa, animal=None, raio_fixo=True, cruzamento=cruzamento,
         armadilha=acao["ovitrampa_id"], voltar=url_for("ovitrampas.page", aba="risco"),
-        titulo="Mapa de bloqueio de ovitrampa", setor_titulo="Vigilância de Endemias",
+        titulo=titulo, setor_titulo="Vigilância de Endemias",
         mensagem_sem_mapa="Confira o quarteirão e as coordenadas no cadastro da armadilha.",
         referencia=[("Armadilha", acao["ovitrampa_id"]), ("Localidade", acao["localidade"]),
                     ("Quarteirão", acao["quarteirao"]), ("Coleta", acao["data"]), ("Ovos", acao["ovos"]),

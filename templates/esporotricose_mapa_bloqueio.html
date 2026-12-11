@@ -25,7 +25,9 @@
   {% if cruzamento %}
   <form method="get" aria-label="Período de notificações de dengue">
     <input type="hidden" name="armadilha" value="{{ armadilha }}">
-    {% if request.args.get("historico") == "1" %}<input type="hidden" name="historico" value="1">{% endif %}
+    {% if request.args.get("historico") in ("1", "arquivada") %}
+    <input type="hidden" name="historico" value="{{ request.args.get('historico') }}">
+    {% endif %}
     <label>De <input type="date" name="inicio" value="{{ cruzamento.inicio }}" required></label>
     <label>Até <input type="date" name="fim" value="{{ cruzamento.fim }}" required></label>
     <button type="submit">Atualizar casos suspeitos</button>

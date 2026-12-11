@@ -7,6 +7,14 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.54.1": {
+        "areas": ("endemias",),
+        "titulo": "Prévia de Ovitrampas desde o ciclo 14",
+        "mudancas": [
+            "A aba Risco e alertas inclui as coletas desde 3 de dezembro de 2026.",
+            "As pendências de 2026 ficam no histórico a partir de 1º de janeiro de 2027.",
+        ],
+    },
     "2.54.0": {
         "areas": ("endemias",),
         "titulo": "Risco e alertas em Ovitrampas",

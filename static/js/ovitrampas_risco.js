@@ -6,7 +6,7 @@ const carregarRiscoOvitrampas = (() => {
   const filtroLocalidade = document.getElementById('ovi-risco-localidade');
   const contador = document.getElementById('ovi-risco-total');
   const atualizar = document.getElementById('ovi-risco-atualizar');
-  const situacoes = {pendente: 'Pendente', em_andamento: 'Em andamento', concluida: 'Concluída'};
+  const situacoes = {pendente: 'Pendente', em_andamento: 'Em andamento', concluida: 'Concluída', arquivada: 'Arquivada'};
   const cores = {amarelo: 'Amarelo', laranja: 'Laranja', vermelho: 'Vermelho', verde: 'Verde', roxo: 'Roxo'};
   let armadilhas = [];
   let carregando = false;
@@ -61,7 +61,7 @@ const carregarRiscoOvitrampas = (() => {
     detalhes.append(elemento('summary', 'Histórico de ações'));
     const eventos = elemento('ul');
     for (const acao of registros) {
-      const item = elemento('li', dataBR(acao.data) + ' · ' + acao.descricao);
+      const item = elemento('li', [dataBR(acao.data), acao.ovos + ' ovos', acao.descricao].join(' · '));
       const registro = [situacoes[acao.situacao], acao.responsavel, dataBR(acao.atualizado_em)].filter(Boolean);
       if (acao.revisar) registro.push('Leitura corrigida');
       item.append(elemento('span', registro.join(' · '), 'ovi-risco-sub'));
@@ -72,7 +72,7 @@ const carregarRiscoOvitrampas = (() => {
     return detalhes;
   }
 
-  function linhaDaArmadilha(linha) {
+  function linhaDaArmadilha(linha, mostrandoArquivo) {
     const tr = elemento('tr');
     const contagem = elemento('td');
     const nomeFaixa = [cores[linha.faixa], linha.faixa_label].filter(Boolean).join(' · ');
@@ -81,7 +81,7 @@ const carregarRiscoOvitrampas = (() => {
     if (linha.ciclo) contagem.append(elemento('span', linha.ciclo, 'ovi-risco-sub'));
     if (linha.ocorrencia_label) contagem.append(elemento('span', linha.ocorrencia_label, 'ovi-risco-sub'));
 
-    const acao = linha.acao;
+    const acao = mostrandoArquivo ? null : linha.acao;
     const celulaAcao = elemento('td');
     const acoes = elemento('div', '', 'ovi-risco-acoes');
     if (acao) {
@@ -93,21 +93,26 @@ const carregarRiscoOvitrampas = (() => {
       if (acao.mapa) acoes.append(linkMapa(acao));
       if (acao.situacao === 'pendente') acoes.append(botaoSituacao(linha, 'em_andamento', 'Em andamento'));
       acoes.append(botaoSituacao(linha, 'concluida', 'Concluir'));
-    } else if (linha.faixa === 'verde') {
+    } else if (!mostrandoArquivo && linha.faixa === 'verde') {
       celulaAcao.append(elemento('span', 'Manter rotina de vigilância e troca da palheta'));
-    } else if (linha.faixa === 'sem_leitura') {
+    } else if (!mostrandoArquivo && linha.faixa === 'sem_leitura') {
       celulaAcao.append(elemento('span', 'Conferir a próxima leitura no Laboratório'));
     } else if (!linha.historico.length) {
       celulaAcao.append(elemento('span', 'Sem ação pendente'));
     }
-    if (linha.revisar || acao?.revisar) {
+    if (!mostrandoArquivo && (linha.revisar || acao?.revisar)) {
       celulaAcao.append(elemento('span', 'Leitura corrigida. Confira a ação registrada.', 'ovi-risco-sub'));
     }
-    if (linha.pode_confirmar_revisao) {
+    if (!mostrandoArquivo && linha.pode_confirmar_revisao) {
       acoes.append(botaoSituacao(linha, 'revisada', 'Confirmar revisão'));
     }
     if (acoes.childElementCount) celulaAcao.append(acoes);
-    if (linha.historico.length) celulaAcao.append(historico(linha.historico));
+    const registros = mostrandoArquivo ? linha.historico.filter(item => item.situacao === 'arquivada') : linha.historico;
+    if (registros.length) {
+      const detalhes = historico(registros);
+      detalhes.open = mostrandoArquivo;
+      celulaAcao.append(detalhes);
+    }
 
     const territorio = [linha.localidade, linha.quarteirao && 'Q. ' + linha.quarteirao].filter(Boolean).join(' · ');
     tr.append(elemento('td', linha.ovitrampa_id), elemento('td', territorio || '—'), contagem,
@@ -120,6 +125,7 @@ const carregarRiscoOvitrampas = (() => {
       case 'pendencias': return linha.acao || linha.revisar;
       case 'sem_leitura': return linha.faixa === 'sem_leitura';
       case 'concluida': return linha.historico.some(item => item.situacao === 'concluida');
+      case 'arquivada': return linha.historico.some(item => item.situacao === 'arquivada');
       case '': return true;
       default: return linha.acao?.situacao === filtroSituacao.value;
     }
@@ -129,7 +135,8 @@ const carregarRiscoOvitrampas = (() => {
     const filtradas = armadilhas.filter(linha => situacaoConfere(linha)
       && (!filtroFaixa.value || linha.faixa === filtroFaixa.value)
       && (!filtroLocalidade.value || linha.localidade === filtroLocalidade.value));
-    lista.replaceChildren(...filtradas.map(linhaDaArmadilha));
+    const mostrandoArquivo = filtroSituacao.value === 'arquivada';
+    lista.replaceChildren(...filtradas.map(linha => linhaDaArmadilha(linha, mostrandoArquivo)));
     estado.textContent = filtradas.length === 1 ? '1 armadilha exibida'
       : filtradas.length ? filtradas.length + ' armadilhas exibidas' : 'Nenhuma armadilha para os filtros selecionados.';
   }

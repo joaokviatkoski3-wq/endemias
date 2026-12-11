@@ -25,10 +25,13 @@ class OvitrampasRiscoTests(unittest.TestCase):
                     (3,'Gestor técnico','superadmin',1), (4,'Agente','usuario',1);
             """)
         ovitrampas_laboratorio.ensure_schema(self.banco)
-        self.dia = date.today() - timedelta(days=30)
+        self.dia = date(2026, 12, 2)
+        relogio = patch.object(ovitrampas_risco, "date", wraps=date)
+        self.relogio = relogio.start()
+        self.relogio.today.return_value = date(2026, 12, 31)
+        self.addCleanup(relogio.stop)
         with closing(db.connect(self.banco)) as conn, conn:
             ovitrampas_risco.ensure_sqlite_schema(conn)
-            conn.execute("UPDATE ovitrampas_risco_inicio SET concluido_desde = ?", (self.dia.isoformat(),))
             conn.executescript("""
                 INSERT INTO ovitrampas_calendario_grupos (id_grupo,nome,criado_em) VALUES (980,'Sede','teste');
                 INSERT INTO ovitrampas_diarios (id_diario,nome,criado_em) VALUES (1,'Sede','teste');
@@ -107,13 +110,11 @@ class OvitrampasRiscoTests(unittest.TestCase):
         self.assertEqual(self.fila()["acao"]["raio"], 200)
 
     def test_corte_historico_e_correcao_de_acao_executada(self):
+        self.dia = date(2026, 12, 1)
         primeira = self.inserir(16)
-        with closing(db.connect(self.banco)) as conn, conn:
-            conn.execute("UPDATE ovitrampas_risco_inicio SET concluido_desde = '2000-01-01'", ())
-            conn.execute("UPDATE ovitrampas_laboratorio_lotes SET concluido_em = '1999-01-01' WHERE id_lote = 1")
-        self.assertIsNone(self.fila()["acao"])
+        self.assertEqual(ovitrampas_risco.listar(self.banco), [])
         segunda = self.inserir(18)
-        self.assertEqual(self.fila()["acao"]["raio"], 100)
+        self.assertEqual(self.fila()["acao"]["raio"], 0)
         versao_anterior = self.fila()["versao"]
         self.registrar("concluida")
         with closing(db.connect(self.banco)) as conn, conn:
@@ -125,6 +126,47 @@ class OvitrampasRiscoTests(unittest.TestCase):
         self.assertFalse(self.fila()["revisar"])
         self.assertEqual(len(self.fila()["historico"]), 1)
         self.assertIsNone(self.fila()["acao"])
+
+    def test_virada_arquiva_pendencias_e_mantem_nova_coleta_ativa(self):
+        self.dia = date(2026, 12, 28)
+        concluida = self.inserir(18, "14")
+        self.registrar("concluida")
+        andamento = self.inserir(60, "14")
+        self.registrar("em_andamento")
+        pendente = self.inserir(30, "14", status="pendente")
+        self.assertEqual(self.fila()["acao"]["id_item"], andamento)
+        self.relogio.today.return_value = date(2027, 1, 1)
+        with closing(db.connect(self.banco)) as conn, conn:
+            conn.execute("""
+                UPDATE ovitrampas_laboratorio_lotes SET status='concluido', concluido_em='2027-01-01T09:00:00'
+                 WHERE id_lote=(SELECT id_lote FROM ovitrampas_laboratorio_itens WHERE id_item=?)
+            """, (pendente,))
+        fila = self.fila()
+        self.assertIsNone(fila["acao"])
+        self.assertFalse(fila["revisar"])
+        historico = {acao["id_item"]: acao["situacao"] for acao in fila["historico"]}
+        self.assertEqual(historico, {concluida: "concluida", andamento: "arquivada", pendente: "arquivada"})
+        self.assertIsNone(ovitrampas_risco.consultar_acao(self.banco, "A-01", andamento))
+        self.assertEqual(ovitrampas_risco.consultar_acao(self.banco, "A-01", andamento, historico="arquivada")["raio"], 200)
+        nova = self.inserir(34, "1")
+        self.assertEqual(self.fila()["acao"]["id_item"], nova)
+        self.assertEqual(self.fila()["acao"]["raio"], 150)
+        self.registrar("concluida")
+        self.assertEqual(
+            next(a for a in self.fila()["historico"] if a["id_item"] == andamento)["situacao"], "arquivada",
+        )
+
+    def test_arquivo_preserva_acao_concluida_e_nova_acao_de_leitura_corrigida(self):
+        item = self.inserir(18, "14")
+        self.registrar("concluida")
+        with closing(db.connect(self.banco)) as conn, conn:
+            conn.execute("UPDATE ovitrampas_laboratorio_itens SET ovos = 78 WHERE id_item = ?", (item,))
+        self.assertEqual(self.fila()["acao"]["raio"], 200)
+        self.relogio.today.return_value = date(2027, 1, 1)
+        self.assertIsNone(self.fila()["acao"])
+        for historico, raio in (("1", 0), ("arquivada", 200)):
+            mapa = ovitrampas_risco.consultar_acao(self.banco, "A-01", item, historico=historico)
+            self.assertEqual(mapa["raio"], raio)
 
     def test_mapa_primeiro_amarelo_exige_quarteirao_da_localidade(self):
         self.inserir(18)
