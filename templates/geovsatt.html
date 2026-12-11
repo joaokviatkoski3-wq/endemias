@@ -283,7 +283,7 @@
     <button id="geo-sidebar-backdrop" class="geo-sidebar-backdrop" type="button" aria-label="Fechar menu" hidden></button>
 
     <main class="geo-map-wrap">
-      <div id="geo-map" class="geo-map" aria-label="Mapa territorial do GeoVSATT"{% if endemias %} data-endemias="{{ endemias }}"{% endif %}{% if ambiental %} data-ambiental="{{ ambiental }}"{% endif %}></div>
+      <div id="geo-map" class="geo-map" aria-label="Mapa territorial do GeoVSATT"{% if endemias %} data-endemias="{{ endemias }}"{% endif %}{% if ambiental %} data-ambiental="{{ ambiental }}"{% endif %}{% if tem_permissao('gestao') %} data-gestao-ovitrampas="1"{% endif %}></div>
       <div class="geo-map-title">
         <strong>{{ 'Mapa offline' if modo_offline else 'Mapa territorial' }}</strong>
         <span id="geo-base-label">Sem imagem-base · dados institucionais</span>

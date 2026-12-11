@@ -18,7 +18,7 @@
     if (visiveis().some(l => l.isLoading())) return;
     clearTimeout(espera);
     imprimir.disabled = false;
-    estado.textContent = falha ? 'Parte da base cartográfica está indisponível. O raio e os quarteirões permanecem visíveis.' : '';
+    estado.textContent = falha ? 'Parte da base cartográfica está indisponível. A área de bloqueio permanece visível.' : '';
   }
 
   function aguardar() {
@@ -50,7 +50,12 @@
   const raio = L.geoJSON(dados.circulo, {style: {color: '#ffe355', opacity: 1, weight: 2.5, fillColor: '#ffd657', fillOpacity: .04}}).addTo(mapa);
   const eixosRuas = L.featureGroup(dados.rotulos_ruas.flatMap(rua => rua.linhas.map(linha =>
     L.polyline(linha, {interactive: false, color: '#83958c', opacity: .65, weight: 2}))));
-  L.circleMarker(dados.centro, {radius: 6, color:'#fff', weight: 2, fillColor:'#bf3119', fillOpacity: 1}).addTo(mapa);
+  if (!dados.ocultar_centro) {
+    L.circleMarker(dados.centro, {radius: 6, color:'#fff', weight: 2, fillColor:'#bf3119', fillOpacity: 1}).addTo(mapa);
+  }
+  for (const ponto of dados.suspeitos || []) {
+    L.circleMarker(ponto, {radius: 5, color: '#fff', weight: 1.5, fillColor: '#7c3aed', fillOpacity: 1}).addTo(mapa);
+  }
   const container = mapa.getContainer();
   const svg = (tag, atributos = {}) => {
     const elemento = document.createElementNS('http://www.w3.org/2000/svg', tag);

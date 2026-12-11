@@ -5,14 +5,15 @@ from datetime import date, timedelta
 import json
 
 from shapely import orient_polygons
-from shapely.geometry import Polygon, mapping
+from shapely import make_valid
+from shapely.geometry import Point, Polygon, mapping, shape
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
-from app_core import db, esporotricose_bloqueio, visitas_integradas
+from app_core import db, esporotricose_bloqueio, registro_geografico, visitas_integradas
 
 from app_core.geovsatt_malha import _partes_poligonais
-from app_core.territorio import chave_territorial
+from app_core.territorio import chave_territorial, quarteirao_canonico
 from app_core.geovsatt_malha import blocos as agrupar_blocos
 
 
@@ -210,3 +211,31 @@ def folha(target, base_dir, fonte, evento, parametros, malha):
     if not evento["centro"]:
         return None
     return esporotricose_bloqueio.mapa(target, base_dir, evento["centro"], raio, malha=malha)
+
+
+def folha_risco_ovitrampa(target, base_dir, acao, malha):
+    centro = esporotricose_bloqueio.coordenadas(acao)
+    if acao["raio"]:
+        if not centro:
+            return None
+        return esporotricose_bloqueio.mapa(target, base_dir, centro, acao["raio"], malha=malha)
+
+    codigo = quarteirao_canonico(acao["quarteirao"])
+    localidade = registro_geografico._norm(acao["localidade"])
+    if not codigo or not localidade:
+        return None
+    geometrias = []
+    for feature in (malha or {}).get("features", []):
+        props = feature["properties"]
+        nome = registro_geografico._norm(props.get("Localidade_nome") or props.get("Localidade_origem"))
+        if nome == localidade and quarteirao_canonico(props.get("id_quart") or props.get("id_Q")) == codigo:
+            geometrias.append(make_valid(shape(feature["geometry"])))
+    if len(geometrias) != 1 or geometrias[0].is_empty or geometrias[0].area <= 0:
+        return None
+    area = geometrias[0]
+    mostrar_centro = bool(centro and area.covers(Point(centro[::-1])))
+    if not mostrar_centro:
+        ponto = area.representative_point()
+        centro = (ponto.y, ponto.x)
+    mapa = esporotricose_bloqueio.mapa(target, base_dir, centro, 0, malha=malha, quarteirao=area)
+    return mapa | {"somente_quarteirao": True, "ocultar_centro": not mostrar_centro}

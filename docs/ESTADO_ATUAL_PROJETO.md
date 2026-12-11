@@ -1,7 +1,15 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 10/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 11/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
+
+## Desenvolvimento em Ovitrampas
+
+- A versão **2.54.0** em `codex/risco-ovitrampas` acrescenta **Risco e alertas**,
+  contador no menu e acesso à página Ovitrampas para admin e superadmin.
+  As rotas da Central de campo e dos lançamentos do Laboratório seguem
+  independentes. Aplicar a migração PostgreSQL `0063_ovitrampas_risco.sql`
+  antes de ativar a versão. [Regras e operação](OVITRAMPAS_RISCO.md)
 
 ## Condomínios em produção
 

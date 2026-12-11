@@ -13,13 +13,24 @@
   {% if animal %}
   <a href="{{ url_for('esporotricose.page_doente_detalhe', id_animal=animal.id_animal_doente) }}">Abrir cadastro</a>
   {% else %}
-  <a href="{{ voltar }}">Voltar ao cadastro</a>
+  <a href="{{ voltar }}">{{ "Voltar a Risco e alertas" if raio_fixo else "Voltar ao cadastro" }}</a>
   {% endif %}
   {% if mapa %}
+  {% if not raio_fixo %}
   <form method="get">
     <label>Raio (m) <input type="number" name="raio" min="1" max="10000" value="{{ mapa.raio_metros }}" required></label>
     <button type="submit">Atualizar mapa</button>
   </form>
+  {% endif %}
+  {% if cruzamento %}
+  <form method="get" aria-label="Período de notificações de dengue">
+    <input type="hidden" name="armadilha" value="{{ armadilha }}">
+    {% if request.args.get("historico") == "1" %}<input type="hidden" name="historico" value="1">{% endif %}
+    <label>De <input type="date" name="inicio" value="{{ cruzamento.inicio }}" required></label>
+    <label>Até <input type="date" name="fim" value="{{ cruzamento.fim }}" required></label>
+    <button type="submit">Atualizar casos suspeitos</button>
+  </form>
+  {% endif %}
   <button id="alternar-satelite" type="button" aria-pressed="false">Ver sem satélite</button>
   <button id="imprimir-mapa" type="button" disabled>Imprimir / salvar em PDF</button>
   {% endif %}
@@ -31,7 +42,7 @@
   </header>
   {% if mapa %}
   <div class="conteudo">
-    <div id="mapa-bloqueio" aria-label="Mapa do raio de {{ mapa.raio_metros }} metros com quarteirões e ruas">
+    <div id="mapa-bloqueio" aria-label="{{ 'Mapa de bloqueio do quarteirão' if mapa.somente_quarteirao else 'Mapa do raio de ' ~ mapa.raio_metros ~ ' metros com quarteirões e ruas' }}">
       <div class="norte" aria-label="Norte">↑ N</div>
     </div>
     <aside class="informacoes" aria-label="Informações do mapa">
@@ -48,7 +59,14 @@
   </dl>
   {% if mapa %}
   <p class="estado" id="mapa-estado" role="status">Carregando imagem e ruas…</p>
-  <div class="legenda"><span><i class="centro"></i> {{ "Ponto do animal" if animal else "Ponto de referência" }}</span><span><i class="raio"></i> Raio de {{ mapa.raio_metros }} m</span><span><i class="quarteirao"></i> Limite de quarteirão</span></div>
+  <div class="legenda">
+    {% if not mapa.ocultar_centro %}<span><i class="centro"></i> {{ "Ponto do animal" if animal else "Ponto de referência" }}</span>{% endif %}
+    <span><i class="raio"></i> {{ "Quarteirão do bloqueio" if mapa.somente_quarteirao else "Raio de " ~ mapa.raio_metros ~ " m" }}</span>
+    <span><i class="quarteirao"></i> Limite de quarteirão</span>
+  </div>
+  {% if cruzamento %}
+  <p><strong>{{ cruzamento.total }}</strong> notificações suspeitas ou em investigação no raio, de {{ cruzamento.inicio[8:10] }}/{{ cruzamento.inicio[5:7] }}/{{ cruzamento.inicio[:4] }} a {{ cruzamento.fim[8:10] }}/{{ cruzamento.fim[5:7] }}/{{ cruzamento.fim[:4] }}. Os pontos roxos representam essas notificações.</p>
+  {% endif %}
   <section class="atingidos">
     <h2>Quarteirões atingidos</h2>
     {% if not mapa.camada_disponivel %}

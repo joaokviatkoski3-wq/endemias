@@ -668,7 +668,8 @@ function iniciarGeoVSATT() {
                        props.ano >= 2026 && props.situacao !== 'Negativo ou descartado') {
               action = element('a', 'geo-feature-action', 'Imprimir mapa de bloqueio');
               action.href = '/geovsatt/dengue/' + encodeURIComponent(feature.id) + '/mapa-bloqueio';
-            } else if (mapNode.dataset.endemias && ['ovitrampas', 'ovitrampas_bloqueios'].includes(id) && props.leitura_bloqueio) {
+            } else if (mapNode.dataset.gestaoOvitrampas && mapNode.dataset.endemias &&
+                       ['ovitrampas', 'ovitrampas_bloqueios'].includes(id) && props.leitura_bloqueio) {
               action = element('a', 'geo-feature-action', 'Imprimir mapa de bloqueio');
               action.href = mapNode.dataset.endemias + '/ovitrampas/mapa-bloqueio/' +
                 encodeURIComponent(props.leitura_bloqueio);

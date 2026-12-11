@@ -193,6 +193,7 @@ body.ovi-diario-is-dragging{cursor:grabbing!important;user-select:none!important
 
 <div class="ovi-tabs" role="tablist">
   <button class="ovi-tab active" type="button" data-ovi-tab="leituras">Leituras</button>
+  <button class="ovi-tab" type="button" data-ovi-tab="risco">Risco e alertas <span id="ovi-risco-total" hidden></span></button>
   <button class="ovi-tab" type="button" data-ovi-tab="monitoramento">Monitoramento</button>
   <button class="ovi-tab" type="button" data-ovi-tab="armadilhas">Armadilhas</button>
   <button class="ovi-tab" type="button" data-ovi-tab="diarios">Diários</button>
@@ -204,6 +205,8 @@ body.ovi-diario-is-dragging{cursor:grabbing!important;user-select:none!important
   {% endif %}
   <button class="ovi-tab" type="button" data-ovi-tab="calendario">Calendário</button>
 </div>
+
+{% include "ovitrampas_risco.html" %}
 
 {% if usuario_atual and usuario_atual.nivel in ['superadmin', 'admin', 'operador'] %}
 <section class="ovi-panel" id="ovi-panel-envios-tbo" hidden>
@@ -1970,14 +1973,16 @@ async function abrirTboPrevia(grupo) {
   }
 }
 
-if (new URLSearchParams(location.search).get('aba') === 'envios-tbo') {
-  document.addEventListener('DOMContentLoaded', () => document.querySelector('[data-ovi-tab="envios-tbo"]')?.click());
+const oviAbaInicial = new URLSearchParams(location.search).get('aba');
+if (['envios-tbo', 'risco'].includes(oviAbaInicial)) {
+  document.addEventListener('DOMContentLoaded', () => document.querySelector(`[data-ovi-tab="${oviAbaInicial}"]`)?.click());
 }
 document.getElementById('ovi-tbo-atualizar')?.addEventListener('click', () => carregarTboGrupos().catch(e => toast('Erro ao carregar grupos TBO: ' + e.message, 'error')));
 document.querySelectorAll('[data-ovi-tab]').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('[data-ovi-tab]').forEach(b => b.classList.toggle('active', b === btn));
   const alvo = btn.dataset.oviTab;
   document.getElementById('ovi-panel-leituras').hidden = alvo !== 'leituras';
+  document.getElementById('ovi-panel-risco').hidden = alvo !== 'risco';
   document.getElementById('ovi-panel-monitoramento').hidden = alvo !== 'monitoramento';
   document.getElementById('ovi-panel-armadilhas').hidden = alvo !== 'armadilhas';
   document.getElementById('ovi-panel-diarios').hidden = alvo !== 'diarios';
@@ -1986,6 +1991,7 @@ document.querySelectorAll('[data-ovi-tab]').forEach(btn => btn.addEventListener(
   const painelTbo=document.getElementById('ovi-panel-envios-tbo');
   if(painelTbo)painelTbo.hidden=alvo!=='envios-tbo';
   document.getElementById('ovi-panel-calendario').hidden = alvo !== 'calendario';
+  if (alvo === 'leituras') carregarOvitrampas().catch(e => toast('Erro ao carregar ovitrampas: ' + e.message, 'error'));
   if (alvo === 'monitoramento') {
     const tarefa = oviMonitorOpcoesCarregadas
       ? carregarMonitoramento()
@@ -1996,6 +2002,7 @@ document.querySelectorAll('[data-ovi-tab]').forEach(btn => btn.addEventListener(
   if (alvo === 'diarios') carregarDiarios().catch(e => toast('Erro ao carregar diários: ' + e.message, 'error'));
   if (alvo === 'laboratorio') carregarOviLaboratorio().catch(e => toast('Erro ao carregar laboratório: ' + e.message, 'error'));
   if (alvo === 'envios-tbo') carregarTboGrupos().catch(e => toast('Erro ao carregar grupos TBO: ' + e.message, 'error'));
+  if (alvo === 'risco') carregarRiscoOvitrampas();
   if (alvo === 'calendario') carregarCalendario().catch(e => toast('Erro ao carregar calendário: ' + e.message, 'error'));
 }));
 document.getElementById('ovi-atualizar').addEventListener('click', () => carregarOvitrampas().catch(e => toast('Erro ao carregar ovitrampas: ' + e.message, 'error')));
@@ -2221,6 +2228,9 @@ document.getElementById('ovi-arm-form').addEventListener('submit', async e => {
     toast('Erro ao atualizar cadastro: ' + err.message, 'error');
   }
 });
-carregarOviMonitorOpcoesArmadilhas().catch(e => toast('Erro ao carregar opções do monitoramento: ' + e.message, 'error'));
-carregarOvitrampas().catch(e => toast('Erro ao carregar ovitrampas: ' + e.message, 'error'));
-</script>{% endblock %}
+if (!['envios-tbo', 'risco'].includes(oviAbaInicial)) {
+  carregarOvitrampas().catch(e => toast('Erro ao carregar ovitrampas: ' + e.message, 'error'));
+}
+</script>
+<script src="{{ url_for('static', filename='js/ovitrampas_risco.js', v=APP_VERSION) }}" nonce="{{ csp_nonce() }}"></script>
+{% endblock %}

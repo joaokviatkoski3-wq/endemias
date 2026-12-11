@@ -1,0 +1,68 @@
+<section class="ovi-panel" id="ovi-panel-risco" hidden aria-label="Risco e alertas">
+  <style nonce="{{ csp_nonce() }}">
+    .ovi-risco-faixas { display:flex; flex-wrap:wrap; gap:.45rem; margin:0 0 1rem; }
+    .ovi-risco-faixa { display:inline-block; border:1px solid currentColor; border-radius:4px; padding:.16rem .45rem; font-weight:700; line-height:1.4; white-space:nowrap; color:#334155; background:#f1f5f9; }
+    .ovi-risco-faixa.verde { color:#166534; background:#dcfce7; }
+    .ovi-risco-faixa.amarelo { color:#854d0e; background:#fef3c7; }
+    .ovi-risco-faixa.laranja { color:#9a3412; background:#ffedd5; }
+    .ovi-risco-faixa.vermelho { color:#991b1b; background:#fee2e2; }
+    .ovi-risco-faixa.roxo { color:#6b21a8; background:#f3e8ff; }
+    .ovi-risco-filtros, .ovi-risco-acoes { display:flex; gap:.6rem; flex-wrap:wrap; align-items:end; margin-bottom:.65rem; }
+    .ovi-risco-filtros label { display:block; margin-bottom:.25rem; }
+    .ovi-risco-filtros select { min-width:9rem; max-width:100%; }
+    .ovi-risco-sub { display:block; margin-top:.35rem; color:var(--text2); font-size:.8rem; }
+    .ovi-risco-andamento { font-weight:700; }
+    .ovi-risco-historico { margin-top:.45rem; }
+    .ovi-risco-historico summary { font-weight:600; cursor:pointer; }
+    .ovi-risco-historico li { margin:.3rem 0; }
+    .ovi-risco-acoes { align-items:center; margin:.45rem 0 0; }
+    #ovi-risco-lista td { vertical-align:top; }
+    #ovi-risco-total { background:var(--surface); color:var(--text); border-radius:12px; padding:.04rem .4rem; margin-left:.22rem; }
+  </style>
+  <div class="chart-card">
+    <div class="chart-hd"><h2 class="chart-title">Prioridades por armadilha</h2></div>
+    <div class="ovi-risco-faixas" aria-label="Faixas em ovos por leitura">
+      <span class="ovi-risco-faixa verde">Negativo · 0</span>
+      <span class="ovi-risco-faixa amarelo">Baixo · 1–24</span>
+      <span class="ovi-risco-faixa laranja">Médio · 25–50</span>
+      <span class="ovi-risco-faixa vermelho">Alto · 51–99</span>
+      <span class="ovi-risco-faixa roxo">Crítico · 100+</span>
+    </div>
+    <div class="ovi-risco-filtros">
+      <div class="f-g">
+        <label for="ovi-risco-situacao">Situação</label>
+        <select id="ovi-risco-situacao">
+          <option value="pendencias">Pendentes e em revisão</option>
+          <option value="pendente">Pendentes</option>
+          <option value="em_andamento">Em andamento</option>
+          <option value="concluida">Com ações concluídas</option>
+          <option value="sem_leitura">Sem leitura</option>
+          <option value="">Todas</option>
+        </select>
+      </div>
+      <div class="f-g">
+        <label for="ovi-risco-faixa">Faixa atual</label>
+        <select id="ovi-risco-faixa">
+          <option value="">Todas</option>
+          <option value="verde">Verde · Negativo</option>
+          <option value="amarelo">Amarelo · Baixo</option>
+          <option value="laranja">Laranja · Médio</option>
+          <option value="vermelho">Vermelho · Alto</option>
+          <option value="roxo">Roxo · Crítico</option>
+        </select>
+      </div>
+      <div class="f-g">
+        <label for="ovi-risco-localidade">Localidade</label>
+        <select id="ovi-risco-localidade"><option value="">Todas</option></select>
+      </div>
+      <button class="btn btn-outline btn-sm" type="button" id="ovi-risco-atualizar">Atualizar fila</button>
+    </div>
+    <div id="ovi-risco-estado" class="ovi-risco-sub" role="status"></div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Armadilha</th><th>Localidade / quarteirão</th><th>Leitura atual</th><th>Leitura anterior</th><th>Ação e situação</th></tr></thead>
+        <tbody id="ovi-risco-lista"></tbody>
+      </table>
+    </div>
+  </div>
+</section>

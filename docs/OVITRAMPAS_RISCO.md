@@ -1,0 +1,35 @@
+# Risco e alertas em Ovitrampas
+
+**Admin e superadmin** acompanham a fila em **Ovitrampas → Risco e alertas**.
+O contador do menu soma armadilhas com ação pendente, em andamento ou com
+correção de leitura a revisar. O app de campo e os lançamentos do Laboratório
+mantêm seus próprios acessos.
+
+| Faixa | Ovos | Ação operacional |
+| --- | --- | --- |
+| Verde, negativo | 0 | Rotina e troca de palheta. Reinicia a sequência positiva. |
+| Amarelo, baixo | 1–24 | Mapa do quarteirão na primeira leitura. Duas amarelas seguidas geram 100 m. |
+| Laranja, médio | 25–50 | Alerta para busca ativa e visita casa a casa. Após amarelo, manter a ação amarela em 100 m. Duas laranjas seguidas geram 150 m. |
+| Vermelho, alto | 51–99 | Intervenção em 200 m já na primeira leitura. Vermelho consecutivo no mesmo ciclo do Calendário acrescenta a indicação de tratamento perifocal. |
+| Roxo, crítico | 100 ou mais | Mutirão em 300 m imediato, com indicação de perifocal e cruzamento com notificações suspeitas. |
+
+Amarelo e laranja podem contar reincidência entre ciclos. A fila usa o
+encadeamento das coletas da mesma armadilha. Uma coleta intermediária sem
+contagem interrompe a comparação e aparece como **Sem leitura**, sem fechar
+uma ação já aberta. No vermelho, registrar grupo e ciclo no Calendário para
+confirmar a repetição dentro do mesmo ciclo.
+
+A cor da leitura atual e a prioridade pendente são independentes. Uma queda
+de faixa preserva a ação mais urgente até a gestão registrar o atendimento.
+O mapa usa o cadastro territorial da armadilha e a malha ativa do GeoVSATT.
+Em **Abrir mapa**, confira se a área abre antes de encaminhar a ação à equipe.
+No roxo, a camada cruza casos georreferenciados em investigação dentro de
+300 m, com os mesmos acessos de Pacientes de dengue. O período inicial cobre
+30 dias, ajustáveis na folha. A indicação de tratamento depende de validação
+técnica e registro de execução em campo.
+
+O alerta aparece na conclusão local do lote, antes da sincronização com o
+Conta Ovos. A migração 0063 registra o início do acompanhamento. As leituras
+concluídas antes desse ponto servem de referência para a próxima troca. As
+correções de leituras recalculam a fila e sinalizam o acompanhamento já
+registrado para revisão.

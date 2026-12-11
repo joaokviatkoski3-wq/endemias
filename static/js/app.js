@@ -259,6 +259,26 @@ function refreshSortableTable(tableOrId) {
 }
 window.refreshSortableTable = refreshSortableTable;
 
+function atualizarContadorOvitrampas(total) {
+  document.querySelectorAll('[data-ovi-menu-badge]').forEach(badge => {
+    badge.hidden = total < 1;
+    badge.textContent = String(total);
+    badge.setAttribute('aria-label', total + (total === 1 ? ' armadilha com pendência' : ' armadilhas com pendências'));
+    const link = badge.closest('a');
+    if (link) link.href = total ? '/ovitrampas?aba=risco' : '/ovitrampas';
+  });
+}
+
+async function consultarContadorOvitrampas() {
+  if (!document.querySelector('[data-ovi-menu-badge]')) return;
+  try {
+    const resposta = await fetch('/api/ovitrampas/risco?contador=1');
+    if (resposta.ok && !resposta.redirected) atualizarContadorOvitrampas((await resposta.json()).pendentes);
+  } catch {
+    // Mantém o último valor conhecido enquanto a rede estiver indisponível.
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   setDesktopNav(localStorage.getItem('desktop_nav_open') === '1');
   initMultiPickers();
@@ -277,6 +297,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (desktopToggle) desktopToggle.addEventListener('click', toggleDesktopNav);
   if (userToggle) userToggle.addEventListener('click', toggleUserMenu);
   if (themeToggle) themeToggle.addEventListener('click', toggleDark);
+  consultarContadorOvitrampas();
+  if (mobileOpen) mobileOpen.addEventListener('click', consultarContadorOvitrampas);
+  if (desktopToggle) desktopToggle.addEventListener('click', consultarContadorOvitrampas);
 
   document.querySelectorAll('form[data-confirm]').forEach(form => {
     form.addEventListener('submit', event => {

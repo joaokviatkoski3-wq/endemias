@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, url_for
+from shapely.geometry import Point, shape
 
 from app_core import audit
 from app_core import auth as auth_core
@@ -21,10 +22,14 @@ from app_core import contaovos_tbo_territorio
 from app_core import esporotricose_bloqueio
 from app_core import geovsatt as geo
 from app_core import geovsatt_bloqueios as bloqueios
+from app_core import geovsatt_catalogo
+from app_core import geovsatt_enderecos
+from app_core import geovsatt_vigilancia
 from app_core import ovitrampas as ovitrampas_core
 from app_core import ovitrampas_export
 from app_core import ovitrampas_kml
 from app_core import ovitrampas_laboratorio as ovi_lab_core
+from app_core import ovitrampas_risco as risco
 
 
 bp = Blueprint("ovitrampas", __name__)
@@ -56,6 +61,13 @@ def nivel_min(nivel):
     return auth_core.nivel_min(nivel, _usuario_atual)
 
 
+@bp.before_request
+@login_required
+@nivel_min("admin")
+def restringir_a_gestao():
+    """Todas as abas deste módulo são da gestão. Campo e Laboratório têm rotas próprias."""
+
+
 @bp.route("/ovitrampas")
 @login_required
 def page():
@@ -64,6 +76,101 @@ def page():
         distritos=ovitrampas_core.distritos(_db_path()),
         agentes=bh.catalogo_agentes(ovitrampas_core.agentes(_db_path())),
     )
+
+
+@bp.get("/api/ovitrampas/risco")
+def api_risco():
+    filas = risco.listar(_db_path())
+    pendentes = sum(bool(fila["acao"] or fila["revisar"]) for fila in filas)
+    if request.args.get("contador") == "1":
+        return jsonify({"pendentes": pendentes})
+    detalhes = []
+    for fila in filas:
+        dados = {k: v for k, v in fila.items() if k not in {"pendentes", "revisoes", "revisaveis"}}
+        dados["pode_confirmar_revisao"] = bool(fila["revisaveis"])
+        dados["faixa_label"] = risco.FAIXAS[fila["faixa"]]
+        dados["ocorrencia_label"] = ovi_lab_core.OCORRENCIAS.get(fila["ocorrencia"])
+        acao = dados["acao"]
+        if acao and acao["raio"] is not None:
+            acao["mapa"] = url_for("ovitrampas.page_risco_mapa", id_item=acao["id_item"],
+                                  armadilha=fila["ovitrampa_id"])
+            if acao["raio"] == 0 and not (acao["quarteirao"] and acao["localidade"]):
+                acao["pendencia_mapa"] = "Confira a localidade e o quarteirão da armadilha."
+            elif acao["raio"] and not esporotricose_bloqueio.coordenadas(acao):
+                acao["pendencia_mapa"] = "Confira as coordenadas da armadilha."
+        for anterior in dados["historico"]:
+            if anterior["raio"] is not None:
+                anterior["mapa"] = url_for("ovitrampas.page_risco_mapa", id_item=anterior["id_item"],
+                                          armadilha=fila["ovitrampa_id"], historico=1)
+        detalhes.append(dados)
+    return jsonify({"armadilhas": detalhes, "pendentes": pendentes})
+
+
+@bp.put("/api/ovitrampas/risco/<path:ovitrampa_id>")
+def api_risco_atualizar(ovitrampa_id):
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify({"erro": "Informe a situação da ação."}), 400
+    try:
+        risco.atualizar(_db_path(), ovitrampa_id, dados.get("situacao"), dados.get("versao"),
+                       _usuario_atual())
+    except ValueError as exc:
+        return jsonify({"erro": str(exc)}), 409
+    audit.registrar_evento(get_db, "ovitrampa_risco_situacao", "ovitrampas", ovitrampa_id,
+                          detalhes={"situacao": dados["situacao"]})
+    return jsonify({"ok": True})
+
+
+def _suspeitas_no_bloqueio(target, base, usuario, mapa, malha):
+    if not current_app.config.get("SETORES_ENABLED"):
+        return None
+    camada = geovsatt_catalogo.obter(target, "dengue", geo.BASES)
+    if not camada["disponivel"] or not geo.pode_ver_camada(target, camada, usuario):
+        return None
+    hoje = date.today()
+    try:
+        inicio = date.fromisoformat(request.args.get("inicio") or (hoje - timedelta(days=29)).isoformat())
+        fim = date.fromisoformat(request.args.get("fim") or hoje.isoformat())
+    except ValueError:
+        abort(400, "Informe datas válidas para o cruzamento.")
+    if inicio > fim:
+        abort(400, "A data inicial deve ser anterior ou igual à data final.")
+    localizador = geovsatt_enderecos.Localizador(
+        target, geo.BASES, malha, current_app.config["GEOVSATT_CNEFE_CSV"],
+        bases_cartograficas_db=geo.bases_cartograficas.arquivo(base),
+    )
+    area = shape(mapa["circulo"])
+    pontos = []
+    for caso in geovsatt_vigilancia.preparar_dengue(target, localizador):
+        data_caso = str(caso["data_notificacao"] or "")[:10]
+        if (caso["situacao"] == "Suspeito ou em investigação" and caso["centro"]
+                and inicio.isoformat() <= data_caso <= fim.isoformat()
+                and area.covers(Point(caso["centro"][::-1]))):
+            pontos.append(caso["centro"])
+    mapa["suspeitos"] = pontos
+    return {"inicio": inicio.isoformat(), "fim": fim.isoformat(), "total": len(pontos)}
+
+
+@bp.get("/ovitrampas/risco/mapa/<int:id_item>")
+def page_risco_mapa(id_item):
+    target, usuario = _db_path(), _usuario_atual()
+    acao = risco.consultar_acao(target, request.args.get("armadilha", ""), id_item,
+                               historico=request.args.get("historico") == "1")
+    if acao is None:
+        abort(404)
+    base = current_app.config["BASE_DIR"]
+    malha = geo.malha_bloqueios(target, base, usuario)
+    mapa = bloqueios.folha_risco_ovitrampa(target, base, acao, malha)
+    cruzamento = _suspeitas_no_bloqueio(target, base, usuario, mapa, malha) if mapa and acao["raio"] == 300 else None
+    return render_template(
+        "esporotricose_mapa_bloqueio.html", mapa=mapa, animal=None, raio_fixo=True, cruzamento=cruzamento,
+        armadilha=acao["ovitrampa_id"], voltar=url_for("ovitrampas.page", aba="risco"),
+        titulo="Mapa de bloqueio de ovitrampa", setor_titulo="Vigilância de Endemias",
+        mensagem_sem_mapa="Confira o quarteirão e as coordenadas no cadastro da armadilha.",
+        referencia=[("Armadilha", acao["ovitrampa_id"]), ("Localidade", acao["localidade"]),
+                    ("Quarteirão", acao["quarteirao"]), ("Coleta", acao["data"]), ("Ovos", acao["ovos"]),
+                    ("Ação", acao["descricao"])],
+    ), 200, {"Cache-Control": "private, no-store"}
 
 
 @bp.get("/api/ovitrampas/tbo/grupos")

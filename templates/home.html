@@ -52,7 +52,7 @@
       <strong>{{ kpis.focos_atrasados }}</strong>
       <span>notificações pendentes há 7+ dias</span>
     </a>
-    {% if usuario_atual and usuario_atual.nivel in ['superadmin', 'admin', 'operador'] %}
+    {% if usuario_atual and usuario_atual.nivel in ['superadmin', 'admin'] %}
     <a class="ops-alert" href="/ovitrampas?aba=envios-tbo">
       <strong>TBO</strong>
       <span>Conferir envios ao Conta Ovos</span>

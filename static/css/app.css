@@ -1237,6 +1237,7 @@ tbody tr:hover td { background:var(--tr-hover); }
   line-height:1;
   padding:0 5px;
 }
+[data-ovi-menu-badge][hidden] { display:none; }
 
 .sidebar-desktop-foot {
   border-top:1px solid var(--border);

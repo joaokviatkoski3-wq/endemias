@@ -133,7 +133,7 @@ class OvitrampasKmlTests(unittest.TestCase):
         with client.session_transaction() as sess:
             sess["uid"] = 1
         conteudo, resumo = self.gerar()
-        with patch.object(rotas.auth_core, "usuario_atual", return_value={"id_usuario": 1}), \
+        with patch.object(rotas.auth_core, "usuario_atual", return_value={"id_usuario": 1, "nivel": "admin"}), \
                 patch.object(rotas.ovitrampas_kml, "gerar_kml", return_value=(conteudo, resumo)) as gerar, \
                 patch.object(rotas.audit, "registrar_evento") as auditar:
             response = client.post("/api/ovitrampas/armadilhas/exportar.kml?distrito=Sede&busca=97")

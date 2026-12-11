@@ -40,6 +40,7 @@ const AGENDA_TYPE_LABELS = {{ AGENDA_TIPO_LABELS|tojson }};
       <img src="/static/icons/{{ module.icon }}" alt="" class="icon-svg"> {{ module.sidebar_title }}
       {% if module.badge == 'notificacoes' and nav_pendentes %}<span class="badge-nav" style="background:#ef4444;color:#fff;font-size:9px;font-weight:700;border-radius:20px;padding:1px 5px;margin-left:4px;">{{ nav_pendentes }}</span>{% endif %}
       {% if module.badge == 'agenda' %}<span id="badge-agenda-mobile" style="display:none;background:#ef4444;color:#fff;font-size:9px;font-weight:700;border-radius:20px;padding:1px 5px;margin-left:4px;"></span>{% endif %}
+      {% if module.badge == 'ovitrampas' %}<span class="sidebar-badge" data-ovi-menu-badge hidden></span>{% endif %}
     </a>
     {% endfor %}
     {% endfor %}
@@ -130,6 +131,7 @@ const AGENDA_TYPE_LABELS = {{ AGENDA_TIPO_LABELS|tojson }};
           <span>{{ module.sidebar_title }}</span>
           {% if module.badge == 'notificacoes' and nav_pendentes %}<strong class="sidebar-badge">{{ nav_pendentes }}</strong>{% endif %}
           {% if module.badge == 'agenda' %}<strong id="badge-agenda" class="sidebar-badge" style="display:none;"></strong>{% endif %}
+          {% if module.badge == 'ovitrampas' %}<strong class="sidebar-badge" data-ovi-menu-badge hidden></strong>{% endif %}
         </a>
         {% endfor %}
       </section>

@@ -72,12 +72,18 @@ def _rotulos_ruas(base_dir, janela, raio):
     return marcadores
 
 
-def mapa(target, base_dir, centro, raio_metros=RAIO_METROS, *, malha=None):
+def mapa(target, base_dir, centro, raio_metros=RAIO_METROS, *, malha=None, quarteirao=None):
     lat, lon = centro
-    raio = _circulo(lat, lon, raio_metros)
-    _, sul, _, norte = _circulo(lat, lon, raio_metros * 1.32).bounds
-    oeste, _, leste, _ = _circulo(lat, lon, raio_metros * 1.68).bounds
-    janela = box(oeste, sul, leste, norte)
+    if quarteirao is None:
+        raio = _circulo(lat, lon, raio_metros)
+        _, sul, _, norte = _circulo(lat, lon, raio_metros * 1.32).bounds
+        oeste, _, leste, _ = _circulo(lat, lon, raio_metros * 1.68).bounds
+        janela = box(oeste, sul, leste, norte)
+    else:
+        raio = quarteirao
+        oeste, sul, leste, norte = raio.bounds
+        margem = max(leste - oeste, norte - sul) * .35
+        janela = box(oeste - margem, sul - margem, leste + margem, norte + margem)
     camada = {"type": "FeatureCollection", "features": []}
     atingidos = []
     try:
@@ -95,7 +101,7 @@ def mapa(target, base_dir, centro, raio_metros=RAIO_METROS, *, malha=None):
         localidade = props.get("Localidade_nome") or props.get("Localidade_origem") or props.get("Localidade") or ""
         if str(localidade).isdecimal():
             localidade = ""
-        area = geometria.intersection(raio).area
+        area = geometria.intersection(raio).area if quarteirao is None else geometria.equals(quarteirao)
         if area > 0:
             atingidos.append({"codigo": str(codigo), "localidade": str(localidade),
                               "parcial": not raio.covers(geometria)})
