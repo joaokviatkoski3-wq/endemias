@@ -25,6 +25,43 @@ def _fonte(valor):
     return valor
 
 
+def _cobertura_tratamentos(conn, saldo):
+    gatos = set()
+    com_necessidade = set()
+    sem_total_definido = set()
+    necessarias = 0
+    for row in conn.execute(
+        """SELECT d.id_animal_doente, d.especie, d.status, r.id_receita, r.capsulas_total,
+                  r.receita_pendente, COALESCE(e.entregues, 0) AS entregues
+             FROM esporotricose_doentes_animais d
+        LEFT JOIN esporotricose_doentes_receitas r ON r.id_animal_doente=d.id_animal_doente
+        LEFT JOIN (
+                   SELECT id_receita, SUM(quantidade) AS entregues
+                     FROM esporotricose_doentes_entregas GROUP BY id_receita
+                  ) e ON e.id_receita=r.id_receita"""
+    ):
+        if core._normalizar_especie_doente(row["especie"]) != "Gato" or not core._doente_em_tratamento(row["status"]):
+            continue
+        gato = row["id_animal_doente"]
+        gatos.add(gato)
+        if row["id_receita"] is None or core._receita_pendente_flag(row):
+            sem_total_definido.add(gato)
+            continue
+        # Excedente em uma receita não abate o saldo de outra.
+        restante = max(int(row["capsulas_total"]) - int(row["entregues"]), 0)
+        if restante:
+            necessarias += restante
+            com_necessidade.add(gato)
+    return {
+        "capsulas_necessarias": necessarias,
+        "saldo_disponivel": saldo,
+        "diferenca": saldo - necessarias,
+        "gatos_em_tratamento": len(gatos),
+        "gatos_com_necessidade": len(com_necessidade),
+        "gatos_sem_total_definido": len(sem_total_definido),
+    }
+
+
 def resumo(target):
     with closing(_abrir_conexao(target)) as conn:
         if conn.backend == "postgresql":
@@ -71,7 +108,9 @@ def resumo(target):
                 WHERE e.estoque_novo=1 AND e.baixa_zoomed='Não'
              ORDER BY e.data_entrega, e.id_entrega"""
         )]
-        return {"aberto": True, "fontes": fontes, "pendentes": pendentes, "compensacao_municipio": compensacao}
+        cobertura = _cobertura_tratamentos(conn, sum(int(fonte["saldo"]) for fonte in fontes))
+        return {"aberto": True, "fontes": fontes, "pendentes": pendentes,
+                "compensacao_municipio": compensacao, "cobertura_tratamentos": cobertura}
 
 
 def extrato(target, fonte):

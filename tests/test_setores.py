@@ -245,21 +245,22 @@ class SetoresTests(unittest.TestCase):
     def test_estoque_esporotricose_exclusivo_do_ambiental(self):
         from app_core import release_notes
 
-        titulo_ambiental = release_notes.aviso_atual("ambiental")["titulo"]
-        titulo_endemias = release_notes.aviso_atual("endemias")["titulo"]
-        self.assertNotEqual(titulo_ambiental, titulo_endemias)
         endemias = self.client("endemias")
         ambiental = self.client("ambiental")
         rota = "/api/esporotricose/doentes/estoque"
         self.assertEqual(endemias.get("/esporotricose").status_code, 403)
-        self.assertNotIn(titulo_ambiental, endemias.get("/").get_data(as_text=True))
         self.assertEqual(endemias.get(rota).status_code, 403)
         self.assertEqual(endemias.post(rota + "/entregas/1/confirmar", json={}).status_code, 403)
-        pagina = ambiental.get("/esporotricose")
+        aviso = {"areas": ("ambiental",), "titulo": "Aviso de ensaio do Ambiental", "mudancas": []}
+        with mock.patch.dict(release_notes.RELEASES, {release_notes.APP_VERSION: aviso}), \
+                mock.patch.object(release_notes, "POPUPS_ATIVOS", True):
+            pagina = ambiental.get("/esporotricose")
+            self.assertNotIn(aviso["titulo"], endemias.get("/").get_data(as_text=True))
         self.assertEqual(pagina.status_code, 200)
         html = pagina.get_data(as_text=True)
         self.assertIn("Vigilância Ambiental", html)
-        self.assertIn(titulo_ambiental, html)
+        self.assertIn(aviso["titulo"], html)
+        self.assertIn('id="est-cobertura"', html)
         self.assertEqual(ambiental.get(rota).status_code, 200)
 
     def test_ambiental_telas_resumos_exportacoes_sem_dados_endemias(self):

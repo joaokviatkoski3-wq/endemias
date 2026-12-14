@@ -115,6 +115,35 @@ class EstoqueAberturaTests(unittest.TestCase):
         self.assertEqual(estoque.resumo(self.target)["compensacao_municipio"]["restante"], 60)
         self.assertEqual(self.resumo()["Município"]["saldo"], 150)
 
+    def test_cobertura_dos_gatos_soma_pendencia_por_receita_e_compara_estoque(self):
+        self.abrir()
+        with closing(db.connect(self.target)) as conn, conn:
+            conn.execute("UPDATE esporotricose_doentes_animais SET status='Em tratamento' WHERE id_animal_doente=?",
+                         (self.animal,))
+        segunda = core.salvar_receita_doente(self.target, self.animal, {"capsulas_total": 20})
+        core.salvar_receita_doente(self.target, self.animal, {"receita_pendente_origem": "tutor"})
+        for nome, especie, status, quantidade in (
+            ("Cão ativo", "Cão", "Em tratamento", 900),
+            ("Gato curado", "Gato", "Curado", 900),
+            ("Gato aguardando", "Gato", "Aguardando medicação", 900),
+            ("Gato sem receita", "Gato", "Em tratamento", None),
+        ):
+            animal = core.salvar_doente(self.target, {"nome": nome, "especie": especie, "status": status,
+                                                     "tutor": "Tutor de teste"})
+            if quantidade:
+                core.salvar_receita_doente(self.target, animal, {"capsulas_total": quantidade})
+        entrega = self.entregar()
+        core.salvar_entrega_doente(self.target, segunda, {"quantidade": 30, "data_entrega": "2026-12-02",
+                                                         "fonte_medicacao": "Município"})
+        esperado = {"capsulas_necessarias": 240, "saldo_disponivel": 470, "diferenca": 230,
+                    "gatos_em_tratamento": 2, "gatos_com_necessidade": 1, "gatos_sem_total_definido": 2}
+        self.assertEqual(estoque.resumo(self.target)["cobertura_tratamentos"], esperado)
+        estoque.confirmar_baixa(self.target, entrega, "Operador")
+        self.assertEqual(estoque.resumo(self.target)["cobertura_tratamentos"], esperado)
+        core.salvar_receita_doente(self.target, self.animal, {"capsulas_total": 500})
+        self.assertEqual(estoque.resumo(self.target)["cobertura_tratamentos"],
+                         {**esperado, "capsulas_necessarias": 740, "diferenca": -270})
+
     def test_lancamentos_por_fonte_e_protecao_do_historico(self):
         self.abrir()
         entrega = self.entregar("Município")

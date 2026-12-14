@@ -131,6 +131,17 @@ ao limite, e transferir a entrega para o Município estorna sua compensação.
 O relatório municipal do ZooMed é a referência das saídas históricas.
 A contagem física no corte estabelece a abertura do estoque.
 
+## Cobertura das receitas
+
+**Necessidade dos gatos em tratamento** soma as cápsulas que ainda faltam
+entregar em cada receita com quantidade definida. A conta usa as entregas
+registradas, inclusive as que aguardam baixa ZooMed. O excedente entregue
+para uma receita fica vinculado a ela. O cartão sinaliza quantos gatos em
+tratamento estão sem receita ou com quantidade a definir.
+
+**Cobertura do estoque** compara essa necessidade com a soma dos saldos
+registrados da SESA e do Município.
+
 ## Preparação
 
 1. Homologue a candidata com os saldos de teste. Em produção, mantenha a abertura e a atualização na mesma janela operacional.

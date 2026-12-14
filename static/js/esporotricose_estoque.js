@@ -21,6 +21,27 @@ function estoqueAutoria(usuario) {
   return usuario ? escapeHtml(usuario) : '<span class="muted">Sem autoria registrada</span>';
 }
 
+function renderizarCoberturaEstoque(cobertura) {
+  const {capsulas_necessarias, saldo_disponivel, diferenca, gatos_com_necessidade, gatos_sem_total_definido} = cobertura;
+  const capsulas = quantidade => `${fmtNum(quantidade)} ${quantidade === 1 ? 'cápsula' : 'cápsulas'}`;
+  const gatos = quantidade => `${fmtNum(quantidade)} ${quantidade === 1 ? 'gato' : 'gatos'}`;
+  let resultado = 'Estoque exato';
+  if (diferenca < 0) resultado = `${diferenca === -1 ? 'Falta' : 'Faltam'} ${capsulas(-diferenca)}`;
+  if (diferenca > 0) resultado = `${diferenca === 1 ? 'Sobra' : 'Sobram'} ${capsulas(diferenca)}`;
+  document.getElementById('est-cobertura').innerHTML = `
+    <article class="chart-card esporo-stock-card">
+      <h3>Necessidade dos gatos em tratamento</h3>
+      <p class="esporo-stock-valor">${capsulas(capsulas_necessarias)}</p>
+      <p class="esporo-stock-referencia">${gatos_com_necessidade ? `Para concluir as receitas registradas de ${gatos(gatos_com_necessidade)}.` : 'Sem cápsulas a entregar nas receitas com quantidade definida.'}</p>
+      ${gatos_sem_total_definido ? `<p class="esporo-stock-referencia">${gatos(gatos_sem_total_definido)} em tratamento sem receita ou com quantidade a definir.</p>` : ''}
+    </article>
+    <article class="chart-card esporo-stock-card">
+      <h3>Cobertura do estoque</h3>
+      <p class="esporo-stock-valor ${diferenca < 0 ? 'esporo-stock-negativo' : 'esporo-stock-saldo'}">${resultado}</p>
+      <p class="esporo-stock-referencia">Saldo de ${capsulas(saldo_disponivel)} da SESA e do Município para as receitas com quantidade definida.</p>
+    </article>`;
+}
+
 async function carregarEspEstoque() {
   const consulta = ++espEstoqueConsulta;
   const estado = document.getElementById('est-estado');
@@ -49,6 +70,7 @@ async function carregarEspEstoque() {
         ${item.compensacao > 0 ? `<p class="esporo-stock-referencia">Compensação do Município · +${fmtNum(item.compensacao)} cápsulas</p>` : ''}
         <button class="btn btn-outline btn-sm" type="button" data-est-fonte="${escapeHtml(item.fonte)}">Ver extrato de ${escapeHtml(item.fonte)}</button>
       </article>`).join('');
+    renderizarCoberturaEstoque(dados.cobertura_tratamentos);
     const pendentes = document.getElementById('est-pendentes');
     const podeOperar = pendentes.dataset.operar === 'sim';
     const colunas = ['Data', 'Animal', 'Fonte', 'Cápsulas', 'Registrado por'];
