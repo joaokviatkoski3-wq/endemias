@@ -7,6 +7,11 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.57.0": {
+        "areas": ("ambiental",),
+        "titulo": "Cobertura das receitas de Esporotricose",
+        "mudancas": ["A aba Estoque mostra a necessidade para concluir as receitas dos gatos em tratamento e a falta ou sobra de cápsulas."],
+    },
     "2.56.0": {
         "areas": ("endemias",),
         "titulo": "EPIs e Equipamentos",

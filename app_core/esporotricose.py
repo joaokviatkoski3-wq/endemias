@@ -2157,7 +2157,6 @@ def obter_doente(target, id_animal_doente):
             return None
         animal = _doente_row(row)
         animal["estoque_aberto"] = estoque_aberto(conn)
-        animal["compensacao_municipio"] = resumo_compensacao_municipio(conn) if animal["estoque_aberto"] else None
         receitas = []
         for receita in conn.execute(
             """SELECT * FROM esporotricose_doentes_receitas
@@ -2170,7 +2169,10 @@ def obter_doente(target, id_animal_doente):
             item["prazo_receita_dias"] = _dias_desde(item.get("data_receita"))
             item["entregas"] = [
                 db_core.serialize_row(e) for e in conn.execute(
-                    """SELECT * FROM esporotricose_doentes_entregas
+                    """SELECT id_entrega, id_receita, quantidade, data_entrega, observacoes, criado_em,
+                              baixa_zoomed, fonte_medicacao, estoque_novo, baixa_confirmada_por,
+                              baixa_confirmada_em, registrado_por
+                         FROM esporotricose_doentes_entregas
                         WHERE id_receita=?
                         ORDER BY data_entrega, id_entrega""",
                     (item["id_receita"],),
@@ -2375,37 +2377,6 @@ def estoque_aberto(conn):
     return conn.execute(f"SELECT COUNT(*) FROM {ESTOQUE_ABERTURA_TABLE}").fetchone()[0] == len(FONTES_MEDICACAO)
 
 
-def resumo_compensacao_municipio(conn):
-    row = conn.execute("""SELECT limite,
-                              (SELECT COALESCE(SUM(compensacao_municipio), 0)
-                                 FROM esporotricose_doentes_entregas) AS aplicada
-                            FROM esporotricose_estoque_compensacao_municipio WHERE id=1""").fetchone()
-    if row is None:
-        return None
-    return {"limite": row["limite"], "aplicada": row["aplicada"],
-            "restante": max(0, row["limite"] - row["aplicada"])}
-
-
-def _calcular_compensacao_municipio(conn, aberto, fonte, quantidade):
-    if not aberto or fonte != "SESA":
-        raise ValidationError("A compensação está disponível para entregas SESA do estoque atual.")
-    compensacao = resumo_compensacao_municipio(conn)
-    if not compensacao or not compensacao["restante"]:
-        raise ValidationError("A compensação municipal foi concluída ou está indisponível. Atualize a ficha.")
-    transferencia = min(quantidade, compensacao["restante"])
-    saldo_antes_compensacao = conn.execute(
-        """SELECT a.quantidade
-                  + COALESCE((SELECT SUM(quantidade) FROM esporotricose_estoque_medicacao
-                               WHERE tipo='Entrada' AND fonte_medicacao=a.fonte_medicacao), 0)
-                  - COALESCE((SELECT SUM(quantidade) FROM esporotricose_doentes_entregas
-                               WHERE estoque_novo=1 AND fonte_medicacao=a.fonte_medicacao), 0)
-             FROM esporotricose_estoque_abertura a WHERE a.fonte_medicacao='Município'"""
-    ).fetchone()[0]
-    if transferencia > saldo_antes_compensacao - compensacao["aplicada"]:
-        raise ValidationError("O saldo municipal é insuficiente para esta compensação.")
-    return transferencia
-
-
 def _travar_escrita_entrega(conn):
     # Serializa as operações que verificam estoque, receitas e entregas no mesmo banco.
     if conn.backend == "postgresql":
@@ -2458,29 +2429,22 @@ def salvar_entrega_doente(target, id_receita, dados, *, registrado_por=None, exi
             if dados.get("fonte_medicacao") not in FONTES_MEDICACAO:
                 raise ValidationError("Selecione a fonte da medicação.")
             _validar_saida_periodo(conn, fonte_medicacao, data_entrega, quantidade)
-        compensacao = 0
-        if dados.get("usar_compensacao_municipio") is True:
-            compensacao = _calcular_compensacao_municipio(conn, aberto, fonte_medicacao, quantidade)
         baixa_zoomed = "Não" if aberto else _baixa_zoomed_entrega(dados.get('baixa_zoomed'), fonte_medicacao, data_entrega)
         agora = datetime.now().isoformat(timespec="seconds")
         id_entrega = db_core.insert_and_get_id(
             conn,
             """INSERT INTO esporotricose_doentes_entregas
                (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao, observacoes,
-                criado_em, estoque_novo, registrado_por, compensacao_municipio)
-               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                criado_em, estoque_novo, registrado_por)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
             (id_receita, quantidade, data_entrega, baixa_zoomed, fonte_medicacao,
-             _text(dados.get("observacoes")), agora, int(aberto), registrado_por, compensacao),
+             _text(dados.get("observacoes")), agora, int(aberto), registrado_por),
             "id_entrega",
         )
         conn.execute(
             "UPDATE esporotricose_doentes_animais SET atualizado_em=? WHERE id_animal_doente=?",
             (agora, receita["id_animal_doente"]),
         )
-        if compensacao and has_request_context():
-            audit.registrar_evento(None, "esporotricose_compensacao_municipio_aplicada",
-                                  entidade="esporotricose_entrega", entidade_id=id_entrega, conn=conn,
-                                  detalhes={"quantidade": compensacao, "origem": "Município", "destino": "SESA"})
         conn.commit()
         return id_entrega
     finally:
@@ -2512,7 +2476,6 @@ def _confirmacao_baixa(entrega, baixa, usuario):
 def _dados_auditoria_entrega(row):
     return {"data_entrega": _date(row["data_entrega"]), "quantidade": row["quantidade"],
             "origem": row["fonte_medicacao"], "status_baixa": row["baixa_zoomed"],
-            "compensacao_municipio": row["compensacao_municipio"],
             "confirmacao": {"usuario": row["baixa_confirmada_por"], "data": row["baixa_confirmada_em"]}}
 
 
@@ -2546,12 +2509,10 @@ def atualizar_entrega_doente(target, id_entrega, dados, *, usuario=None):
         baixa_zoomed = _baixa_edicao_entrega(conn, row, dados, fonte_medicacao, dia_regra)
         confirmador, confirmada_em = _confirmacao_baixa(row, baixa_zoomed, usuario)
         observacoes = _text(dados["observacoes"]) if "observacoes" in dados else row["observacoes"]
-        compensacao = min(row["compensacao_municipio"], quantidade) if fonte_medicacao == "SESA" else 0
         antes = _dados_auditoria_entrega(row)
         depois = _dados_auditoria_entrega({
             "data_entrega": data_entrega, "quantidade": quantidade, "fonte_medicacao": fonte_medicacao,
             "baixa_zoomed": baixa_zoomed, "baixa_confirmada_por": confirmador, "baixa_confirmada_em": confirmada_em,
-            "compensacao_municipio": compensacao,
         })
         mudou_observacoes = observacoes != row["observacoes"]
         if antes == depois and not mudou_observacoes:
@@ -2559,10 +2520,10 @@ def atualizar_entrega_doente(target, id_entrega, dados, *, usuario=None):
         conn.execute(
             """UPDATE esporotricose_doentes_entregas
                   SET quantidade=?, data_entrega=?, baixa_zoomed=?, fonte_medicacao=?, observacoes=?,
-                      baixa_confirmada_por=?, baixa_confirmada_em=?, compensacao_municipio=?
+                      baixa_confirmada_por=?, baixa_confirmada_em=?
                 WHERE id_entrega=?""",
             (quantidade, data_entrega, baixa_zoomed, fonte_medicacao, observacoes,
-             confirmador, confirmada_em, compensacao, id_entrega),
+             confirmador, confirmada_em, id_entrega),
         )
         conn.execute(
             "UPDATE esporotricose_doentes_animais SET atualizado_em=? WHERE id_animal_doente=?",
@@ -2664,7 +2625,7 @@ def excluir_entrega_doente(target, id_entrega):
         _travar_escrita_entrega(conn)
         entrega = conn.execute(
             """SELECT e.quantidade, e.fonte_medicacao, e.baixa_zoomed, e.estoque_novo,
-                      e.compensacao_municipio, r.id_animal_doente
+                      r.id_animal_doente
                  FROM esporotricose_doentes_entregas e
                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
                 WHERE e.id_entrega=?""",
@@ -2682,10 +2643,6 @@ def excluir_entrega_doente(target, id_entrega):
             "UPDATE esporotricose_doentes_animais SET atualizado_em=? WHERE id_animal_doente=?",
             (datetime.now().isoformat(timespec="seconds"), entrega["id_animal_doente"]),
         )
-        if entrega["compensacao_municipio"] and has_request_context():
-            audit.registrar_evento(None, "esporotricose_compensacao_municipio_estornada",
-                                  entidade="esporotricose_entrega", entidade_id=id_entrega, conn=conn,
-                                  detalhes={"quantidade": entrega["compensacao_municipio"], "origem": "SESA", "destino": "Município"})
         conn.commit()
         return {
             "id_animal_doente": entrega["id_animal_doente"],
@@ -3146,7 +3103,7 @@ def _normalizar_tipo_estoque(value):
         return "Sa\u00edda"
     if low in {"sobra devolvida", "sobra", "devolucao", "devolucao sobra", "devolvido"}:
         return "Sobra"
-    if low in {"ajuste", "ajustes"}:
+    if low in {"ajuste", "ajustes", "acerto de saldo"}:
         return "Ajuste"
     return text
 

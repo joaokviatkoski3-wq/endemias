@@ -56,7 +56,6 @@ async function carregarEspEstoque() {
     carregarSaidasEstoque(espSaidasPagina);
     document.getElementById('est-recorte').textContent =
       'Cápsulas de itraconazol · saldo aberto em ' + fmtDate(dados.fontes[0].corte.slice(0, 10));
-    const compensacao = dados.compensacao_municipio;
     document.getElementById('est-fontes').innerHTML = dados.fontes.map(item => `
       <article class="chart-card esporo-stock-card">
         <h3>${escapeHtml(item.fonte)}</h3>
@@ -66,8 +65,6 @@ async function carregarEspEstoque() {
           <div><dt>Saldo</dt><dd class="${item.saldo < 0 ? 'esporo-stock-negativo' : 'esporo-stock-saldo'}">${fmtNum(item.saldo)}</dd></div>
         </dl>
         <p class="esporo-stock-referencia">Saídas · ${fmtNum(item.saidas)} no período · ${fmtNum(item.historico_zoomed)} anteriores no ZooMed${item.historico_vsatt ? ` · ${fmtNum(item.historico_vsatt)} anteriores no VSATT` : ''}</p>
-        ${item.fonte === 'Município' && compensacao ? `<p class="esporo-stock-referencia">Compensação para a SESA · ${fmtNum(compensacao.aplicada)} de ${fmtNum(compensacao.limite)} cápsulas · <strong>${compensacao.restante ? `Restam ${fmtNum(compensacao.restante)}` : 'Concluída'}</strong></p>` : ''}
-        ${item.compensacao > 0 ? `<p class="esporo-stock-referencia">Compensação do Município · +${fmtNum(item.compensacao)} cápsulas</p>` : ''}
         <button class="btn btn-outline btn-sm" type="button" data-est-fonte="${escapeHtml(item.fonte)}">Ver extrato de ${escapeHtml(item.fonte)}</button>
       </article>`).join('');
     renderizarCoberturaEstoque(dados.cobertura_tratamentos);
@@ -108,10 +105,8 @@ async function carregarSaidasEstoque(pagina = 1) {
         : (item.baixa_zoomed === 'Sim' ? 'Histórico ZooMed' : 'Histórico VSATT');
       const confirmacao = item.baixa_confirmada_por
         ? `<br><small class="muted">Confirmada por ${escapeHtml(item.baixa_confirmada_por)}</small>` : '';
-      const compensada = item.compensacao_municipio
-        ? `<br><small class="muted">${fmtNum(item.compensacao_municipio)} cápsulas compensadas do Município</small>` : '';
       return [item.data ? fmtDate(item.data) : 'Sem data', estoqueAnimal(item.id_animal_doente, item.animal, item.id_entrega),
-        escapeHtml(item.fonte), fmtNum(item.quantidade), registro + confirmacao + compensada, estoqueAutoria(item.registrado_por)];
+        escapeHtml(item.fonte), fmtNum(item.quantidade), registro + confirmacao, estoqueAutoria(item.registrado_por)];
     }), 'Nenhuma saída encontrada neste recorte.');
     document.getElementById('est-saidas-pagina').textContent =
       dados.pagina + ' / ' + dados.paginas + ' · ' + fmtNum(dados.total) + ' entregas';

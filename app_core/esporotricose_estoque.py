@@ -62,22 +62,20 @@ def _cobertura_tratamentos(conn, saldo):
     }
 
 
-def resumo(target):
-    with closing(_abrir_conexao(target)) as conn:
-        if conn.backend == "postgresql":
-            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        else:
-            conn.execute("BEGIN")
-        fontes = [dict(row) for row in conn.execute(
+def _saldos_por_fonte(conn):
+    fontes = [dict(row) for row in conn.execute(
             """SELECT a.fonte_medicacao AS fonte, a.quantidade AS abertura, a.corte,
                       COALESCE(i.quantidade, 0) AS entradas,
+                      COALESCE(i.acertos, 0) AS acertos,
                       COALESCE(e.periodo, 0) AS saidas,
                       COALESCE(e.historico_zoomed, 0) AS historico_zoomed,
                       COALESCE(e.historico_vsatt, 0) AS historico_vsatt
                  FROM esporotricose_estoque_abertura a
             LEFT JOIN (
-                       SELECT fonte_medicacao, SUM(quantidade) AS quantidade
-                         FROM esporotricose_estoque_medicacao WHERE tipo='Entrada'
+                       SELECT fonte_medicacao,
+                              SUM(CASE WHEN tipo='Entrada' THEN quantidade ELSE 0 END) AS quantidade,
+                              SUM(CASE WHEN tipo='Acerto de saldo' THEN quantidade ELSE 0 END) AS acertos
+                         FROM esporotricose_estoque_medicacao WHERE tipo IN ('Entrada', 'Acerto de saldo')
                      GROUP BY fonte_medicacao
                       ) i ON i.fonte_medicacao=a.fonte_medicacao
             LEFT JOIN (
@@ -89,15 +87,26 @@ def resumo(target):
                      GROUP BY fonte_medicacao
                       ) e ON e.fonte_medicacao=a.fonte_medicacao
              ORDER BY a.fonte_medicacao"""
-        )]
+    )]
+    # Compatibilidade com a base anterior à conferência física. A operação zera o legado em transação.
+    legado = conn.execute("SELECT COALESCE(SUM(compensacao_municipio), 0) FROM esporotricose_doentes_entregas").fetchone()[0]
+    for fonte in fontes:
+        acerto = fonte.pop("acertos")
+        transicao = legado if fonte["fonte"] == "SESA" else -legado
+        fonte["saldo"] = fonte["abertura"] + fonte["entradas"] - fonte["saidas"] + acerto + transicao
+        fonte["saidas_registradas"] = fonte["saidas"] + fonte["historico_zoomed"] + fonte["historico_vsatt"]
+    return fontes
+
+
+def resumo(target):
+    with closing(_abrir_conexao(target)) as conn:
+        if conn.backend == "postgresql":
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        else:
+            conn.execute("BEGIN")
+        fontes = _saldos_por_fonte(conn)
         if len(fontes) != len(core.FONTES_MEDICACAO):
             return {"aberto": False, "fontes": [], "pendentes": []}
-        compensacao = core.resumo_compensacao_municipio(conn)
-        aplicada = compensacao["aplicada"] if compensacao else 0
-        for fonte in fontes:
-            fonte["compensacao"] = aplicada if fonte["fonte"] == "SESA" else -aplicada
-            fonte["saldo"] = fonte["abertura"] + fonte["entradas"] - fonte["saidas"] + fonte["compensacao"]
-            fonte["saidas_registradas"] = fonte["saidas"] + fonte["historico_zoomed"] + fonte["historico_vsatt"]
 
         pendentes = [db.serialize_row(row) for row in conn.execute(
             """SELECT e.id_entrega, e.data_entrega AS data, e.fonte_medicacao AS fonte,
@@ -109,8 +118,7 @@ def resumo(target):
              ORDER BY e.data_entrega, e.id_entrega"""
         )]
         cobertura = _cobertura_tratamentos(conn, sum(int(fonte["saldo"]) for fonte in fontes))
-        return {"aberto": True, "fontes": fontes, "pendentes": pendentes,
-                "compensacao_municipio": compensacao, "cobertura_tratamentos": cobertura}
+        return {"aberto": True, "fontes": fontes, "pendentes": pendentes, "cobertura_tratamentos": cobertura}
 
 
 def extrato(target, fonte):
@@ -124,10 +132,10 @@ def extrato(target, fonte):
         if not abertura or not core.estoque_aberto(conn):
             raise core.ValidationError("O estoque aguarda a abertura conferida.")
         movimentos = [db.serialize_row(row) for row in conn.execute(
-            """SELECT data, quantidade, origem AS referencia, 'Entrada' AS tipo,
+            """SELECT data, quantidade, origem AS referencia, tipo,
                       NULL AS baixa_zoomed, NULL AS id_animal_doente, NULL AS id_entrega,
                       NULL AS registrado_por
-                 FROM esporotricose_estoque_medicacao WHERE fonte_medicacao=? AND tipo='Entrada'
+                 FROM esporotricose_estoque_medicacao WHERE fonte_medicacao=? AND tipo IN ('Entrada', 'Acerto de saldo')
                 UNION ALL
                SELECT e.data_entrega, e.quantidade, d.nome, 'Saída',
                       e.baixa_zoomed, d.id_animal_doente, e.id_entrega, e.registrado_por
@@ -135,17 +143,8 @@ def extrato(target, fonte):
                  JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
                  JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
                 WHERE e.fonte_medicacao=? AND e.estoque_novo=1
-                UNION ALL
-               SELECT e.data_entrega,
-                      CASE WHEN ?='Município' THEN -e.compensacao_municipio ELSE e.compensacao_municipio END,
-                      d.nome, CASE WHEN ?='Município' THEN 'Compensação para a SESA' ELSE 'Compensação do Município' END,
-                      NULL, d.id_animal_doente, e.id_entrega, e.registrado_por
-                 FROM esporotricose_doentes_entregas e
-                 JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita
-                 JOIN esporotricose_doentes_animais d ON d.id_animal_doente=r.id_animal_doente
-                WHERE e.compensacao_municipio>0
              ORDER BY data DESC, tipo, referencia""",
-            (fonte, fonte, fonte, fonte),
+            (fonte, fonte),
         )]
         historico = [db.serialize_row(row) for row in conn.execute(
             """SELECT e.data_entrega AS data, e.quantidade, d.nome AS animal, d.id_animal_doente,
@@ -186,7 +185,7 @@ def listar_saidas(target, *, fonte="", recorte="", pagina=1):
         registros = [db.serialize_row(row) for row in conn.execute(
             f"""SELECT e.id_entrega, e.data_entrega AS data, e.quantidade,
                        e.fonte_medicacao AS fonte, e.estoque_novo, e.baixa_zoomed,
-                       e.registrado_por, e.baixa_confirmada_por, e.compensacao_municipio,
+                       e.registrado_por, e.baixa_confirmada_por,
                        d.nome AS animal, d.id_animal_doente
                   FROM esporotricose_doentes_entregas e
                   JOIN esporotricose_doentes_receitas r ON r.id_receita=e.id_receita

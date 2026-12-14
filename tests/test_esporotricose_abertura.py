@@ -1,12 +1,14 @@
 from contextlib import closing
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from app_core import db
+from app_core import audit, db
 from app_core import esporotricose as core
 from app_core import esporotricose_estoque as estoque
 from scripts.abrir_estoque_esporotricose import abrir
+from scripts.acertar_estoque_esporotricose import aplicar
 from scripts.reconciliar_entregas_zoomed import signatures, snapshot
 
 CORTE = "2026-12-02T10:00:00-03:00"
@@ -79,41 +81,47 @@ class EstoqueAberturaTests(unittest.TestCase):
         self.assertEqual(self.abrir()["estado"], "ja_aplicado")
         self.assertEqual(self.resumo()["SESA"]["saldo"], 230)
 
-    def test_compensacao_municipal_preserva_fonte_limite_e_saldos(self):
+    def test_conferencia_armazena_saldos_fisicos_e_preserva_entregas(self):
         self.abrir()
+        primeiras = [self.entregar() for _ in range(8)]
+        self.entregar("Município")
         with closing(db.connect(self.target)) as conn, conn:
+            audit.garantir_tabela_auditoria(None, conn=conn)
             conn.execute("INSERT INTO esporotricose_estoque_compensacao_municipio (id, limite) VALUES (1, 150)")
-        dados = {"quantidade": 30, "data_entrega": "2026-12-03", "fonte_medicacao": "SESA",
-                 "usar_compensacao_municipio": True}
-        with self.assertRaisesRegex(core.ValidationError, "SESA"):
-            core.salvar_entrega_doente(self.target, self.receita, {**dados, "fonte_medicacao": "Município"})
+            conn.executemany("UPDATE esporotricose_doentes_entregas SET compensacao_municipio=30 WHERE id_entrega=?",
+                             [(entrega,) for entrega in primeiras[:5]])
+            conn.executemany("INSERT INTO auditoria_eventos (acao, detalhes_json, criado_em) VALUES (?, ?, ?)", [
+                ("esporotricose_compensacao_municipio_aplicada", "{}", CORTE),
+                ("esporotricose_entrega_editada", '{"antes":{"quantidade":30,"compensacao_municipio":30}}', CORTE),
+            ])
 
-        primeiras = [core.salvar_entrega_doente(self.target, self.receita, dados) for _ in range(4)]
-        self.assertEqual(estoque.resumo(self.target)["compensacao_municipio"],
-                         {"limite": 150, "aplicada": 120, "restante": 30})
-        ultima = core.salvar_entrega_doente(self.target, self.receita, {**dados, "quantidade": 40})
-        with self.assertRaisesRegex(core.ValidationError, "concluída"):
-            core.salvar_entrega_doente(self.target, self.receita, dados)
-        resumo = self.resumo()
-        self.assertEqual((resumo["Município"]["saldo"], resumo["Município"]["saidas"]), (120, 0))
-        self.assertEqual((resumo["SESA"]["saldo"], resumo["SESA"]["saidas"], resumo["SESA"]["compensacao"]),
-                         (250, 160, 150))
-        saidas = estoque.listar_saidas(self.target, recorte="periodo")["registros"]
-        self.assertEqual({(e["fonte"], e["compensacao_municipio"]) for e in saidas}, {("SESA", 30)})
-        movimentos = estoque.extrato(self.target, "Município")["movimentos"]
-        self.assertEqual(len(movimentos), 5)
-        self.assertEqual(sum(m["quantidade"] for m in movimentos), -150)
-        estoque.confirmar_baixa(self.target, primeiras[0], "Operador")
-        self.assertEqual(self.resumo(), resumo)
-
-        core.atualizar_entrega_doente(self.target, ultima, {"quantidade": 20})
-        self.assertEqual(estoque.resumo(self.target)["compensacao_municipio"]["restante"], 10)
-        self.assertEqual(self.resumo()["Município"]["saldo"], 130)
-        core.excluir_entrega_doente(self.target, ultima)
-        self.assertEqual(estoque.resumo(self.target)["compensacao_municipio"]["restante"], 30)
-        core.atualizar_entrega_doente(self.target, primeiras[1], {"fonte_medicacao": "Município"})
-        self.assertEqual(estoque.resumo(self.target)["compensacao_municipio"]["restante"], 60)
-        self.assertEqual(self.resumo()["Município"]["saldo"], 150)
+        registros = estoque.listar_saidas(self.target)
+        saldos = {"SESA": 170, "Município": 90}
+        fisico = {"SESA": 200, "Município": 120}
+        acervo = Path(self.target).with_name("original.json")
+        self.assertEqual({f: v["saldo"] for f, v in self.resumo().items()}, saldos)
+        with closing(db.connect(self.target)) as conn, conn:
+            with self.assertRaisesRegex(ValueError, "mudaram"):
+                aplicar(conn, esperados=fisico, fisico=fisico, instante=CORTE, arquivo=acervo)
+        self.assertFalse(acervo.exists())
+        with closing(db.connect(self.target)) as conn, conn:
+            aplicar(conn, esperados=saldos, fisico=fisico, instante=CORTE, arquivo=acervo)
+            self.assertEqual(conn.execute("SELECT SUM(compensacao_municipio) FROM esporotricose_doentes_entregas").fetchone()[0], 0)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM esporotricose_estoque_compensacao_municipio").fetchone()[0], 0)
+            evento = conn.execute("SELECT acao, detalhes_json FROM auditoria_eventos").fetchone()
+            self.assertEqual(evento["acao"], "esporotricose_entrega_editada")
+            self.assertEqual(json.loads(evento["detalhes_json"]), {"antes": {"quantidade": 30}})
+        self.assertEqual(len(json.loads(acervo.read_text(encoding="utf-8"))["entregas"]), 5)
+        self.assertEqual(estoque.listar_saidas(self.target), registros)
+        self.assertEqual({f: v["saldo"] for f, v in self.resumo().items()}, fisico)
+        for fonte, delta in (("Município", -120), ("SESA", 180)):
+            movimentos = estoque.extrato(self.target, fonte)["movimentos"]
+            self.assertEqual([m["quantidade"] for m in movimentos if m["tipo"] == "Acerto de saldo"], [delta])
+            self.assertEqual(self.resumo()[fonte]["entradas"], 0)
+        ficha = core.obter_doente(self.target, self.animal)
+        self.assertNotIn("compensacao_municipio", json.dumps(ficha))
+        self.entregar()
+        self.assertEqual(self.resumo()["SESA"]["saldo"], 170)
 
     def test_cobertura_dos_gatos_soma_pendencia_por_receita_e_compara_estoque(self):
         self.abrir()
