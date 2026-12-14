@@ -3,6 +3,20 @@
 Atualizado em 14/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Termo BRI em produção
+
+A versão **2.58.0**, release `d1b735b3`, foi ativada em 14/12/2026.
+Em Pontos Estratégicos, escolha **Termo BRI** na linha do PE, informe a
+data do tratamento e selecione manhã ou tarde. **Imprimir** abre o PDF
+com a data de emissão automática. Não há gravação de agendamento.
+O modelo institucional ocupa uma folha A4 e reserva espaço para carimbo.
+
+Os 34 testes de PE passaram. A ativação confirmou os backups, preservou
+131 tabelas sem migração e restabeleceu a automação Kobo. A conferência
+com PostgreSQL em leitura gerou 45 PDFs para os 45 PEs cadastrados.
+Relatórios em `C:/ProgramData/EndemiasWeb/ativacao-termobri2580-resultado.json`
+e `C:/VSATT-Temporarios/verificacao-termobri2580.json`.
+
 ## Estoque de Esporotricose em produção
 
 A versão **2.57.1**, release `2155c15`, foi ativada em 14/12/2026. Ela libera
