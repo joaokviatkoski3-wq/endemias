@@ -1,6 +1,6 @@
 # EPIs e Equipamentos
 
-Versão 2.56.0 em homologação, 14/12/2026. Exclusivo de Endemias.
+Versão 2.56.0 implantada em 14/12/2026. Exclusivo de Endemias.
 
 ## Central de campo
 
@@ -34,5 +34,5 @@ Use uma worktree isolada com dependências instaladas e pasta local `.venv`. Par
 - Execute `python -m unittest tests.test_epi` com a referência SQLite de teste configurada. A suíte geral usa `python -m unittest discover -s tests -t .`.
 - Execute `python scripts/testar_epi.py` para ensaiar com tabelas temporárias em `endemias_teste`.
 - Para homologação visual, confira o card conectado e offline, selecione dois itens, revise, volte, aceite e consulte o PDF. Na gestão, confira uma ficha, anule com justificativa e verifique a exclusão dos totais.
-- SQLite recebe o esquema na inicialização. PostgreSQL requer a migração versionada `migrations/postgresql/0064_epi.sql` antes de ativar o código. A migração adiciona `epi_materiais`, `epi_retiradas` e `epi_itens`, sem inserir exemplos. Confirmar backup e verificar preservação das tabelas anteriores no procedimento de implantação. Na reversão da aplicação, preservar as três tabelas e os históricos.
+- SQLite recebe o esquema na inicialização. A migração PostgreSQL `migrations/postgresql/0064_epi.sql` já foi aplicada em produção. Ela adicionou `epi_materiais`, `epi_retiradas` e `epi_itens`, sem inserir exemplos. Na reversão da aplicação, preservar as três tabelas e os históricos.
 - A versão é lida de `app_core/version.py`. Atualizar a Central instalada com conexão para renovar o card em cache.
