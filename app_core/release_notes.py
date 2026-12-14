@@ -7,6 +7,14 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.59.0": {
+        "areas": ("ambiental",),
+        "titulo": "Ficha de epizootia no cadastro de animais doentes",
+        "mudancas": [
+            "Marque Ficha de epizootia como Sim ao receber o documento.",
+            "Confira na coluna Situação quais animais aguardam a ficha ou o SINAN.",
+        ],
+    },
     "2.58.0": {
         "areas": ("endemias",),
         "titulo": "Termo BRI em Pontos Estratégicos",
