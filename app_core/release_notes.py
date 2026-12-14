@@ -7,6 +7,11 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.57.1": {
+        "areas": ("ambiental",),
+        "titulo": "Entregas retroativas no estoque de Esporotricose",
+        "mudancas": ["Registre a data real da entrega, mesmo anterior à abertura, e tenha a saída descontada do saldo atual."],
+    },
     "2.57.0": {
         "areas": ("ambiental",),
         "titulo": "Cobertura das receitas de Esporotricose",
