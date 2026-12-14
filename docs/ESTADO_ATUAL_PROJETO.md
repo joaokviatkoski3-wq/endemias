@@ -3,6 +3,20 @@
 Atualizado em 14/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Ficha de epizootia em produção
+
+A versão **2.59.0**, release `6bf68345`, foi ativada em 14/12/2026.
+O cadastro de animais doentes tem o campo **Ficha de epizootia**, com valor
+inicial **Não**. A coluna **Situação** indica quando a ficha ou o SINAN
+estão pendentes e as linhas têm mais espaço para leitura.
+
+Os 93 testes de Esporotricose passaram. A migração `0065` preservou os dados
+das 131 tabelas e os arquivos operacionais. Os backups foram conferidos e a
+automação Kobo foi restabelecida. A verificação em leitura conferiu a lista,
+os formulários de cadastro e edição e os 74 registros retornados pela API.
+Relatórios em `C:/ProgramData/EndemiasWeb/ativacao-esporotricose-epizootia2590-resultado.json`
+e `C:/VSATT-Temporarios/verificacao-epizootia2590.json`.
+
 ## Termo BRI em produção
 
 A versão **2.58.0**, release `d1b735b3`, foi ativada em 14/12/2026.
