@@ -1,7 +1,13 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 11/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 14/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
+
+## EPIs e Equipamentos em homologação
+
+A versão 2.56.0 em `codex/epi-equipamentos` inclui Retirar materiais na Central
+e a gestão de Endemias. A implantação depende da migração PostgreSQL 0064.
+O catálogo oficial começa vazio. [Guia e testes](EPI_EQUIPAMENTOS.md).
 
 ## Prioridades no GeoVSATT em produção
 

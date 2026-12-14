@@ -7,6 +7,11 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.56.0": {
+        "areas": ("endemias",),
+        "titulo": "EPIs e Equipamentos",
+        "mudancas": ["Registre retiradas na Central de campo e consulte as fichas na Administração."],
+    },
     "2.55.0": {
         "areas": ("geo",),
         "titulo": "Prioridades de Ovitrampas no mapa",

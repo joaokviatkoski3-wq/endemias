@@ -306,3 +306,4 @@ summary.campo-visita-resumo { cursor: pointer; border-radius: 14px; }
   border-radius:14px; background:var(--surface,#fff); color:var(--text,#182437); box-shadow:0 3px 16px #152d4238;
 }
 body.ambiente-teste-ativo .campo-mapa-tela { inset-block-start:52px; }
+#epi-card[aria-disabled=true] {cursor:default;opacity:.72}

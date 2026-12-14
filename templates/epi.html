@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}EPIs e Equipamentos{% endblock %}
+{% block page_title %}{{ 'EPIs e Equipamentos' if admin_epi else 'Central de campo' }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/css/epi.css?v={{ APP_VERSION }}">{% endblock %}
+{% block extra_js %}<script src="/static/js/epi.js?v={{ APP_VERSION }}" defer></script>{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro opc(lista,atual) %}
+{% for o in lista %}<option {{ 'selected' if o==atual }}>{{ o }}</option>{% endfor %}
+{% endmacro %}
+{% macro pessoa(s) %}
+<section class="ep-box">
+  <small>SETOR DE ENDEMIAS · CONTA {{ s.conta }}</small>
+  <h2>{{ s.nome }}</h2>
+  {{ s.cargo or '' }} {% if s.matricula %} · Matrícula {{ s.matricula }}{% endif %}
+  {% if s.admissao %} · Admissão {{ s.admissao|epi_data }}{% endif %}
+  {% if s.saida %} · Desligamento {{ s.saida|epi_data }}{% endif %}
+  {% if resumo %}<p>{{ resumo.total }} {{ 'retirada válida' if resumo.total==1 else 'retiradas válidas' }}{% if resumo.ultima %} · Última em {{ resumo.ultima|epi_data }}{% endif %}</p>{% endif %}
+</section>
+{% endmacro %}
+{% macro item(m) %}
+<div class="ep-info"><strong>{{ m.nome }}{% if m.tamanho %} · {{ m.tamanho }}{% endif %}</strong>
+<small>{{ m.categoria }}{% if m.unidade %} · {{ m.unidade }}{% endif %}{% if m.ca %} · CA {{ m.ca }}{% endif %}</small>
+{% if m.descricao %}<span>{{ m.descricao }}</span>{% endif %}
+{% if m.orientacoes %}<details><summary>Orientações</summary>{{ m.orientacoes }}</details>{% endif %}
+</div>
+{% endmacro %}
+{% block content %}<div class="epi {{ 'ep-mobile' if not admin_epi }}">
+{% if not admin_epi or modo in ("detalhe","erro") %}<div class="ep-line">
+<a href="{{ '/epi/gestao' if admin_epi else '/formularios/campo-offline' }}">‹ {{ 'Gestão' if admin_epi else 'Central de campo' }}</a>
+{% if not admin_epi %}<a href="{{ '/epi/campo' if modo=='retiradas' else '/epi/historico' }}">{{ 'Retirar materiais' if modo=='retiradas' else 'Minhas retiradas' }}</a>{% endif %}
+</div>{% endif %}
+{% if modo=='erro' %}
+<section class="ep-box"><h1>Confira os dados</h1><p role="alert">{{ erro }}</p><a class="btn btn-primary" href="{{ '/epi/gestao' if admin_epi else '/epi/campo' }}">Voltar</a></section>
+{% elif modo=='campo' %}
+<h1>Retirar materiais</h1><small>Prefeitura Municipal de Almirante Tamandaré</small>
+{{ pessoa(p) }}
+<form action="/epi/revisar" method="post" id="ep-selecao">
+{{ csrf() }}
+<label>Data da retirada<input name="dia" required type="date" value="{{ hoje }}" max="{{ hoje }}"></label>
+<h2>Materiais disponíveis</h2>
+{% if materiais %}
+<input id="ep-busca" type="search" placeholder="Buscar material ou tamanho" aria-label="Buscar material">
+{% for m in materiais %}
+<div class="ep-box ep-line ep-material">
+{% if m.foto %}<img loading="lazy" width="52" height="52" src="/epi/foto/{{ m.id }}" alt="">{% endif %}
+{{ item(m) }}
+<div class="ep-q">
+<input type="hidden" name="r_{{ m.id }}" value="{{ m.revisao }}">
+<button type="button" data-step="-1" aria-label="Diminuir {{ m.nome }}">−</button>
+<input type="number" min="0" max="2147483647" name="q_{{ m.id }}" value="0" inputmode="numeric" aria-label="Quantidade de {{ m.nome }}">
+<button type="button" data-step="1" aria-label="Aumentar {{ m.nome }}">+</button>
+</div></div>
+{% endfor %}
+<p id="ep-vazio" hidden>Nenhum material encontrado.</p>
+<div class="ep-box ep-stick"><div aria-live="polite" id="ep-total">0 materiais selecionados</div><button class="btn btn-primary" disabled>Revisar retirada</button></div>
+{% else %}<div class="ep-box">Nenhum material disponível no momento.</div>{% endif %}
+</form>
+{% elif modo in ('revisar','detalhe') %}
+{% set revisar=modo=='revisar' %}
+<h1>{{ 'Confirmar recebimento' if revisar else 'Retirada anulada' if r.anulada else 'Recebimento registrado' }}</h1>
+{% if not revisar %}<p>Nº {{ r.numero }} · Confirmado em {{ r.confirmado|epi_data }}</p>{% endif %}
+{{ pessoa(p) }}
+<section class="ep-box"><h2>Retirada de {{ (dia if revisar else r.dia)|epi_data }}</h2>
+{% for m in itens %}
+<div class="ep-line ep-row">{{ item(m) }}<strong>{{ m.quantidade }} {{ m.unidade }}</strong></div>
+{% if revisar and m.material in recentes %}<p class="ep-alert">Você retirou este material nas últimas 24 horas. Confira a quantidade.</p>{% endif %}
+{% endfor %}</section>
+<section class="ep-box">
+<details {{ 'open' if integral }}><summary>Termo de recebimento e responsabilidade</summary><p class="ep-termo">{{ termo }}</p></details>
+{% if revisar %}
+<form action="/epi/confirmar" method="post" id="ep-confirmar">
+{{ csrf() }}<input type="hidden" name="token" value="{{ token }}">
+<label class="ep-check"><input type="checkbox" name="aceite" value="sim" required>Declaro que recebi os materiais relacionados acima e estou de acordo com o termo de responsabilidade.</label>
+<button class="btn btn-primary" disabled>Confirmar recebimento</button>
+<button type="button" class="btn btn-outline" id="ep-voltar">Voltar e corrigir</button>
+</form>
+{% else %}
+<p>Ciência confirmada pela conta {{ r.conta }} (nº {{ r.uid }}) · Termo {{ r.versao }}</p>
+<a class="btn btn-primary" target="_blank" href="?formato=pdf&gestao={{ 1 if admin_epi else 0 }}">Ver comprovante em PDF</a>
+{% if r.anulada %}
+<p class="ep-alert">Anulada em {{ r.anulada|epi_data }} por {{ r.gestor }} (#{{ r.autor }}) · {{ r.motivo }} · {{ r.justificativa }}</p>
+{% elif admin_epi %}
+<details><summary>Anular retirada</summary>
+<form method="post" action="/epi/gestao/anular/{{ r.id }}">{{ csrf() }}
+<label>Motivo<select name="motivo" required><option value="">Selecione</option>{{ opc(motivos,'') }}</select></label>
+<label>Justificativa<textarea name="justificativa" required maxlength="600"></textarea></label>
+<label class="ep-check"><input type="checkbox" name="confirmar" value="sim" required>Confirmo a anulação definitiva desta retirada.</label>
+<button class="btn btn-danger">Anular retirada</button></form></details>
+{% endif %}
+{% endif %}
+</section>
+{% else %}
+{% if admin_epi %}
+<h1>EPIs e Equipamentos</h1>
+<div class="ep-stats">{% for v,t in [(indicadores.registros,'Retiradas no mês'),(indicadores.pessoas,'Servidores no mês'),(indicadores.livres,'Disponíveis'),(indicadores.faltam,'Indisponíveis')] %}<div class="ep-box"><strong>{{ v }}</strong>{{ t }}</div>{% endfor %}</div>
+<nav class="ep-nav">{% for a,t in [('retiradas','Retiradas'),('materiais','Materiais'),('servidores','Servidores'),('relatorios','Relatórios')] %}
+<a class="btn {{ 'btn-primary' if modo==a else 'btn-outline' }}" href="?aba={{ a }}">{{ t }}</a>{% endfor %}</nav>
+{% else %}<h1>Minhas retiradas</h1>{% endif %}
+{% if modo=='materiais' %}
+<details class="ep-box" {{ 'open' if m }}><summary>{{ 'Editar' if m else 'Cadastrar' }} material</summary>
+<form class="ep-grid" method="post" action="/epi/gestao/material" enctype="multipart/form-data">
+{{ csrf() }}
+{% if m %}<input type="hidden" name="id" value="{{ m.id }}"><input type="hidden" name="revisao" value="{{ m.revisao }}">{% endif %}
+<label>Nome *<input name="nome" required maxlength="100" value="{{ m.nome }}"></label>
+<label>Categoria *<select name="categoria" required>{{ opc(categorias,m.categoria) }}</select></label>
+<label>Disponibilidade *<select name="estado">{{ opc(estados,m.estado) }}</select></label>
+<label>Unidade de fornecimento<input list="ep-unidades" name="unidade" maxlength="100" value="{{ m.unidade }}"></label>
+<datalist id="ep-unidades">{{ opc(['Unidade','Par','Caixa','Frasco','Pacote','Kit','Rolo','Litro'],'') }}</datalist>
+<label>Tamanho ou numeração<input name="tamanho" maxlength="100" value="{{ m.tamanho }}"></label>
+<label>Certificado de Aprovação (CA)<input name="ca" maxlength="100" value="{{ m.ca }}"></label>
+<label>Descrição<textarea name="descricao" maxlength="600">{{ m.descricao }}</textarea></label>
+<label>Orientações de uso<textarea name="orientacoes" maxlength="600">{{ m.orientacoes }}</textarea></label>
+<label>Imagem (até 4 MB)<input type="file" name="imagem" accept="image/jpeg,image/png,image/webp"></label>
+{% if m.foto %}<label class="ep-check"><input type="checkbox" name="remover">Remover imagem</label>{% endif %}
+<button class="btn btn-primary">Salvar material</button>
+{% if m %}<a href="?aba=materiais">Cancelar</a>{% endif %}</form></details>
+<p>Cadastre cada tamanho separadamente para controlar sua disponibilidade.</p>
+{% for mat in materiais %}
+<div class="ep-box ep-line">
+{% if mat.foto %}<img src="/epi/foto/{{ mat.id }}" alt="" width="54" height="54">{% endif %}
+{{ item(mat) }}<b>{{ mat.estado }}</b><a href="?aba=materiais&editar={{ mat.id }}">Editar</a>
+<form method="post" action="/epi/gestao/material">{{ csrf() }}
+<input type="hidden" name="id" value="{{ mat.id }}"><input type="hidden" name="revisao" value="{{ mat.revisao }}"><input type="hidden" name="alternar" value="1">
+{% for e in estados if e!=mat.estado %}<button class="btn btn-outline" name="estado" value="{{ e }}">{{ ['Disponibilizar','Indisponibilizar','Arquivar'][estados.index(e)] }}</button>{% endfor %}
+</form></div>{% else %}<p>Cadastre o primeiro material para começar.</p>{% endfor %}
+{% elif modo=='servidores' %}
+<form class="ep-line"><input type="hidden" name="aba" value="servidores"><label>Nome ou matrícula<input name="busca" value="{{ f.busca }}"></label><button class="btn btn-primary">Pesquisar</button></form>
+{% for s in pessoas %}<div class="ep-box ep-line"><span>{{ s.nome }} · {{ s.matricula or s.conta }} {{ '(inativo)' if not s.ativo }}</span><a href="?uid={{ s.uid }}">Abrir ficha</a></div>{% else %}Nenhum servidor encontrado.{% endfor %}
+{% else %}
+{% if p %}{{ pessoa(p) }}{% endif %}
+{% if not admin_epi %}<details class="ep-box" {{ 'open' if f and not f.pagina }}><summary>Filtros e exportação</summary>{% endif %}
+<form class="{{ 'ep-box' if admin_epi }} ep-grid">
+{% if f.uid %}<input type="hidden" name="uid" value="{{ f.uid }}">{% endif %}
+{% if modo=='relatorios' %}
+<label>Relatório<select name="rel">{% for t in relatorios %}<option value="{{ loop.index0 }}">{{ t }}</option>{% endfor %}</select></label>
+{% endif %}
+<label>De<input type="date" name="inicio" value="{{ f.inicio }}"></label>
+<label>Até<input type="date" name="fim" value="{{ f.fim }}"></label>
+{% if admin_epi and not p %}
+<label>Servidor<input name="nome" value="{{ f.nome }}"></label>
+<label>Matrícula<input name="matricula" value="{{ f.matricula }}"></label>
+{% endif %}
+<label>Material<input name="material" value="{{ f.material }}"></label>
+<label>Categoria<select name="categoria"><option value="">Todas</option>{{ opc(categorias,f.categoria) }}</select></label>
+<label>Nº do registro<input name="numero" value="{{ f.numero }}"></label>
+<label>Situação<select name="situacao"><option value="">Todas</option>{{ opc(['Confirmado','Anulado'],f.situacao) }}</select></label>
+<label>Ordenar por<select name="ordem">{% for k,t in [('recentes','Mais recentes'),('antigas','Mais antigas'),('servidor','Servidor'),('registro','Nº do registro')] %}<option value="{{ k }}" {{ 'selected' if f.ordem==k }}>{{ t }}</option>{% endfor %}</select></label>
+{% if modo=='retiradas' %}<button class="btn btn-primary">Filtrar</button>
+<a class="btn btn-outline" href="{{ request.path }}{% if p and admin_epi %}?uid={{ p.uid }}{% endif %}">Limpar filtros</a>{% endif %}
+<button class="btn btn-outline" name="formato" value="pdf" formtarget="_blank">PDF / Imprimir</button>
+<button class="btn btn-outline" name="formato" value="xlsx">Excel</button>
+</form>
+{% if not admin_epi %}</details>{% endif %}
+{% if modo=='relatorios' %}<p>Consumo e classificação incluem somente retiradas válidas. O catálogo de disponíveis usa apenas material e categoria. O relatório de anulações considera a data da retirada.</p>
+{% else %}
+<p>{{ total }} {{ 'registro' if total==1 else 'registros' }}{% if ultima>1 %} · Página {{ pagina }} de {{ ultima }}{% endif %}</p>
+{% for row in rows %}
+<a class="ep-box ep-line ep-link" href="/epi/registro/{{ row.id }}?gestao={{ 1 if admin_epi else 0 }}">
+<div class="ep-info"><small>Nº {{ row.numero }} · {{ row.dia|epi_data }}</small>
+{% if admin_epi %}<strong>{{ row.nome }}</strong>{% endif %}
+<span>{% for it in row.itens %}{{ it.quantidade }} × {{ it.nome }} {{ it.tamanho }}{{ ' · ' if not loop.last }}{% endfor %}</span></div>
+<b class="{{ 'ep-alert' if row.anulada }}">{{ 'Anulado' if row.anulada else 'Confirmado' }}</b> Detalhes ›</a>
+{% endfor %}
+<div class="ep-line">{% if pagina>1 %}<a href="{{ link(pagina=pagina-1) }}">‹ Anterior</a>{% endif %}{% if pagina<ultima %}<a href="{{ link(pagina=pagina+1) }}">Próxima ›</a>{% endif %}</div>
+{% endif %}
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

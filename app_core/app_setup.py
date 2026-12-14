@@ -194,7 +194,7 @@ def register_access_guards(app):
             ):
                 return None  # A fronteira de setor responde com 403.
             destino = url_for("formularios_kobo.campo_offline")
-            if setor != "geo" and (endpoint.startswith("formularios_kobo.") or endpoint in {
+            if setor != "geo" and (endpoint.startswith(("formularios_kobo.", "epi.")) or endpoint in {
                 "formularios.sw_js", "formularios.manifest", "formularios.manifest_campo",
                 "formularios.rg_campo_page", "formularios.api_salvar", "formularios.api_listar",
                 "formularios.api_obter", "formularios.api_excluir", "formularios.api_rg_snapshot",
