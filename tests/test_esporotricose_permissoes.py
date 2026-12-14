@@ -145,6 +145,36 @@ class EsporotricosePermissoesTests(unittest.TestCase):
         self.assertEqual(resposta.status_code, 201)
         self.assertEqual(resposta.get_json(), animal)
 
+    def test_pendencias_de_ficha_epizootia_e_sinan_na_lista(self):
+        client = self._client_logado(2)
+        url = "/api/esporotricose/doentes"
+        cadastro = {"nome": "Gato de teste", "tutor": "Tutor de teste", "sinan": "  "}
+        criada = client.post(url, json=cadastro)
+        self.assertEqual(criada.status_code, 201)
+        animal = criada.get_json()
+        self.assertEqual(animal["ficha_epizootia"], "Não")
+        self.assertTrue(animal["sinan_pendente"])
+        detalhe = f"{url}/{animal['id_animal_doente']}"
+
+        recebida = client.put(detalhe, json={**cadastro, "ficha_epizootia": "Sim"})
+        self.assertEqual(recebida.status_code, 200)
+        registro, = client.get(url).get_json()["registros"]
+        self.assertEqual(registro["ficha_epizootia"], "Sim")
+        self.assertTrue(registro["sinan_pendente"])
+
+        # Um cliente que edita o SINAN sem enviar o novo campo preserva a ficha recebida.
+        atualizada = client.put(detalhe, json={**cadastro, "sinan": "123456"})
+        self.assertEqual(atualizada.status_code, 200)
+        registro, = client.get(url).get_json()["registros"]
+        self.assertEqual(registro["ficha_epizootia"], "Sim")
+        self.assertFalse(registro["sinan_pendente"])
+
+        reaberta = client.put(detalhe, json={**cadastro, "sinan": "123456", "ficha_epizootia": "Não"})
+        self.assertEqual(reaberta.status_code, 200)
+        registro, = client.get(url).get_json()["registros"]
+        self.assertEqual(registro["ficha_epizootia"], "Não")
+        self.assertFalse(registro["sinan_pendente"])
+
     def test_admin_e_superadmin_gerenciam_estoque_conferido(self):
         from contextlib import closing
         from app_core import db
@@ -291,10 +321,12 @@ class EsporotricosePermissoesTests(unittest.TestCase):
         rota_atual = f"/api/esporotricose/doentes/entregas/{id_atual}"
         self.assertEqual(operador.put(rota_atual, json={"baixa_zoomed": "Sim"}).status_code, 200)
         self.assertEqual(operador.put(rota_atual, json={"quantidade": 25, "fonte_medicacao": "Município"}).status_code, 200)
-        self.assertEqual(operador.put(rota_atual, json={"data_entrega": "2026-11-19"}).status_code, 400)
+        self.assertEqual(operador.put(rota_atual, json={"data_entrega": "2026-11-19"}).status_code, 200)
         lista = operador.get(estoque_url + "/saidas").get_json()["registros"]
-        self.assertEqual((lista[0]["baixa_zoomed"], lista[0]["baixa_confirmada_por"], lista[0]["quantidade"]),
-                         ("Sim", "Usuário operador (#2)", 25))
+        atual = next(item for item in lista if item["id_entrega"] == id_atual)
+        self.assertEqual((atual["data"], atual["estoque_novo"], atual["baixa_zoomed"],
+                          atual["baixa_confirmada_por"], atual["quantidade"]),
+                         ("2026-11-19", 1, "Sim", "Usuário operador (#2)", 25))
         saldos = {f["fonte"]:f["saldo"] for f in operador.get(estoque_url).get_json()["fontes"]}
         self.assertEqual(saldos, {"SESA":260, "Município":235})
         with closing(db.connect(target)) as conn:

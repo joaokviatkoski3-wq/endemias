@@ -137,6 +137,13 @@ tratamento estão sem receita ou com quantidade a definir.
 **Cobertura do estoque** compara essa necessidade com a soma dos saldos
 registrados da SESA e do Município.
 
+## Ficha de epizootia e SINAN
+
+Em **Editar paciente**, marque **Ficha de epizootia** como **Sim** ao receber o
+documento. O campo começa em **Não** para cadastros novos e existentes. A
+coluna **Situação** da lista mostra **Aguardando ficha de epizootia** até essa
+confirmação e **Aguardando SINAN** enquanto o número estiver em branco.
+
 ## Preparação
 
 1. Homologue a candidata com os saldos de teste. Em produção, mantenha a abertura e a atualização na mesma janela operacional.

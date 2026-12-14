@@ -378,6 +378,7 @@ def ensure_schema(conn):
             latitude REAL,
             longitude REAL,
             sinan TEXT,
+            ficha_epizootia TEXT NOT NULL DEFAULT 'Não' CHECK (ficha_epizootia IN ('Sim', 'Não')),
             status TEXT,
             bloqueio TEXT,
             data_bloqueio DATE,
@@ -476,6 +477,8 @@ def ensure_schema(conn):
     _ensure_column(conn, DOENTES_TABLE, "cpf", "TEXT")
     _ensure_column(conn, VISITAS_TABLE, "dados_kobo_json", "TEXT")
     _ensure_column(conn, DOENTES_TABLE, "data_notificacao", "DATE")
+    _ensure_column(conn, DOENTES_TABLE, "ficha_epizootia",
+                   "TEXT NOT NULL DEFAULT 'Não' CHECK (ficha_epizootia IN ('Sim', 'Não'))")
     _ensure_column(conn, DOENTES_RECEITAS_TABLE, "capsulas_por_dia", "REAL NOT NULL DEFAULT 1")
     _ensure_column(conn, DOENTES_RECEITAS_TABLE, "receita_pendente", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, DOENTES_RECEITAS_TABLE, "receita_pendente_origem",
@@ -2220,14 +2223,16 @@ def salvar_doente(target, dados):
             conn.execute(
                 """UPDATE esporotricose_doentes_animais
                       SET tutor=?, nome=?, especie=?, sexo=?, telefone=?, cpf=?, localidade=?, quarteirao=?,
-                          endereco=?, latitude=?, longitude=?, sinan=?, status=?, bloqueio=?,
+                          endereco=?, latitude=?, longitude=?, sinan=?,
+                          ficha_epizootia=COALESCE(?, ficha_epizootia), status=?, bloqueio=?,
                           data_bloqueio=?, observacoes_entomologica=?, pedido_zoomed=?, data_notificacao=COALESCE(?, data_notificacao),
                           atualizado_em=?
                     WHERE id_animal_doente=?""",
                 (
                     payload["tutor"], payload["nome"], payload["especie"], payload["sexo"], payload["telefone"],
                     payload["cpf"], payload["localidade"], payload["quarteirao"], payload["endereco"],
-                    payload["latitude"], payload["longitude"], payload["sinan"], payload["status"],
+                    payload["latitude"], payload["longitude"], payload["sinan"], payload["ficha_epizootia"],
+                    payload["status"],
                     payload["bloqueio"], payload["data_bloqueio"], payload["observacoes_entomologica"],
                     payload["pedido_zoomed"], payload["data_notificacao"], agora, id_animal,
                 ),
@@ -2260,13 +2265,14 @@ def salvar_doente(target, dados):
                     conn,
                     """INSERT INTO esporotricose_doentes_animais
                        (chave, tutor, nome, especie, sexo, telefone, cpf, localidade, quarteirao, endereco,
-                        latitude, longitude, sinan, status, bloqueio, data_bloqueio,
+                        latitude, longitude, sinan, ficha_epizootia, status, bloqueio, data_bloqueio,
                         observacoes_entomologica, pedido_zoomed, data_notificacao, criado_em, atualizado_em)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (
                         chave, payload["tutor"], payload["nome"], payload["especie"], payload["sexo"], payload["telefone"],
                         payload["cpf"], payload["localidade"], payload["quarteirao"], payload["endereco"],
-                        payload["latitude"], payload["longitude"], payload["sinan"], payload["status"],
+                        payload["latitude"], payload["longitude"], payload["sinan"],
+                        payload["ficha_epizootia"] or "Não", payload["status"],
                         payload["bloqueio"], payload["data_bloqueio"], payload["observacoes_entomologica"],
                         payload["pedido_zoomed"], payload["data_notificacao"] or agora[:10], agora, agora,
                     ),
@@ -2963,6 +2969,7 @@ def _quantidade_entrega_historica(acumulado, acumulado_anterior):
 
 def _doente_row(row):
     item = db_core.serialize_row(row)
+    item["sinan_pendente"] = _text(item.get("sinan")) is None
     item["especie"] = _especie_doente(item)
     item["receita_pendente"] = int(item.get("receitas_pendentes") or 0) > 0
     item["capsulas_restantes"] = max(
@@ -3259,6 +3266,7 @@ def _doente_payload(dados):
         "latitude": _real(dados.get("latitude")),
         "longitude": _real(dados.get("longitude")),
         "sinan": _text(dados.get("sinan")),
+        "ficha_epizootia": _normalizar_sim_nao(dados.get("ficha_epizootia")) or None,
         "status": status,
         "bloqueio": _normalizar_bloqueio_doente(dados.get("bloqueio")),
         "data_bloqueio": _date(dados.get("data_bloqueio")),

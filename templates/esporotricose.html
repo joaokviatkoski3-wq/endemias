@@ -37,6 +37,9 @@
 .esporo-pane.active { display:block; }
 .esporo-filter-actions { display:flex; justify-content:flex-end; align-items:flex-end; }
 .esporo-doente-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+#esp-doentes-table tbody td { padding:16px 12px !important; vertical-align:top; line-height:1.5; }
+.esporo-doente-situacao { display:grid; justify-items:start; gap:5px; }
+.esporo-doente-situacao .esporo-tag { white-space:normal; }
 .esporo-more-filters { margin-bottom:12px; }
 .esporo-pane .esporo-filter-actions + .table-scroll { margin-top:10px; }
 .esporo-more-filters summary { cursor:pointer; font-weight:700; width:fit-content; }
@@ -615,8 +618,12 @@ function renderEspDoentes(rows, total) {
         <div class="muted">${escapeHtml(r.especie || '')}${r.data_notificacao ? ' · Notif. ' + fmtDate(r.data_notificacao) : ''}</div></td>
       <td data-sort-value="${escapeHtml(r.tutor || '')}">${escapeHtml(r.tutor || '—')}${r.telefone ? `<div class="muted">${escapeHtml(r.telefone)}</div>` : ''}</td>
       <td data-sort-value="${escapeHtml(r.localidade || '')}">${escapeHtml(r.localidade || '—')}${r.endereco ? `<div class="muted">${escapeHtml(r.endereco)}</div>` : ''}</td>
-      <td data-sort-value="${escapeHtml(r.status || '')}"><span class="esporo-tag ${statusDoenteClass(r.status)}">${escapeHtml(r.status || '—')}</span>
-        ${r.bloqueio ? `<div class="muted">Bloqueio · ${escapeHtml(r.bloqueio)}</div>` : ''}</td>
+      <td data-sort-value="${escapeHtml(r.status || '')}"><div class="esporo-doente-situacao">
+        <span class="esporo-tag ${statusDoenteClass(r.status)}">${escapeHtml(r.status || '—')}</span>
+        ${r.bloqueio ? `<div class="muted">Bloqueio · ${escapeHtml(r.bloqueio)}</div>` : ''}
+        ${r.ficha_epizootia !== 'Sim' ? '<span class="esporo-tag warn">Aguardando ficha de epizootia</span>' : ''}
+        ${r.sinan_pendente ? '<span class="esporo-tag warn">Aguardando SINAN</span>' : ''}
+      </div></td>
       <td data-sort-value="${escapeHtml(r.ultima_receita || '')}">${renderEspReceitas(r, ficha)}</td>
       <td data-sort-value="${escapeHtml(r.ultima_entrega || '')}">${entrega}
         ${Number(r.entregas_zoomed_pendentes) ? '<div class="muted">Baixa pendente</div>' : ''}</td>

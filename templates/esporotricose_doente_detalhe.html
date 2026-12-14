@@ -104,7 +104,8 @@
     <div class="doe-field"><span>Tutor</span><strong>{{ animal.tutor or '-' }}</strong></div>
     <div class="doe-field"><span>Telefone</span><strong>{{ animal.telefone or '-' }}</strong></div>
     <div class="doe-field"><span>CPF do tutor</span><strong>{{ animal.cpf or '-' }}</strong></div>
-    <div class="doe-field"><span>SINAN</span><strong>{{ animal.sinan or '-' }}</strong></div>
+    <div class="doe-field"><span>SINAN</span><strong>{{ 'Aguardando SINAN' if animal.sinan_pendente else animal.sinan }}</strong></div>
+    <div class="doe-field"><span>Ficha de epizootia</span><strong>{{ animal.ficha_epizootia }}</strong></div>
     <div class="doe-field"><span>Localidade</span><strong>{{ animal.localidade or '-' }}</strong></div>
     <div class="doe-field"><span>Quarteirão</span><strong>{{ animal.quarteirao or '-' }}</strong></div>
     <div class="doe-field full" style="grid-column:1/-1;"><span>Endereço</span><strong>{{ animal.endereco or '-' }}</strong></div>

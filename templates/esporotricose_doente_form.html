@@ -42,7 +42,11 @@
       <div class="f-g"><label>Tutor</label><input id="tutor" type="text" required value="{{ animal.tutor if animal else '' }}"></div>
       <div class="f-g"><label>Telefone</label><input id="telefone" type="text" value="{{ animal.telefone if animal else '' }}"></div>
       <div class="f-g"><label>CPF do tutor</label><input id="cpf" type="text" value="{{ animal.cpf if animal else '' }}"></div>
-      <div class="f-g"><label>SINAN</label><input id="sinan" type="text" value="{{ animal.sinan if animal else '' }}"></div>
+      <div class="f-g"><label for="sinan">SINAN</label><input id="sinan" type="text" value="{{ (animal.sinan or '') if animal else '' }}"></div>
+      <div class="f-g"><label for="ficha_epizootia">Ficha de epizootia</label><select id="ficha_epizootia">
+        <option value="Não">Não</option>
+        <option value="Sim"{% if animal and animal.ficha_epizootia == 'Sim' %} selected{% endif %}>Sim</option>
+      </select></div>
       <div class="f-g"><label>Localidade</label><input id="localidade" type="text" list="localidades-list" value="{{ animal.localidade if animal else '' }}"></div>
       <div class="f-g"><label>Quarteirão</label><input id="quarteirao" type="text" value="{{ animal.quarteirao if animal else '' }}"></div>
       <div class="f-g"><label>Pedido ZooMed</label><select id="pedido_zoomed"><option value="">-</option>{% for opt in ['Sim','Não'] %}<option value="{{ opt }}" {% if animal and animal.pedido_zoomed == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}</select></div>
@@ -89,7 +93,8 @@ function payloadAnimal(){
   return {
     id_animal_visita: animal?.id_animal_visita || '',
     nome: val('nome'), especie: val('especie'), sexo: val('sexo'), tutor: val('tutor'), telefone: val('telefone'), cpf: val('cpf'),
-    sinan: val('sinan'), localidade: val('localidade'), quarteirao: val('quarteirao'),
+    sinan: val('sinan'), ficha_epizootia: val('ficha_epizootia'),
+    localidade: val('localidade'), quarteirao: val('quarteirao'),
     endereco: val('endereco'), latitude: val('latitude'), longitude: val('longitude'),
     status: val('status'), data_notificacao: val('data_notificacao'), bloqueio: val('bloqueio'), data_bloqueio: val('data_bloqueio'),
     pedido_zoomed: val('pedido_zoomed'), observacoes_entomologica: val('observacoes_entomologica')
