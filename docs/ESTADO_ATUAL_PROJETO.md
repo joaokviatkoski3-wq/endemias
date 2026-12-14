@@ -3,6 +3,23 @@
 Atualizado em 14/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Estoque de Esporotricose em produção
+
+A versão **2.57.0**, release `76b1adf`, foi ativada em 14/12/2026.
+O estoque ganhou os cartões de necessidade e cobertura das receitas.
+O acerto por contagem física fixou, às 10h10, os saldos de **200 cápsulas
+da SESA** e **120 do Município**. As 101 entregas, a fila de baixas e os
+totais de saídas registrados foram preservados. A operação retirou as
+marcações e os eventos ativos do fluxo anterior, com cópia recuperável
+no diretório protegido da ativação. No corte, as receitas com quantidade
+definida ainda exigiam 1.650 cápsulas e o déficit era de 1.330.
+
+O ativador conferiu 131 tabelas antes do acerto, realizou os backups e
+restabeleceu a automação Kobo. A implantação dispensou migração de esquema.
+Relatórios em
+`C:/ProgramData/EndemiasWeb/ativacao-cobertura-esporotricose2570-resultado.json`
+e `C:/VSATT-Temporarios/ativacao-cobertura-esporotricose2570-conferencia.json`.
+
 ## EPIs e Equipamentos em produção
 
 A versão **2.56.0**, release `026f7e28`, foi integrada à master e ativada em
