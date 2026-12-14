@@ -7,6 +7,11 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.58.0": {
+        "areas": ("endemias",),
+        "titulo": "Termo BRI em Pontos Estratégicos",
+        "mudancas": ["Escolha a data e o período na linha do PE para imprimir o comunicado em uma folha A4."],
+    },
     "2.57.1": {
         "areas": ("ambiental",),
         "titulo": "Entregas retroativas no estoque de Esporotricose",
