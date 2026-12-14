@@ -81,6 +81,32 @@ class EstoqueAberturaTests(unittest.TestCase):
         self.assertEqual(self.abrir()["estado"], "ja_aplicado")
         self.assertEqual(self.resumo()["SESA"]["saldo"], 230)
 
+    def test_entrega_retroativa_desconta_do_saldo_atual(self):
+        self.abrir()
+        entrega = core.salvar_entrega_doente(self.target, self.receita, {
+            "quantidade": 30, "data_entrega": "2026-11-30", "fonte_medicacao": "SESA",
+        }, exigir_abertura=True)
+
+        ficha = core.obter_doente(self.target, self.animal)
+        registro = next(e for e in ficha["receitas"][0]["entregas"] if e["id_entrega"] == entrega)
+        self.assertEqual(registro["data_entrega"], "2026-11-30")
+        self.assertEqual(registro["estoque_novo"], 1)
+        self.assertEqual(self.resumo()["SESA"]["saldo"], 230)
+        self.assertEqual(self.resumo()["SESA"]["saidas"], 30)
+        self.assertEqual(estoque.resumo(self.target)["pendentes"][0]["id_entrega"], entrega)
+
+    def test_edicao_de_saida_atual_permite_data_anterior_a_abertura(self):
+        self.abrir()
+        entrega = self.entregar()
+
+        core.atualizar_entrega_doente(self.target, entrega, {"data_entrega": "2026-11-30"})
+
+        ficha = core.obter_doente(self.target, self.animal)
+        registro = next(e for e in ficha["receitas"][0]["entregas"] if e["id_entrega"] == entrega)
+        self.assertEqual(registro["data_entrega"], "2026-11-30")
+        self.assertEqual(registro["estoque_novo"], 1)
+        self.assertEqual(self.resumo()["SESA"]["saldo"], 230)
+
     def test_conferencia_armazena_saldos_fisicos_e_preserva_entregas(self):
         self.abrir()
         primeiras = [self.entregar() for _ in range(8)]

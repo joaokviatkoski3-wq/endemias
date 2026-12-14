@@ -34,6 +34,11 @@ sem entrega registrada entre 67. O extrato municipal reúne 870 cápsulas
 do ZooMed e 120 do VSATT. A tela publicada confirmou o histórico de
 1.900 cápsulas da SESA, fila vazia e saldo de abertura preservado.
 
+Depois da abertura, uma entrega pode ser lançada com data anterior ao corte.
+Ela continua sendo uma saída do estoque atual, reduz o saldo da fonte escolhida
+e entra na fila de baixa ZooMed quando aplicável. A data informada identifica
+quando a entrega ocorreu; o fato de o lançamento ser novo determina o desconto.
+
 Em 03/12/2026, a comparação das 91 linhas do ZooMed com o extrato
 publicado por fonte, data e quantidade encontrou uma diferença de ano
 em uma entrega de 30 cápsulas da SESA. O ZooMed exibe 13/03/2025. A

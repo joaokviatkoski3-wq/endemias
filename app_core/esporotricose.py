@@ -2391,12 +2391,9 @@ def _entrega_preservada(conn, id_receita):
     ).fetchone()
 
 
-def _validar_saida_periodo(conn, fonte, data_entrega, quantidade):
-    corte = conn.execute(
-        f"SELECT corte FROM {ESTOQUE_ABERTURA_TABLE} WHERE fonte_medicacao=?", (fonte,)
-    ).fetchone()[0]
-    if not data_entrega or data_entrega < corte[:10]:
-        raise ValidationError("Informe uma data de entrega a partir da abertura do estoque.")
+def _validar_saida_estoque(data_entrega, quantidade):
+    if not data_entrega:
+        raise ValidationError("Informe a data da entrega.")
     if quantidade > 2_147_483_647:
         raise ValidationError("A quantidade de cápsulas excede o limite permitido.")
 
@@ -2428,8 +2425,10 @@ def salvar_entrega_doente(target, id_receita, dados, *, registrado_por=None, exi
         if aberto:
             if dados.get("fonte_medicacao") not in FONTES_MEDICACAO:
                 raise ValidationError("Selecione a fonte da medicação.")
-            _validar_saida_periodo(conn, fonte_medicacao, data_entrega, quantidade)
-        baixa_zoomed = "Não" if aberto else _baixa_zoomed_entrega(dados.get('baixa_zoomed'), fonte_medicacao, data_entrega)
+            _validar_saida_estoque(data_entrega, quantidade)
+        baixa_zoomed = "Não" if aberto else _baixa_zoomed_entrega(
+            dados.get('baixa_zoomed'), fonte_medicacao, data_entrega
+        )
         agora = datetime.now().isoformat(timespec="seconds")
         id_entrega = db_core.insert_and_get_id(
             conn,
@@ -2505,7 +2504,7 @@ def atualizar_entrega_doente(target, id_entrega, dados, *, usuario=None):
             raise ValidationError("Informe uma data de entrega válida.")
         dia_regra = data_entrega or str(row['criado_em'] or '')[:10] or None
         if row["estoque_novo"]:
-            _validar_saida_periodo(conn, fonte_medicacao, data_entrega, quantidade)
+            _validar_saida_estoque(data_entrega, quantidade)
         baixa_zoomed = _baixa_edicao_entrega(conn, row, dados, fonte_medicacao, dia_regra)
         confirmador, confirmada_em = _confirmacao_baixa(row, baixa_zoomed, usuario)
         observacoes = _text(dados["observacoes"]) if "observacoes" in dados else row["observacoes"]
