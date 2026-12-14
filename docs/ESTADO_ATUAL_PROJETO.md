@@ -5,11 +5,15 @@ regras de trabalho e isolamento de testes.
 
 ## Estoque de Esporotricose em produção
 
-A versão **2.57.1** libera o registro de entregas com data anterior à abertura
-do estoque. A data representa quando a medicação foi entregue; todo novo
-lançamento após a abertura desconta o saldo atual da fonte e entra na fila de
-baixa ZooMed quando aplicável. Os 18 testes focados de abertura e estoque
-passaram. Ativação em andamento.
+A versão **2.57.1**, release `2155c15`, foi ativada em 14/12/2026. Ela libera
+o registro de entregas com data anterior à abertura do estoque. A data
+representa quando a medicação foi entregue; todo novo lançamento após a
+abertura desconta o saldo atual da fonte e entra na fila de baixa ZooMed
+quando aplicável. Os 18 testes focados de abertura e estoque passaram. A
+ativação confirmou os backups, preservou 131 tabelas e arquivos operacionais,
+restabeleceu a automação Kobo e validou Endemias, Ambiental, GeoVSATT e o
+portal público. Não houve migração de esquema. Relatório em
+`C:/ProgramData/EndemiasWeb/ativacao-esporotricose-datas2571-resultado.json`.
 
 A versão **2.57.0**, release `76b1adf`, foi ativada em 14/12/2026.
 O estoque ganhou os cartões de necessidade e cobertura das receitas.
