@@ -106,9 +106,10 @@ def contexto_recente(tipo):
 def campo_offline():
     usuario = user()
     offline = formulario_piloto.habilitado(usuario)
+    from app_core.epi import permitido
     catalogo = core.catalogo(usuario)
     response = current_app.make_response(render_template(
-        'formularios_offline.html', formularios=catalogo, offline=offline, central_campo=True,
+        'formularios_offline.html', formularios=catalogo, offline=offline, central_campo=True, pode_retirar=permitido(usuario),
         rg=setores.atual() != 'ambiental' and not usuario.get('somente_laboratorio'),
         rg_consulta=rg_consulta_campo.permitido(usuario),
         mapa_ovitrampas=mapa_ovitrampas_campo.permitido(usuario),

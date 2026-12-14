@@ -317,6 +317,11 @@ MODULES: Tuple[AppModule, ...] = (
         endpoints=("agenda", "agenda.page"),
     ),
     AppModule(
+        key="epi", title="EPIs e Equipamentos", href="/epi/gestao", endpoint="epi.gestao",
+        icon="epi.svg", nav_section="Administracao", min_level="admin",
+        description="Materiais, retiradas e fichas individuais do setor de Endemias.",
+    ),
+    AppModule(
         key="sistema",
         title="Central do Sistema",
         short_title="Sistema",
@@ -392,6 +397,8 @@ def can_access(module: AppModule, user) -> bool:
         return False
     level = (user or {}).get("nivel") if isinstance(user, dict) else None
     if LEVEL_ORDER.get(level or "visualizador", 0) < LEVEL_ORDER.get(module.min_level, 999):
+        return False
+    if module.key == "epi" and level != "superadmin" and user.get("setor","endemias") != "endemias":
         return False
     if module.key == "pacientes_dengue":
         if setores.atual() != "endemias" or not user or not user.get("id_usuario"):

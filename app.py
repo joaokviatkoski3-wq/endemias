@@ -39,6 +39,7 @@ from blueprints.boletim_mensal import bp as boletim_mensal_bp
 from blueprints.consultas import bp as consultas_bp
 from blueprints.conta_ovos_sispncd import bp as conta_ovos_sispncd_bp
 from blueprints.controle_pessoal import bp as controle_pessoal_bp
+from blueprints.epi import bp as epi_bp
 from blueprints.condominios import bp as condominios_bp
 from blueprints.esporotricose import bp as esporotricose_bp
 from blueprints.exportacoes import bp as exportacoes_bp
@@ -174,6 +175,7 @@ def _register_blueprints(flask_app):
     flask_app.register_blueprint(boletim_mensal_bp)
     flask_app.register_blueprint(conta_ovos_sispncd_bp)
     flask_app.register_blueprint(controle_pessoal_bp)
+    flask_app.register_blueprint(epi_bp)
     flask_app.register_blueprint(condominios_bp)
     flask_app.register_blueprint(consultas_bp)
     flask_app.register_blueprint(esporotricose_bp)
@@ -349,6 +351,9 @@ def create_app(config_overrides=None):
             formulario_equipamentos.ensure_sqlite(conn)
             pessoal_folgas.ensure_schema(conn)
             ovitrampas_risco.ensure_sqlite_schema(conn)
+            if flask_app.config["SETOR"] == "endemias":
+                from app_core import epi
+                epi.preparar_sqlite(conn)
             conn.commit()
         finally:
             conn.close()

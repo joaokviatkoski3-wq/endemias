@@ -1,7 +1,25 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 11/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 14/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
+
+## EPIs e Equipamentos em produção
+
+A versão **2.56.0**, release `026f7e28`, foi integrada à master e ativada em
+14/12/2026. A migração `0064_epi.sql` criou três tabelas e preservou as 128
+anteriores. Backups PostgreSQL e completo realizados, entradas verificadas e
+automação Kobo restabelecida. O catálogo oficial começou vazio.
+
+A verificação em leitura confirmou o card sem ícone, o histórico, a gestão
+e os relatórios PDF e Excel para admin e superadmin. O perfil de campo
+recebeu 403 na gestão. As gravações foram testadas somente em homologação.
+Os nove testes do módulo passaram. A suíte geral teve as mesmas 15 falhas,
+um erro e seis testes ignorados da base `93c908ee`. O caso de win32security
+passou ao repetir com pywin32 disponível no ambiente isolado.
+
+[Guia e testes](EPI_EQUIPAMENTOS.md). Evidências locais em
+`C:/ProgramData/EndemiasWeb/ativacao-epi2560-resultado.json` e
+`C:/VSATT-Temporarios/verificacao-epi2560.json`.
 
 ## Prioridades no GeoVSATT em produção
 
