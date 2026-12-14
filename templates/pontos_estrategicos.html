@@ -36,6 +36,11 @@
 .alias-origem.auto{background:rgba(37,99,235,.12);color:#1d4ed8;}
 .alias-origem.seed{background:rgba(148,163,184,.18);color:#475569;}
 .alias-origem.amb{background:rgba(245,158,11,.16);color:#b45309;}
+#pe-termo {width:min(380px,92vw);border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);padding:22px}
+#pe-termo::backdrop {background:rgba(12,28,52,.48)}
+#pe-termo form {display:grid;gap:16px}
+#pe-termo label {display:grid;gap:6px}
+#pe-termo input,#pe-termo select {padding:9px;font:inherit;border:1px solid var(--border);border-radius:8px;color:inherit;background:var(--surface)}
 </style>{% endblock %}
 
 {% block content %}
@@ -183,6 +188,18 @@
     </div>
   </div>
 </div>
+<dialog id="pe-termo" aria-labelledby="pe-termo-titulo">
+  <form method="get" target="_blank" rel="noopener">
+    <h3 id="pe-termo-titulo">Termo BRI</h3>
+    <strong id="pe-termo-local"></strong>
+    <label>Data agendada<input type="date" name="data" required autofocus></label>
+    <label>Período<select name="periodo"><option value="manha">Manhã</option><option value="tarde">Tarde</option></select></label>
+    <div class="pe-actions">
+      <button type="button" class="btn btn-outline" data-pe-acao="fecharTermo">Cancelar</button>
+      <button class="btn btn-primary" type="submit">Imprimir</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}
 
 {% block extra_js %}<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
@@ -252,6 +269,7 @@ async function carregarPEs(){
       <td>
         <button class="btn btn-icon" type="button" data-pe-acao="editarPE" data-id="${Number(r.id_pe)}" title="Editar"><img src="/static/icons/editar.svg" alt="" class="icon-svg"></button>
         <button class="btn btn-icon" type="button" data-pe-acao="alternarPE" data-id="${Number(r.id_pe)}" data-valor="${Number(r.situacao) === 1 ? 0 : 1}" title="${Number(r.situacao) === 1 ? 'Inativar' : 'Reativar'}"><img src="/static/icons/${Number(r.situacao) === 1 ? 'lixeira.svg' : 'check.svg'}" alt="" class="icon-svg"></button>
+        <button class="btn btn-outline" type="button" data-pe-acao="termoBRI" data-id="${Number(r.id_pe)}" data-valor="${peEsc(r.nome || r.codigo_pe)}" title="Imprimir termo de BRI">Termo BRI</button>
       </td>
     </tr>`;
   }).join('') || '<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:18px;">Nenhum PE encontrado.</td></tr>';
@@ -440,12 +458,23 @@ async function excluirAlias(id){
   } catch (erro) { toast(erro.message || 'Erro ao excluir alias.', 'error'); }
 }
 
+const termoBRI = document.getElementById('pe-termo');
+const formTermo = termoBRI.querySelector('form');
+formTermo.addEventListener('submit', () => termoBRI.close());
+
 document.addEventListener('click', e => {
   const botao = e.target.closest('[data-pe-acao]');
   if(!botao) return;
   const id = Number(botao.dataset.id), valor = botao.dataset.valor;
   const acoes = {tab: () => ativarTab(valor), exportar: () => exportarPEs(valor),
     carregarPEs, abrirPE: () => abrirPE(), fecharPE, salvarPE, salvarAlias, cancelarEdicaoAlias,
+    termoBRI: () => {
+      formTermo.reset();
+      formTermo.action = `/pontos-estrategicos/${id}/termo-bri`;
+      document.getElementById('pe-termo-local').textContent = valor;
+      termoBRI.showModal();
+    },
+    fecharTermo: () => termoBRI.close(),
     editarPE: () => editarPE(id), alternarPE: () => alternarPE(id, Number(valor)),
     editarAlias: () => editarAlias(id), alternarAlias: () => alternarAlias(id, Number(valor)), excluirAlias: () => excluirAlias(id)};
   const acao = acoes[botao.dataset.peAcao];

@@ -1,6 +1,10 @@
 import io
 import logging
 from datetime import datetime
+from pathlib import Path
+from threading import Lock
+
+import pymupdf
 
 import openpyxl
 from flask import Blueprint, jsonify, render_template, request, send_file
@@ -40,6 +44,62 @@ def page():
         default_ano=default_ano,
         default_semana=default_semana,
     )
+
+
+_termo_lock = Lock()
+
+
+def _pdf_termo_bri(pe, emissao, agendada, periodo):
+    modelo = Path(__file__).resolve().parents[1] / "templates" / "pe_termo_bri.pdf"
+    endereco = ", ".join(str(v) for v in (
+        pe.get("logradouro_exibicao") or pe.get("logradouro"), pe.get("numero")
+    ) if v is not None and str(v).strip())
+    with _termo_lock, pymupdf.open(modelo) as documento:
+        pagina = documento[0]
+
+        def linha(y, texto, tamanho=11.2, fonte="helv", alinhar="esquerda"):
+            texto = " ".join(texto.split())
+            largura = pymupdf.get_text_length(texto, fontname=fonte, fontsize=1)
+            tamanho = min(tamanho, 509 / max(1, largura))
+            sobra = 509 - largura * tamanho
+            x = 43 + {"esquerda": 0, "direita": sobra, "centro": sobra / 2}[alinhar]
+            pagina.insert_text((x, y), texto, fontname=fonte, fontsize=tamanho)
+
+        nome = pe.get("nome") or pe.get("razao_social") or pe.get("codigo_pe")
+        localidade = pe.get("localidade") or "não informada"
+        quadra = pe.get("quarteirao")
+        linha(165, f"Almirante Tamandaré, {emissao}.", alinhar="direita")
+        linha(191, "Ao responsável pelo estabelecimento")
+        linha(210, nome, 13, "hebo")
+        linha(228, endereco or "Endereço não cadastrado")
+        linha(245, f"Localidade {localidade}  ·  Quarteirão {quadra if quadra is not None else 'não informado'}")
+        linha(452, f"O tratamento está agendado para {agendada}, no período da {periodo}.",
+              11.2, "hebo", "centro")
+        return io.BytesIO(documento.tobytes(deflate=True))
+
+
+@bp.get("/pontos-estrategicos/<int:id_pe>/termo-bri")
+@login_required
+def termo_bri(id_pe):
+    try:
+        agendada = datetime.strptime(request.args.get("data", ""), "%Y-%m-%d")
+    except ValueError:
+        return "Informe uma data de aplicação válida.", 400
+    periodo = {"manha": "manhã", "tarde": "tarde"}.get(request.args.get("periodo", "manha"))
+    if not periodo:
+        return "Período inválido.", 400
+    pe = pe_core.obter(bh.db_target(), id_pe)
+    if not pe:
+        return "Ponto estratégico não encontrado.", 404
+    hoje = datetime.now()
+    meses = ("janeiro", "fevereiro", "março", "abril", "maio", "junho",
+             "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
+    def por_extenso(dia):
+        return f"{dia.day} de {meses[dia.month - 1]} de {dia.year}"
+
+    arquivo = _pdf_termo_bri(pe, por_extenso(hoje), por_extenso(agendada), periodo)
+    return send_file(arquivo, mimetype="application/pdf",
+                     download_name=f"Termo-BRI-{id_pe}-{agendada:%Y-%m-%d}.pdf")
 
 
 @bp.route("/api/pontos-estrategicos")
