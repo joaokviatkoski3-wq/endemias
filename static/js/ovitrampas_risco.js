@@ -27,8 +27,8 @@ const carregarRiscoOvitrampas = (() => {
     return (ovos == null ? 'Sem contagem' : ovos + ' ovos') + ' · ' + dataBR(data);
   }
 
-  function linkMapa(acao) {
-    const link = elemento('a', 'Abrir mapa', 'btn btn-outline btn-sm');
+  function linkMapa(acao, texto = 'Abrir mapa') {
+    const link = elemento('a', texto, 'btn btn-outline btn-sm');
     link.href = acao.mapa;
     return link;
   }
@@ -37,7 +37,7 @@ const carregarRiscoOvitrampas = (() => {
     const botao = elemento('button', texto, 'btn btn-outline btn-sm');
     botao.type = 'button';
     botao.addEventListener('click', async () => {
-      if (situacao === 'concluida' && !window.confirm('Registrar a ação selecionada como concluída?')) return;
+      if (situacao === 'concluida' && !window.confirm('Registrar como concluídas as ações pendentes desta área?')) return;
       const botoes = botao.parentElement.querySelectorAll('button');
       botoes.forEach(item => { item.disabled = true; });
       try {
@@ -90,7 +90,18 @@ const carregarRiscoOvitrampas = (() => {
         situacoes[acao.situacao], 'Coleta de ' + dataBR(acao.data), acao.ovos + ' ovos',
       ].join(' · '), 'ovi-risco-sub'));
       if (acao.pendencia_mapa) celulaAcao.append(elemento('span', acao.pendencia_mapa, 'ovi-risco-sub'));
-      if (acao.mapa) acoes.append(linkMapa(acao));
+      const reforco = linha.reforco;
+      if (reforco) {
+        celulaAcao.append(elemento('span', [
+          reforco.descricao, situacoes[reforco.situacao], 'Coleta de ' + dataBR(reforco.data),
+        ].join(' · '), 'ovi-risco-sub'));
+        if (reforco.pendencia_mapa) celulaAcao.append(elemento('span', reforco.pendencia_mapa, 'ovi-risco-sub'));
+      }
+      if (acao.mapa) {
+        const texto = acao.raio ? 'Abrir mapa de ' + acao.raio + ' m' : 'Abrir mapa do quarteirão';
+        acoes.append(linkMapa(acao, reforco ? texto : undefined));
+      }
+      if (reforco?.mapa) acoes.append(linkMapa(reforco, 'Abrir mapa de ' + reforco.raio + ' m'));
       if (acao.situacao === 'pendente') acoes.append(botaoSituacao(linha, 'em_andamento', 'Em andamento'));
       acoes.append(botaoSituacao(linha, 'concluida', 'Concluir'));
     } else if (!mostrandoArquivo && linha.faixa === 'verde') {

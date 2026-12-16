@@ -92,7 +92,7 @@ class OvitrampasRiscoTests(unittest.TestCase):
     def test_reincidencia_entre_ciclos_e_contagem_ausente(self):
         self.inserir(15)
         self.inserir(18, "Ciclo 2")
-        self.assertEqual(self.fila()["acao"]["raio"], 100)
+        self.assertEqual(self.fila()["acao"]["raio"], 0)
         self.inserir(32, "Ciclo 2")
         self.inserir(35, "Ciclo 3")
         self.assertEqual(self.fila()["acao"]["raio"], 150)
@@ -109,6 +109,47 @@ class OvitrampasRiscoTests(unittest.TestCase):
         self.inserir(0, "Ciclo 4")
         self.assertEqual(self.fila()["faixa"], "verde")
         self.assertEqual(self.fila()["acao"]["raio"], 200)
+
+    def test_amarelo_apos_qualquer_faixa_positiva_no_mesmo_ciclo(self):
+        leitura = {"ovos": 2, "ciclo": "14", "id_grupo": 980, "instalacao": "2026-12-03", "data": "2026-12-14"}
+        anterior = leitura | {"data": "2026-12-09"}
+        for ovos in (4, 40, 60, 120):
+            with self.subTest(ovos=ovos):
+                self.assertEqual(ovitrampas_risco.acao_para(leitura, anterior | {"ovos": ovos}), "amarelo")
+        for mudanca in ({"ovos": 0}, {"ovos": None}, {"ciclo": "13"}, {"id_grupo": 981},
+                        {"instalacao": "2026-12-01"}, {"ciclo": None}):
+            with self.subTest(mudanca=mudanca):
+                self.assertEqual(ovitrampas_risco.acao_para(leitura, anterior | mudanca), "quarteirao")
+
+    def test_mapa_de_reforco_amarelo_e_mapa_do_quarteirao_pendentes(self):
+        self.dia = date(2026, 12, 8)
+        laranja = self.inserir(40, "14")
+        self.dia = date(2026, 12, 13)
+        amarelo = self.inserir(2, "14")
+        app = Flask(__name__)
+        app.secret_key = "somente-teste"
+        app.config.update(TESTING=True, DB_PATH=str(self.banco), BASE_DIR=self.banco.parent)
+        app.register_blueprint(ovitrampas.bp)
+        client = app.test_client()
+        malha = {"type": "FeatureCollection", "features": [{
+            "type": "Feature", "properties": {"Localidade_nome": "Sede", "id_quart": "0100"},
+            "geometry": mapping(box(-49.301, -25.311, -49.299, -25.309)),
+        }]}
+        for uid in (1, 3):
+            with self.subTest(uid=uid), client.session_transaction() as sess:
+                sess["uid"] = uid
+            dados = client.get("/api/ovitrampas/risco").json
+            self.assertEqual(dados["pendentes"], 1)
+            linha = dados["armadilhas"][0]
+            self.assertEqual(linha["faixa"], "amarelo")
+            for acao, id_item, raio in ((linha["acao"], laranja, 0), (linha["reforco"], amarelo, 100)):
+                self.assertEqual((acao["id_item"], acao["raio"], acao["situacao"]), (id_item, raio, "pendente"))
+                with (patch.object(ovitrampas.geo, "malha_bloqueios", return_value=malha),
+                      patch.object(ovitrampas, "render_template", return_value="Mapa") as renderizar):
+                    self.assertEqual(client.get(acao["mapa"]).status_code, 200)
+                    mapa = renderizar.call_args.kwargs["mapa"]
+                    self.assertEqual(mapa.get("somente_quarteirao", False), raio == 0)
+                    self.assertEqual(mapa["raio_metros"], raio)
 
     def test_corte_historico_e_correcao_de_acao_executada(self):
         self.dia = date(2026, 12, 1)

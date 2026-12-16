@@ -8,19 +8,23 @@ mantêm seus próprios acessos.
 | Faixa | Ovos | Ação operacional |
 | --- | --- | --- |
 | Verde, negativo | 0 | Rotina e troca de palheta. Reinicia a sequência positiva. |
-| Amarelo, baixo | 1–24 | Mapa do quarteirão na primeira leitura. Duas amarelas seguidas geram 100 m. |
+| Amarelo, baixo | 1–24 | Orientação em 100 m quando a leitura anterior foi positiva no mesmo ciclo, em qualquer faixa. Nos demais casos, orientação no quarteirão. |
 | Laranja, médio | 25–50 | Mapa de bloqueio do quarteirão para busca ativa e visita casa a casa. Após amarelo, manter o reforço em 100 m. Duas laranjas seguidas geram 150 m. |
 | Vermelho, alto | 51–99 | Intervenção em 200 m já na primeira leitura. Vermelho consecutivo no mesmo ciclo do Calendário acrescenta a indicação de tratamento perifocal. |
 | Roxo, crítico | 100 ou mais | Mutirão em 300 m imediato, com indicação de perifocal e cruzamento com notificações suspeitas. |
 
-Amarelo e laranja podem contar reincidência entre ciclos. A fila usa o
+Laranja pode contar reincidência entre ciclos. A fila usa o
 encadeamento das coletas da mesma armadilha. Uma coleta intermediária sem
 contagem interrompe a comparação e aparece como **Sem leitura**, sem fechar
-uma ação já aberta. No vermelho, registrar grupo e ciclo no Calendário para
-confirmar a repetição dentro do mesmo ciclo.
+uma ação já aberta. No amarelo e no vermelho, o sistema usa o grupo, o ciclo e
+a instalação do Calendário para confirmar a repetição dentro do mesmo ciclo.
 
 A cor da leitura atual e a prioridade pendente são independentes. Uma queda
 de faixa preserva a ação mais urgente até a gestão registrar o atendimento.
+Quando a nova leitura amarela gera orientação em 100 m, a aba exibe o mapa
+desse reforço junto ao da ação principal pendente. Por exemplo, uma visita
+casa a casa no quarteirão continua como ação principal depois de uma sequência
+de 40 e 2 ovos no mesmo ciclo.
 O mapa usa o cadastro territorial da armadilha e a malha ativa do GeoVSATT.
 Em **Abrir mapa**, confira se a área abre antes de encaminhar a ação à equipe.
 No roxo, a camada cruza casos georreferenciados em investigação dentro de

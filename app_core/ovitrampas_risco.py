@@ -61,27 +61,31 @@ def faixa(ovos):
     return "vermelho" if ovos <= 99 else "roxo"
 
 
+def _mesmo_ciclo(leitura, anterior):
+    ciclo = (leitura["ciclo"] or "").strip().casefold()
+    return (
+        bool(ciclo) and leitura["id_grupo"] is not None
+        and leitura["id_grupo"] == anterior.get("id_grupo")
+        and ciclo == (anterior.get("ciclo") or "").strip().casefold()
+        and leitura["instalacao"] == anterior.get("instalacao")
+        and (leitura["instalacao"] is not None or leitura["data"][:4] == anterior.get("data", "")[:4])
+    )
+
+
 def acao_para(leitura, anterior):
     atual = faixa(leitura["ovos"])
     anterior = anterior or {}
     previa = faixa(anterior.get("ovos"))
     if atual == "amarelo":
-        return "amarelo" if previa == "amarelo" else "quarteirao"
+        recorrente = (anterior.get("ovos") or 0) > 0 and _mesmo_ciclo(leitura, anterior)
+        return "amarelo" if recorrente else "quarteirao"
     if atual == "laranja":
         return {
             "laranja": "laranja_recorrente",
             "amarelo": "subida_laranja",
         }.get(previa, "laranja")
     if atual == "vermelho":
-        ciclo = (leitura["ciclo"] or "").strip().casefold()
-        mesmo_ciclo = (
-            ciclo and leitura["id_grupo"] is not None
-            and leitura["id_grupo"] == anterior.get("id_grupo")
-            and ciclo == (anterior.get("ciclo") or "").strip().casefold()
-            and leitura["instalacao"] == anterior.get("instalacao")
-            and (leitura["instalacao"] is not None or leitura["data"][:4] == anterior.get("data", "")[:4])
-        )
-        return "vermelho_recorrente" if previa == "vermelho" and mesmo_ciclo else "vermelho"
+        return "vermelho_recorrente" if previa == "vermelho" and _mesmo_ciclo(leitura, anterior) else "vermelho"
     return "roxo" if atual == "roxo" else None
 
 

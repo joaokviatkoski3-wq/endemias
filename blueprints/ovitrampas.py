@@ -100,13 +100,19 @@ def api_risco():
         dados["faixa_label"] = risco.FAIXAS[fila["faixa"]]
         dados["ocorrencia_label"] = ovi_lab_core.OCORRENCIAS.get(fila["ocorrencia"])
         acao = dados["acao"]
-        if acao and acao["raio"] is not None:
-            acao["mapa"] = url_for("ovitrampas.page_risco_mapa", id_item=acao["id_item"],
-                                  armadilha=fila["ovitrampa_id"])
-            if acao["raio"] == 0 and not (acao["quarteirao"] and acao["localidade"]):
-                acao["pendencia_mapa"] = "Confira a localidade e o quarteirão da armadilha."
-            elif acao["raio"] and not esporotricose_bloqueio.coordenadas(acao):
-                acao["pendencia_mapa"] = "Confira as coordenadas da armadilha."
+        dados["reforco"] = None
+        if acao and acao["codigo"] != "amarelo":
+            reforcos = (item for item in fila["pendentes"] if item["codigo"] == "amarelo")
+            dados["reforco"] = max(reforcos, key=lambda item: (item["data"], item["id_item"]), default=None)
+        for ativa in (acao, dados["reforco"]):
+            if not ativa or ativa["raio"] is None:
+                continue
+            ativa["mapa"] = url_for("ovitrampas.page_risco_mapa", id_item=ativa["id_item"],
+                                   armadilha=fila["ovitrampa_id"])
+            if ativa["raio"] == 0 and not (ativa["quarteirao"] and ativa["localidade"]):
+                ativa["pendencia_mapa"] = "Confira a localidade e o quarteirão da armadilha."
+            elif ativa["raio"] and not esporotricose_bloqueio.coordenadas(ativa):
+                ativa["pendencia_mapa"] = "Confira as coordenadas da armadilha."
         for anterior in dados["historico"]:
             if anterior["raio"] is not None:
                 anterior["mapa"] = url_for("ovitrampas.page_risco_mapa", id_item=anterior["id_item"],
