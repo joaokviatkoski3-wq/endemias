@@ -21,7 +21,9 @@
     $('mes').textContent = mes.toLocaleDateString('pt-BR', {month: 'long', year: 'numeric'});
     $('status').textContent = 'Carregando agenda…';
     $('grade').replaceChildren();
+    $('legenda').replaceChildren();
     $('eventos').replaceChildren();
+    $('detalhes').hidden = true;
     let dados, offline = false;
     if (navigator.onLine) {
       const resposta = await fetch('/api/formularios/campo/agenda?ano=' + ano,
@@ -55,33 +57,61 @@
       $('grade').append(elemento('span', nome, 'campo-agenda-semana'));
     for (let i = 0; i < mes.getDay(); i++) $('grade').append(elemento('span', '', 'campo-agenda-vazio'));
     const ultimo = new Date(ano, mes.getMonth() + 1, 0).getDate();
-    for (let dia = 1; dia <= ultimo; dia++) {
-      const itens = porDia.get(dia) || [];
-      const celula = elemento(itens.length ? 'a' : 'span', String(dia), 'campo-agenda-dia');
-      if (itens.length) {
-        celula.href = '#agenda-dia-' + dia;
-        celula.classList.add('tem-evento');
-        celula.setAttribute('aria-label', dia + ' · ' + itens.map(item => item.grupo_nome || item.movimento_label).join(', '));
-        celula.append(elemento('span', '•', 'campo-agenda-marca'));
-      }
-      $('grade').append(celula);
+    function corDo(item) {
+      return /^#[0-9a-f]{6}$/i.test(item.grupo_cor || '') ? item.grupo_cor :
+        (item.movimento === 'feriado' ? '#64748b' : '#0f766e');
     }
-    if (!eventos.length) $('eventos').append(elemento('p', 'Nenhuma atividade ou feriado neste mês.'));
-    for (const [dia, itens] of porDia) {
-      const grupo = elemento('div', null, 'campo-agenda-eventos-dia');
-      grupo.id = 'agenda-dia-' + dia;
-      grupo.append(elemento('h3', String(dia).padStart(2, '0') + ' de ' + mes.toLocaleDateString('pt-BR', {month: 'long'})));
+    function mostrarDia(dia, itens) {
+      $('eventos').replaceChildren();
+      $('eventos-titulo').textContent = String(dia).padStart(2, '0') + ' de ' +
+        mes.toLocaleDateString('pt-BR', {month: 'long'});
       for (const item of itens) {
         const card = elemento('article', null, 'campo-agenda-evento');
-        card.append(elemento('strong', item.movimento === 'feriado' ? item.grupo_nome || 'Feriado' : item.movimento_label + ' · ' + (item.grupo_nome || 'Ovitrampas')));
+        card.style.borderLeftColor = corDo(item);
+        card.append(elemento('strong', item.movimento === 'feriado' ? item.grupo_nome || 'Feriado' :
+          item.movimento_label + ' · ' + (item.grupo_nome || 'Ovitrampas')));
         for (const [label, valor] of [['Localidades', item.grupo_localidades], ['Agentes', item.agentes_nomes],
           ['Ciclo', item.ciclo], ['Observações', item.observacoes]]) {
           if (valor) card.append(elemento('p', label + ': ' + valor));
         }
-        grupo.append(card);
+        $('eventos').append(card);
       }
-      $('eventos').append(grupo);
+      $('detalhes').hidden = false;
     }
+    for (let dia = 1; dia <= ultimo; dia++) {
+      const itens = porDia.get(dia) || [];
+      const celula = elemento(itens.length ? 'button' : 'span', String(dia), 'campo-agenda-dia');
+      const data = new Date(ano, mes.getMonth(), dia);
+      if ([0, 6].includes(data.getDay())) celula.classList.add('fim-semana');
+      const hoje = new Date();
+      if (dia === hoje.getDate() && mes.getMonth() === hoje.getMonth() && ano === hoje.getFullYear())
+        celula.classList.add('hoje');
+      if (itens.length) {
+        celula.type = 'button';
+        celula.classList.add('tem-evento');
+        const cor = corDo(itens[0]);
+        const rgb = [1, 3, 5].map(i => parseInt(cor.slice(i, i + 2), 16));
+        celula.style.backgroundColor = cor;
+        celula.style.color = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 >= 150 ? '#111827' : '#fff';
+        celula.setAttribute('aria-label', dia + ' · ' + itens.map(item => item.grupo_nome || item.movimento_label).join(', '));
+        celula.onclick = () => mostrarDia(dia, itens);
+      }
+      $('grade').append(celula);
+    }
+    const legenda = new Map();
+    for (const item of eventos) {
+      const nome = item.grupo_nome || (item.movimento === 'feriado' ? 'Feriado' : 'Grupo');
+      legenda.set(item.movimento === 'feriado' ? 'feriado:' + nome : 'grupo:' + nome, {nome, cor: corDo(item)});
+    }
+    for (const item of legenda.values()) {
+      const linha = elemento('div', null, 'campo-agenda-legenda-item');
+      const amostra = elemento('span', null, 'campo-agenda-cor');
+      amostra.style.backgroundColor = item.cor;
+      linha.append(amostra, elemento('span', item.nome));
+      $('legenda').append(linha);
+    }
+    if (!legenda.size) $('legenda').append(elemento('p', 'Sem movimentos no mês.'));
+
   }
   function mudar(delta) { mes = new Date(mes.getFullYear(), mes.getMonth() + delta, 1); carregar(); }
   $('anterior').onclick = () => mudar(-1);
@@ -90,7 +120,8 @@
   addEventListener('online', carregar);
   addEventListener('offline', carregar);
   addEventListener('campo-bloqueado', () => {
-    bloqueado = true; sequencia++; $('grade').replaceChildren(); $('eventos').replaceChildren();
+    bloqueado = true; sequencia++; $('grade').replaceChildren(); $('legenda').replaceChildren();
+    $('eventos').replaceChildren(); $('detalhes').hidden = true;
     $('status').textContent = 'Entre novamente na sua conta para consultar a agenda.';
   });
   carregar();

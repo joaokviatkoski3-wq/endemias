@@ -3,6 +3,12 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Cores na Agenda de campo
+
+A versão 2.64.1 prepara cores e legenda por mês na Agenda de campo. O agente
+pode tocar em uma data com atividade para consultar os detalhes. A ativação e
+a conferência visual em aparelho físico estão pendentes.
+
 ## Agenda da Central de campo
 
 A versão **2.64.0**, release `855fbd86`, foi ativada em 16/12/2026.
