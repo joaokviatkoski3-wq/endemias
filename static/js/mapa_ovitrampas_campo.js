@@ -34,13 +34,93 @@
     maxZoom: 22, maxNativeZoom: 19, attribution: 'Mapa © Esri e colaboradores',
   });
 
+  function camadaOrtofotoOnline(orto, opcoes) {
+    const camada = L.gridLayer({...opcoes, keepBuffer: 4, updateWhenZooming: false});
+    const cache = new Map();
+    const fila = new Map();
+    let agendado = false;
+    let ativos = 0;
+
+    function processar() {
+      agendado = false;
+      while (fila.size && ativos < 3) {
+        const lote = [...fila.entries()].slice(0, 48);
+        for (const [chave] of lote) fila.delete(chave);
+        ativos += 1;
+        const parametros = new URLSearchParams({tiles: lote.map(([chave]) => chave).join(';')});
+        fetch(`/api/formularios/campo/mapa-ovitrampas/ortofoto/${orto.versao}/mosaicos?${parametros}`, {cache: 'no-store'}).then(resposta => { if (!resposta.ok) throw Error('Ortofoto indisponível.'); return resposta.json(); })
+          .then(dados => {
+            for (const [chave, pedido] of lote) {
+              const imagem = dados.mosaicos[chave];
+              pedido.resolve(imagem ? `data:${dados.tipo};base64,${imagem}` : null);
+            }
+          })
+          .catch(erro => {
+            for (const [chave, pedido] of lote) {
+              cache.delete(chave);
+              pedido.reject(erro);
+            }
+          })
+          .finally(() => {
+            ativos -= 1;
+            if (fila.size) processar();
+          });
+      }
+    }
+
+    camada.createTile = (coordenada, pronto) => {
+      const tile = document.createElement('img');
+      tile.alt = '';
+      const chave = `${coordenada.z}/${coordenada.x}/${coordenada.y}`;
+      if (!cache.has(chave)) {
+        const promessa = new Promise((resolve, reject) => fila.set(chave, {resolve, reject}));
+        cache.set(chave, promessa);
+        if (cache.size > 768) cache.delete(cache.keys().next().value);
+        if (!agendado) {
+          agendado = true;
+          setTimeout(processar, 16);
+        }
+      }
+      cache.get(chave).then(src => {
+        if (!src) {
+          tile.style.visibility = 'hidden';
+          pronto(null, tile);
+          return;
+        }
+        tile.onload = () => pronto(null, tile);
+        tile.onerror = () => {
+          tile.style.visibility = 'hidden';
+          pronto(Error('Mosaico indisponível.'), tile);
+        };
+        tile.src = src;
+      }).catch(erro => {
+        tile.style.visibility = 'hidden';
+        pronto(erro, tile);
+      });
+      return tile;
+    };
+    return camada;
+  }
+
   async function selecionarBase() {
     const pedido = ++sequenciaBase;
     const escolha = $('base').value;
     $('download-status').textContent = '';
     try {
       let nova = null;
-      if (escolha === 'esri') {
+      if (escolha === 'ortofoto') {
+        if (!navigator.onLine) throw Error('Conecte-se para usar a ortofoto.');
+        const resposta = await fetch('/api/formularios/campo/mapa-ovitrampas/ortofoto', {cache: 'no-store'});
+        if (!resposta.ok) throw Error('Não foi possível consultar a ortofoto.');
+        const orto = await resposta.json();
+        if (!orto) throw Error('Ortofoto indisponível para esta conta.');
+        if (pedido !== sequenciaBase || bloqueado) return;
+        const [oeste, sul, leste, norte] = orto.limites;
+        nova = camadaOrtofotoOnline(orto, {maxZoom: 22, minNativeZoom: orto.zoom_min,
+          maxNativeZoom: orto.zoom_max, bounds: L.latLngBounds([sul, oeste], [norte, leste]),
+          attribution: orto.fonte});
+        nova.on('tileerror', () => { $('download-status').textContent = 'A ortofoto não carregou. Confira a conexão e tente novamente.'; });
+      } else if (escolha === 'esri') {
         if (!navigator.onLine) throw Error('Conecte-se para usar a imagem de satélite.');
         nova = satelite;
       } else if (escolha === 'esri-ruas') {
@@ -117,7 +197,7 @@
     else quadras.remove();
     $('etiquetas').disabled = !mostrarQuadras;
     rotulos.mostrarGrupo('quadras', mostrarQuadras && $('etiquetas').checked);
-    const sateliteAtivo = base === 'esri';
+    const sateliteAtivo = base === 'esri' || base === 'ortofoto';
     quadras.setStyle(sateliteAtivo
       ? {color: '#fff078', weight: 3, opacity: 1, fillColor: '#fff0a1', fillOpacity: .17}
       : {color: '#47766b', weight: 1, opacity: 1, fillColor: '#b5cbbf', fillOpacity: .1});

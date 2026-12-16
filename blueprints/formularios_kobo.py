@@ -170,6 +170,26 @@ def mapa_ovitrampas_dados():
         return jsonify({"erro": "Base cartográfica temporariamente indisponível."}), 503
 
 
+@bp.get('/api/formularios/campo/mapa-ovitrampas/ortofoto')
+def mapa_ovitrampas_ortofoto():
+    if not mapa_ovitrampas_campo.permitido(user()):
+        return jsonify({'erro': 'Mapa indisponível para esta conta.'}), 403
+    from app_core import geovsatt
+    catalogo = geovsatt.catalogo(bh.db_target(), user(), current_app.config['BASE_DIR'])
+    orto = next((item for item in catalogo['ortofotos'] if item['id'] == 'ortofoto-amep-2023'), None)
+    resposta = jsonify(orto)
+    resposta.headers['Cache-Control'] = 'private, no-store'
+    return resposta
+
+
+@bp.get('/api/formularios/campo/mapa-ovitrampas/ortofoto/<int:versao>/mosaicos')
+def mapa_ovitrampas_ortofoto_mosaicos(versao):
+    if not mapa_ovitrampas_campo.permitido(user()):
+        return jsonify({'erro': 'Mapa indisponível para esta conta.'}), 403
+    from blueprints.geovsatt import mosaicos_ortofoto
+    return mosaicos_ortofoto('ortofoto-amep-2023', versao)
+
+
 @bp.post('/api/formularios/campo/mapa-ovitrampas/openfreemap')
 def mapa_ovitrampas_base_offline():
     if not mapa_ovitrampas_campo.permitido(user()):

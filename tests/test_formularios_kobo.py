@@ -321,6 +321,23 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertEqual(page.headers["X-Endemias-Campo-Offline"], "1")
         self.assertIn("geolocation=(self)", page.headers["Permissions-Policy"])
 
+    def test_ortofoto_campo_respeita_permissoes_e_versao_publicada(self):
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        url = "/api/formularios/campo/mapa-ovitrampas/ortofoto"
+        orto = {"id": "ortofoto-amep-2023", "versao": 13}
+        with mock.patch("app_core.geovsatt.catalogo", return_value={"ortofotos": [orto]}):
+            resposta = self.client.get(url)
+            self.assertEqual(resposta.json, orto)
+            self.assertIn("no-store", resposta.headers["Cache-Control"])
+        with mock.patch("app_core.geovsatt.catalogo", return_value={"ortofotos": []}):
+            self.assertIsNone(self.client.get(url).json)
+        self.assertEqual(self.f.client("ambiental", 1).get(url).status_code, 403)
+        self.assertEqual(self.f.client("endemias", 2).get(url).status_code, 403)
+        with mock.patch("blueprints.geovsatt._obter", side_effect=__import__(
+                "app_core.geovsatt_catalogo", fromlist=["CamadaAusente"]).CamadaAusente()):
+            self.assertEqual(self.client.get(url + "/13/mosaicos?tiles=12/1/1").status_code, 404)
+        self.assertEqual(self.f.client("ambiental", 1).get(url + "/13/mosaicos?tiles=12/1/1").status_code, 403)
+
     def test_base_offline_campo_exige_permissao_e_valida_recorte(self):
         url = "/api/formularios/campo/mapa-ovitrampas/openfreemap"
         self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
