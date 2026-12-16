@@ -2,7 +2,6 @@
 
 import argparse
 import io
-import json
 import logging
 import os
 import sys
@@ -266,60 +265,16 @@ def _validar_automaticos(dados):
         )
 
 
-def _payload_fechamento():
-    return {
-        "mes": "2026-07",
-        "linhas": [
-            {
-                "chave": "visitas_pve",
-                "origem": "auto",
-                "ordem": 10,
-                "indicador": "Vistorias PVE ajustadas no fechamento",
-                "quantidade": 9,
-                "unidade": "visitas",
-                "ativo": True,
-            },
-            {
-                "chave": "manual_educacao_pg",
-                "origem": "manual",
-                "ordem": 180,
-                "indicador": "Atividade educativa complementar PG",
-                "quantidade": 5,
-                "unidade": "atividades",
-                "ativo": True,
-            },
-            {
-                "chave": "manual_inativo_pg",
-                "origem": "manual",
-                "ordem": 190,
-                "indicador": "Linha manual inativa PG",
-                "quantidade": 99,
-                "unidade": "registros",
-                "ativo": False,
-            },
-        ],
-    }
-
-
 def _validar_xlsx(response):
-    workbook = openpyxl.load_workbook(
-        io.BytesIO(response.data),
-        read_only=True,
-        data_only=True,
-    )
+    workbook = openpyxl.load_workbook(io.BytesIO(response.data), read_only=True, data_only=True)
     try:
-        values = {
-            cell.value
-            for row in workbook.active.iter_rows()
-            for cell in row
-            if cell.value is not None
-        }
+        if workbook.active["A3"].value != "01/05/2026 a 31/08/2026":
+            raise RuntimeError("O intervalo nao apareceu na exportacao XLSX.")
+        values = {cell.value for row in workbook.active.iter_rows() for cell in row}
+        if 32 not in values:
+            raise RuntimeError("O total nao apareceu na exportacao XLSX.")
     finally:
         workbook.close()
-    if "Atividade educativa complementar PG" not in values:
-        raise RuntimeError("A linha manual nao apareceu na exportacao XLSX.")
-    if 45 not in values:
-        raise RuntimeError("O total ajustado nao apareceu na exportacao XLSX.")
 
 
 def _test_routes(database, conn, create_app):
@@ -360,90 +315,22 @@ def _test_routes(database, conn, create_app):
             ).get_json()
             _validar_automaticos(automaticos)
 
-            _assert_status(
-                visualizador_client.post(
-                    "/api/boletim-mensal",
-                    json=_payload_fechamento(),
-                ),
-                403,
-                "Bloqueio de edicao para visualizador",
-            )
-            salvo = _assert_status(
-                operador_client.post(
-                    "/api/boletim-mensal",
-                    json=_payload_fechamento(),
-                ),
-                200,
-                "Persistencia do fechamento mensal",
-            ).get_json()
-            if salvo["total"] != 45:
-                raise RuntimeError(
-                    f"Total ajustado esperado 45, encontrado {salvo['total']}."
-                )
-            if _linha(salvo, "visitas_pve")["quantidade"] != 9:
-                raise RuntimeError("O ajuste do indicador automatico nao persistiu.")
-            if _linha(salvo, "manual_educacao_pg")["quantidade"] != 5:
-                raise RuntimeError("A linha manual nao persistiu.")
-            if _linha(salvo, "manual_inativo_pg")["ativo"]:
-                raise RuntimeError("A desativacao da linha manual nao persistiu.")
-
-            recarregado = _assert_status(
-                admin_client.get("/api/boletim-mensal?mes=2026-07"),
-                200,
-                "Consulta do fechamento salvo",
-            ).get_json()
-            if recarregado["total"] != 45:
-                raise RuntimeError("O fechamento recarregado perdeu os ajustes.")
-
-            automaticos_apos = _assert_status(
-                admin_client.get(
-                    "/api/boletim-mensal?mes=2026-07&modo=auto"
-                ),
-                200,
-                "Recalculo automatico",
-            ).get_json()
-            _validar_automaticos(automaticos_apos)
-
-            pdf = _assert_status(
-                admin_client.get("/boletim-mensal/pdf?mes=2026-07"),
-                200,
-                "Relatorio para PDF",
-            ).get_data(as_text=True)
-            if "Atividade educativa complementar PG" not in pdf:
-                raise RuntimeError("A linha manual nao apareceu no relatorio PDF.")
-
-            xlsx = _assert_status(
-                admin_client.get(
-                    "/api/boletim-mensal/exportar?mes=2026-07"
-                ),
-                200,
-                "Exportacao XLSX",
-            )
+            intervalo = "inicio=2026-05-01&fim=2026-08-31"
+            dados = _assert_status(admin_client.get("/api/boletim-mensal?" + intervalo), 200, "Consulta quadrimestral").get_json()
+            _validar_automaticos(dados)
+            if dados["periodo"]["d_ini"] != "2026-05-01" or dados["periodo"]["d_fim"] != "2026-08-31":
+                raise RuntimeError("Intervalo consultado divergente.")
+            _assert_status(operador_client.post("/api/boletim-mensal", json={}), 405, "Rota sem salvamento")
+            pdf = _assert_status(admin_client.get("/boletim-mensal/pdf?" + intervalo), 200, "Relatorio para PDF").get_data(as_text=True)
+            if "01/05/2026 a 31/08/2026" not in pdf:
+                raise RuntimeError("Intervalo ausente do relatorio PDF.")
+            xlsx = _assert_status(admin_client.get("/api/boletim-mensal/exportar?" + intervalo), 200, "Exportacao XLSX")
             try:
                 _validar_xlsx(xlsx)
             finally:
                 xlsx.close()
-
-            if conn.execute(
-                """SELECT COUNT(*) FROM boletim_mensal_itens
-                    WHERE ano_mes='2026-07'"""
-            ).fetchone()[0] != 3:
-                raise RuntimeError("A tabela temporaria nao recebeu os tres itens.")
-
-            evento = conn.execute(
-                """SELECT entidade_id, detalhes_json
-                     FROM auditoria_eventos
-                    WHERE acao='boletim_mensal_salvou'
-                    ORDER BY id_evento DESC
-                    LIMIT 1"""
-            ).fetchone()
-            if not evento or evento[0] != "2026-07":
-                raise RuntimeError("A auditoria do fechamento nao foi registrada.")
-            detalhes = json.loads(evento[1])
-            if detalhes != {"ativos": 2, "itens": 3}:
-                raise RuntimeError(
-                    f"Detalhes da auditoria divergiram: {detalhes!r}"
-                )
+            if conn.execute("SELECT COUNT(*) FROM boletim_mensal_itens").fetchone()[0] != 0:
+                raise RuntimeError("A consulta alterou boletins salvos.")
         finally:
             for handler in list(logging.getLogger().handlers):
                 if getattr(handler, "baseFilename", None) == os.path.abspath(
@@ -501,9 +388,9 @@ def main(argv=None):
     print("=" * 43)
     print(f"Banco: {args.database}")
     print("Indicadores automaticos e fontes operacionais: OK")
-    print("Fechamento mensal, ajustes e linhas manuais: OK")
+    print("Consulta por intervalo e ausencia de salvamento: OK")
     print("Pagina, PDF e exportacao XLSX: OK")
-    print("Permissoes e auditoria: OK")
+    print("Acesso de consulta: OK")
     print(f"Tabelas publicas preservadas: {total_publicas}")
     print("\n[OK] Modulo validado somente em tabelas temporarias.")
     return 0

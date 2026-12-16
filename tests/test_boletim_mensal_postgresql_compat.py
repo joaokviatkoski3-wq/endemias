@@ -1,8 +1,10 @@
+import io
 import sqlite3
 import unittest
 from unittest import mock
 
 from flask import Flask
+import openpyxl
 
 from app_core import db as db_core
 from app_core import boletim_mensal as boletim_core
@@ -103,160 +105,84 @@ class BoletimMensalPostgreSQLCompatTests(unittest.TestCase):
         self.assertEqual(rows[1]["quantidade"], 0)
         self.assertEqual(rows[1]["ativo"], 0)
 
-    def test_rota_de_leitura_encaminha_destino_postgresql(self):
+    def test_rota_de_leitura_encaminha_periodo_postgresql(self):
         app = Flask(__name__)
         target = db_core.DatabaseTarget("postgresql", "endemias_teste")
         app.config["DB_TARGET"] = target
-        esperado = {
-            "periodo": {"ano_mes": "2026-07"},
-            "linhas": [],
-            "total": 0,
-        }
-
-        with (
-            app.test_request_context(
-                "/api/boletim-mensal?mes=2026-07&modo=auto"
-            ),
-            mock.patch.object(
-                boletim_mensal.boletim_core,
-                "boletim",
-                return_value=esperado,
-            ) as gerar,
-        ):
+        with app.test_request_context("/api/boletim-mensal?inicio=2024-02-01&fim=2024-04-30"), mock.patch.object(
+            boletim_core, "linhas_automaticas", return_value=[]
+        ) as gerar:
             response = _view_sem_decoradores(boletim_mensal.api_boletim)()
+        dados = response.get_json()
+        self.assertEqual(dados["periodo"]["d_ini"], "2024-02-01")
+        self.assertEqual(dados["periodo"]["d_fim"], "2024-04-30")
+        self.assertEqual(gerar.call_args.args[0], target)
+        self.assertEqual(gerar.call_args.args[1], dados["periodo"])
 
-        self.assertEqual(response.get_json(), esperado)
-        gerar.assert_called_once_with(target, "2026-07", usar_salvos=False)
+    def test_intervalo_consulta_inclui_ambas_as_extremidades(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as diretorio:
+            banco = os.path.join(diretorio, "boletim.db")
+            conn = sqlite3.connect(banco)
+            conn.execute("CREATE TABLE visitas (id_visita TEXT, tipo TEXT, data TEXT)")
+            conn.executemany("INSERT INTO visitas VALUES (?, 'PVE', ?)", [
+                ("antes", "2024-01-31"), ("inicio", "2024-02-01"),
+                ("bissexto", "2024-02-29"), ("fim", "2024-04-30"),
+                ("depois", "2024-05-01"),
+            ])
+            conn.commit()
+            conn.close()
+            periodo = {"d_ini": "2024-02-01", "d_fim": "2024-04-30"}
+            linhas = boletim_core.linhas_automaticas(banco, periodo)
+            pve = next(linha for linha in linhas if linha["chave"] == "visitas_pve")
+            self.assertEqual(pve["quantidade"], 3)
 
-    def test_salvamento_e_auditoria_compartilham_transacao(self):
+    def test_periodo_invalido_e_rejeitado(self):
         app = Flask(__name__)
-        app.secret_key = "teste"
-        target = db_core.DatabaseTarget("postgresql", "endemias_teste")
-        app.config["DB_TARGET"] = target
-        conn = mock.Mock()
-        conn.backend = "postgresql"
-        resumo = {"ano_mes": "2026-07", "itens": 2, "ativos": 1}
-        resultado = {
-            "periodo": {"ano_mes": "2026-07"},
-            "linhas": [],
-            "total": 0,
-        }
+        for query in ("inicio=2024-02-30&fim=2024-03-01", "inicio=2024-04-01&fim=2024-03-01", "inicio=2024-01-01"):
+            with self.subTest(query=query), app.test_request_context("/?" + query):
+                with self.assertRaises(ValueError):
+                    boletim_mensal._dados()
 
-        with (
-            app.test_request_context(
-                "/api/boletim-mensal",
-                method="POST",
-                json={"mes": "2026-07", "linhas": []},
-            ),
-            mock.patch.object(boletim_mensal.bh, "get_db", return_value=conn),
-            mock.patch.object(boletim_mensal.boletim_core, "ensure_schema"),
-            mock.patch.object(
-                boletim_mensal.boletim_core,
-                "substituir_itens",
-                return_value=resumo,
-            ) as substituir,
-            mock.patch.object(
-                boletim_mensal.audit,
-                "registrar_evento",
-            ) as auditar,
-            mock.patch.object(
-                boletim_mensal.boletim_core,
-                "boletim",
-                return_value=resultado,
-            ),
-        ):
-            response = _view_sem_decoradores(boletim_mensal.api_salvar)()
-
-        self.assertTrue(response.get_json()["ok"])
-        substituir.assert_called_once_with(conn, "2026-07", [])
-        self.assertIs(auditar.call_args.kwargs["conn"], conn)
-        conn.commit.assert_called_once_with()
-        conn.rollback.assert_not_called()
-        conn.close.assert_called_once_with()
-
-    def test_falha_na_auditoria_desfaz_o_fechamento(self):
+    def test_selecao_inclui_zerados_e_permite_nenhum_indicador(self):
         app = Flask(__name__)
-        app.secret_key = "teste"
-        target = db_core.DatabaseTarget("postgresql", "endemias_teste")
-        app.config["DB_TARGET"] = target
-        conn = mock.Mock()
-        conn.backend = "postgresql"
-
-        with (
-            app.test_request_context(
-                "/api/boletim-mensal",
-                method="POST",
-                json={"mes": "2026-07", "linhas": []},
-            ),
-            mock.patch.object(boletim_mensal.bh, "get_db", return_value=conn),
-            mock.patch.object(boletim_mensal.boletim_core, "ensure_schema"),
-            mock.patch.object(
-                boletim_mensal.boletim_core,
-                "substituir_itens",
-                return_value={"ano_mes": "2026-07", "itens": 0, "ativos": 0},
-            ),
-            mock.patch.object(
-                boletim_mensal.audit,
-                "registrar_evento",
-                side_effect=RuntimeError("falha de auditoria"),
-            ),
-            mock.patch.object(boletim_mensal.logging, "exception"),
+        linhas = [
+            {"chave": "um", "quantidade": 5, "ativo": True},
+            {"chave": "zero", "quantidade": 0, "ativo": False},
+        ]
+        for query, ativos, total in (
+            ("selecao=1&indicador=zero", [False, True], 0),
+            ("selecao=1", [False, False], 0),
+            ("", [True, False], 5),
         ):
-            response, status = _view_sem_decoradores(
-                boletim_mensal.api_salvar
-            )()
+            with self.subTest(query=query), app.test_request_context("/?" + query), \
+                    mock.patch.object(boletim_mensal.bh, "db_target"), \
+                    mock.patch.object(boletim_core, "linhas_automaticas", return_value=[dict(item) for item in linhas]):
+                dados = boletim_mensal._dados()
+            self.assertEqual([item["ativo"] for item in dados["linhas"]], ativos)
+            self.assertEqual(dados["total"], total)
 
-        self.assertEqual(status, 500)
-        self.assertEqual(
-            response.get_json()["erro"],
-            "Erro ao salvar boletim mensal.",
-        )
-        conn.commit.assert_not_called()
-        conn.rollback.assert_called_once_with()
-        conn.close.assert_called_once_with()
-
-    def test_conflito_de_escrita_retorna_resposta_retentavel(self):
-        class PostgreSQLConflict(Exception):
-            pgcode = "55P03"
-
-        app = Flask(__name__)
-        app.secret_key = "teste"
-        target = db_core.DatabaseTarget("postgresql", "endemias_teste")
-        app.config["DB_TARGET"] = target
-        conn = mock.Mock()
-        conn.backend = "postgresql"
-
-        with (
-            app.test_request_context(
-                "/api/boletim-mensal",
-                method="POST",
-                json={"mes": "2026-07", "linhas": []},
-            ),
-            mock.patch.object(boletim_mensal.bh, "get_db", return_value=conn),
-            mock.patch.object(boletim_mensal.boletim_core, "ensure_schema"),
-            mock.patch.object(
-                boletim_mensal.boletim_core,
-                "substituir_itens",
-                side_effect=PostgreSQLConflict("could not obtain lock"),
-            ),
-            mock.patch.object(
-                boletim_mensal.logging,
-                "exception",
-            ) as log_exception,
-        ):
-            response, status = _view_sem_decoradores(
-                boletim_mensal.api_salvar
-            )()
-
-        self.assertEqual(status, 503)
-        self.assertEqual(
-            response.get_json()["erro"],
-            "Banco de dados ocupado. Tente novamente.",
-        )
-        conn.commit.assert_not_called()
-        conn.rollback.assert_called_once_with()
-        conn.close.assert_called_once_with()
-        log_exception.assert_not_called()
+    def test_pdf_e_excel_respeitam_selecao(self):
+        from pathlib import Path
+        app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / "templates"))
+        linhas = [
+            {"chave": "um", "indicador": "Linha excluida", "quantidade": 5, "unidade": "visitas", "ativo": True},
+            {"chave": "zero", "indicador": "Linha escolhida", "quantidade": 0, "unidade": "visitas", "ativo": False},
+        ]
+        with app.test_request_context("/?selecao=1&indicador=zero"), \
+                mock.patch.object(boletim_mensal.bh, "db_target"), \
+                mock.patch.object(boletim_core, "linhas_automaticas", side_effect=lambda *args: [dict(item) for item in linhas]):
+            html = _view_sem_decoradores(boletim_mensal.pdf)()
+            resposta = _view_sem_decoradores(boletim_mensal.exportar_xlsx)()
+            resposta.direct_passthrough = False
+            workbook = openpyxl.load_workbook(io.BytesIO(resposta.get_data()), read_only=True)
+            valores = [cell.value for row in workbook.active.iter_rows() for cell in row]
+            workbook.close()
+        self.assertIn("Linha escolhida", html)
+        self.assertNotIn("Linha excluida", html)
+        self.assertIn("Linha escolhida", valores)
+        self.assertNotIn("Linha excluida", valores)
 
 
 if __name__ == "__main__":

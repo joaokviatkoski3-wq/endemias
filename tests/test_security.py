@@ -7223,51 +7223,19 @@ class MainApisSmokeTests(unittest.TestCase):
                     self.assertIn(content_type, resp.content_type)
                     if content_type == "text/html":
                         html = resp.data.decode("utf-8")
-                        self.assertNotIn("Ã", html)
+                        self.assertNotIn("Ã§", html)
                         self.assertNotIn("â€", html)
                         self.assertNotIn("�", html)
-                        self.assertIn("Boletim Mensal", html)
+                        self.assertIn("Boletim de Produção", html)
                 finally:
                     resp.close()
 
-    def test_boletim_mensal_salva_linha_manual(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            _, client, db_path = _client_admin_com_banco_temporario(tmpdir)
-            chave = "manual_teste_unitario"
-            resp = client.post(
-                "/api/boletim-mensal",
-                json={
-                    "mes": "2099-12",
-                    "linhas": [{
-                        "chave": chave,
-                        "origem": "manual",
-                        "ordem": 10,
-                        "indicador": "Ação educativa teste",
-                        "quantidade": 3,
-                        "unidade": "acoes",
-                        "ativo": True,
-                    }],
-                },
-            )
-            dados = resp.get_json()
-            conn = sqlite3.connect(db_path)
-            try:
-                evento = conn.execute(
-                    """SELECT acao, entidade_id
-                         FROM auditoria_eventos
-                        WHERE acao='boletim_mensal_salvou'
-                        ORDER BY id_evento DESC
-                        LIMIT 1"""
-                ).fetchone()
-            finally:
-                conn.close()
+    def test_boletim_nao_salva_linha_manual(self):
+        client = _client_logado()
+        resp = client.post("/api/boletim-mensal", json={"mes": "2099-12", "linhas": []})
+        self.assertEqual(resp.status_code, 405)
 
-        self.assertEqual(resp.status_code, 200)
-        self.assertTrue(dados["ok"])
-        self.assertEqual(dados["total"], 3)
-        self.assertEqual(evento, ("boletim_mensal_salvou", "2099-12"))
-
-    def test_boletim_mensal_normaliza_indicador_antigo_sem_acento(self):
+    def test_boletim_ignora_valor_salvo_e_preserva_registro(self):
         from app_core import boletim_mensal as boletim_core
 
         client = _client_logado()
@@ -7292,6 +7260,7 @@ class MainApisSmokeTests(unittest.TestCase):
             conn.commit()
             resp = client.get("/api/boletim-mensal?mes=2099-11")
             dados = resp.get_json()
+            salvo = conn.execute("SELECT quantidade FROM boletim_mensal_itens WHERE ano_mes=? AND chave=?", ("2099-11", "visitas_pve")).fetchone()
         finally:
             conn.execute(
                 "DELETE FROM boletim_mensal_itens WHERE ano_mes=? AND chave=?",
@@ -7302,6 +7271,8 @@ class MainApisSmokeTests(unittest.TestCase):
 
         self.assertEqual(resp.status_code, 200)
         linha = next(item for item in dados["linhas"] if item["chave"] == "visitas_pve")
+        self.assertEqual(salvo[0], 7)
+        self.assertEqual(linha["quantidade"], 0)
         self.assertIn("denúncias", linha["indicador"])
         self.assertNotIn("denuncias", linha["indicador"])
 

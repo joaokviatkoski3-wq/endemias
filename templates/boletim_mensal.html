@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Boletim Mensal{% endblock %}
-{% block page_title %}Boletim Mensal{% endblock %}
+{% block title %}Boletim de Produção{% endblock %}
+{% block page_title %}Boletim de Produção{% endblock %}
 
 {% block extra_css %}
 <style>
-.bm-toolbar{display:grid;grid-template-columns:minmax(180px,220px) 1fr;gap:12px;align-items:end;margin-bottom:14px}
+.bm-toolbar [hidden]{display:none!important}
+.bm-toolbar{display:grid;grid-template-columns:1fr;gap:12px;align-items:end;margin-bottom:14px}
 .bm-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .bm-shell{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
 .bm-panel{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
@@ -14,10 +15,10 @@
 .bm-table{width:100%;border-collapse:collapse;table-layout:fixed}
 .bm-table th,.bm-table td{border-bottom:1px solid var(--border);padding:8px;vertical-align:top}
 .bm-table th{background:var(--green-l);color:#14532d;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
-.bm-table th:nth-child(1){width:44px}
+.bm-table th:nth-child(1){width:50px}
 .bm-table th:nth-child(3){width:122px}
 .bm-table th:nth-child(4){width:110px}
-.bm-table th:nth-child(5){width:74px}
+
 .bm-table textarea,.bm-table input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--input-bg,var(--card));color:var(--text);font:inherit}
 .bm-table textarea{min-height:58px;resize:vertical;padding:7px}
 .bm-table input{padding:7px}
@@ -41,27 +42,26 @@
 .bm-textarea{min-height:260px;width:100%;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);padding:10px;font:12px/1.45 Consolas,monospace}
 .bm-side-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 @media(max-width:1050px){.bm-shell{grid-template-columns:1fr}.bm-actions{justify-content:flex-start}.bm-toolbar{grid-template-columns:1fr}}
-@media(max-width:720px){.bm-table th:nth-child(4),.bm-table td:nth-child(4){display:none}.bm-table th:nth-child(3){width:96px}.bm-table th:nth-child(5){width:56px}}
+@media(max-width:720px){.bm-table th:nth-child(3){width:90px}.bm-table th:nth-child(4){width:90px}}
 </style>
 {% endblock %}
 
 {% block content %}
 <section class="page-hero">
   <div>
-    <h1><span class="icon"><img src="/static/icons/documento.svg" alt="" class="icon-svg"></span> Boletim Mensal de Produção</h1>
-    <div class="sub">Indicadores mensais automáticos, editáveis e prontos para WhatsApp.</div>
+    <h1><span class="icon"><img src="/static/icons/documento.svg" alt="" class="icon-svg"></span> Boletim de Produção</h1>
+    <div class="sub">Indicadores de produção por período.</div>
   </div>
 </section>
 
 <div class="bm-toolbar">
-  <label class="field-label">Mês do boletim
-    <input type="month" id="bm-mes">
-  </label>
-  <div class="bm-actions">
-    <button class="btn btn-primary" type="button" onclick="carregarBoletim(false)"><img src="/static/icons/atualizar.svg" alt="" class="icon-svg"> Atualizar</button>
-    <button class="btn btn-outline" type="button" onclick="carregarBoletim(true)"><img src="/static/icons/raio.svg" alt="" class="icon-svg"> Recalcular automático</button>
-    <button class="btn btn-outline" type="button" onclick="adicionarLinha()"><img src="/static/icons/mais.svg" alt="" class="icon-svg"> Linha manual</button>
-    <button class="btn btn-primary" type="button" onclick="salvarBoletim()"><img src="/static/icons/salvar.svg" alt="" class="icon-svg"> Salvar mês</button>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <label class="field-label">Período <select id="bm-tipo" onchange="configurarPeriodo()"><option value="1">Mensal</option><option value="2">Bimestral</option><option value="3">Trimestral</option><option value="4">Quadrimestral</option><option value="custom">Personalizado</option></select></label>
+    <label class="field-label" id="bm-ano-label">Ano <input type="number" id="bm-ano" min="1" max="9999"></label>
+    <label class="field-label" id="bm-num-label">Intervalo <select id="bm-num"></select></label>
+    <label class="field-label" id="bm-inicio-label" hidden>Início <input type="date" id="bm-inicio"></label>
+    <label class="field-label" id="bm-fim-label" hidden>Fim <input type="date" id="bm-fim"></label>
+    <button class="btn btn-primary" type="button" onclick="carregarBoletim().catch(err => toast(err.message, 'error'))">Consultar</button>
   </div>
 </div>
 
@@ -70,7 +70,7 @@
     <div class="bm-panel-hd">
       <div>
         <div class="bm-panel-title">Itens do boletim</div>
-        <div class="bm-help">Edite nomes e quantidades antes de exportar. Desmarque linhas que não devem entrar no total.</div>
+        <div class="bm-help">Marque os indicadores que deseja incluir na prévia e nas exportações.</div>
       </div>
       <strong id="bm-total">Total: 0</strong>
     </div>
@@ -82,7 +82,6 @@
             <th>Indicador</th>
             <th>Quantidade</th>
             <th>Unidade</th>
-            <th>Ação</th>
           </tr>
         </thead>
         <tbody id="bm-body"></tbody>
@@ -113,45 +112,48 @@
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 let bmDados = null;
 
-function mesAtual() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+function configurarPeriodo() {
+  const tipo = document.getElementById('bm-tipo').value;
+  const personalizado = tipo === 'custom';
+  for (const id of ['bm-ano-label', 'bm-num-label']) document.getElementById(id).hidden = personalizado;
+  for (const id of ['bm-inicio-label', 'bm-fim-label']) document.getElementById(id).hidden = !personalizado;
+  if (personalizado) return;
+  const tamanho = Number(tipo);
+  const nomes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const select = document.getElementById('bm-num');
+  select.innerHTML = Array.from({length: 12 / tamanho}, (_, i) => `<option value="${i + 1}">${tamanho === 1 ? nomes[i] : `${i + 1}º (${nomes[i*tamanho]} a ${nomes[i*tamanho+tamanho-1]})`}</option>`).join('');
+  select.value = Math.floor(new Date().getMonth() / tamanho) + 1;
 }
-
-function csrfToken() {
-  return document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-}
-
-function fmt(n) {
-  return Number(n || 0).toLocaleString('pt-BR');
-}
-
-async function carregarBoletim(auto) {
-  const mes = document.getElementById('bm-mes').value || mesAtual();
-  const url = `/api/boletim-mensal?mes=${encodeURIComponent(mes)}${auto ? '&modo=auto' : ''}`;
-  const resp = await fetch(url);
+function fmt(n) { return Number(n || 0).toLocaleString('pt-BR'); }
+async function carregarBoletim() {
+  const tipo = document.getElementById('bm-tipo').value;
+  let inicio, fim;
+  if (tipo === 'custom') {
+    inicio = document.getElementById('bm-inicio').value;
+    fim = document.getElementById('bm-fim').value;
+  } else {
+    const ano = Number(document.getElementById('bm-ano').value);
+    if (!Number.isInteger(ano) || ano < 1 || ano > 9999) throw new Error('Informe um ano válido.');
+    const tamanho = Number(tipo), mes = (Number(document.getElementById('bm-num').value) - 1) * tamanho + 1;
+    const ultimo = new Date(0); ultimo.setFullYear(ano, mes + tamanho - 1, 0);
+    inicio = `${String(ano).padStart(4,'0')}-${String(mes).padStart(2,'0')}-01`;
+    fim = `${String(ano).padStart(4,'0')}-${String(mes+tamanho-1).padStart(2,'0')}-${String(ultimo.getDate()).padStart(2,'0')}`;
+  }
+  if (!inicio || !fim || inicio > fim) throw new Error('Informe um período válido.');
+  const resp = await fetch(`/api/boletim-mensal?${new URLSearchParams({inicio, fim})}`);
   const dados = await resp.json();
   if (!resp.ok) throw new Error(dados.erro || 'Falha ao carregar boletim');
   bmDados = dados;
-  renderTabela();
-  renderPreview();
+  renderTabela(); renderPreview();
+}
+function linhaHtml(item, idx) {
+  return `<tr><td class="bm-check"><input type="checkbox" aria-label="Incluir ${escapeHtml(item.indicador)}" ${item.ativo ? 'checked' : ''} onchange="selecionarIndicador(${idx}, this.checked)"></td><td>${escapeHtml(item.indicador)}</td><td class="bm-qty">${fmt(item.quantidade)}</td><td>${escapeHtml(item.unidade || '')}</td></tr>`;
 }
 
-function linhaHtml(item, idx) {
-  const checked = item.ativo ? 'checked' : '';
-  const manual = item.origem === 'manual';
-  return `
-    <tr data-idx="${idx}" data-chave="${item.chave}" data-origem="${item.origem}">
-      <td class="bm-check"><input type="checkbox" class="bm-ativo" ${checked} onchange="coletarTabela();renderPreview()"></td>
-      <td>
-        <textarea class="bm-indicador" oninput="coletarTabela();renderPreview()">${escapeHtml(item.indicador || '')}</textarea>
-        <div class="bm-origin">${manual ? 'manual' : (item.ajustado ? 'automático ajustado' : 'automático')}</div>
-      </td>
-      <td><input class="bm-quantidade bm-qty" type="number" min="0" step="1" value="${Number(item.quantidade || 0)}" oninput="coletarTabela();renderPreview()"></td>
-      <td><input class="bm-unidade" value="${escapeHtml(item.unidade || '')}" oninput="coletarTabela();renderPreview()"></td>
-      <td><button class="btn btn-xs btn-ghost" type="button" onclick="removerLinha(${idx})"><img src="/static/icons/lixeira.svg" alt="" class="icon-svg"></button></td>
-    </tr>
-  `;
+function selecionarIndicador(idx, ativo) {
+  bmDados.linhas[idx].ativo = ativo;
+  bmDados.total = bmDados.linhas.filter(item => item.ativo).reduce((total, item) => total + Number(item.quantidade || 0), 0);
+  renderPreview();
 }
 
 function escapeHtml(s) {
@@ -162,22 +164,7 @@ function renderTabela() {
   document.getElementById('bm-body').innerHTML = (bmDados.linhas || []).map(linhaHtml).join('');
 }
 
-function coletarTabela() {
-  const rows = [...document.querySelectorAll('#bm-body tr')];
-  bmDados.linhas = rows.map((tr, idx) => ({
-    chave: tr.dataset.chave,
-    origem: tr.dataset.origem || 'manual',
-    ordem: (idx + 1) * 10,
-    indicador: tr.querySelector('.bm-indicador').value.trim(),
-    quantidade: Number(tr.querySelector('.bm-quantidade').value || 0),
-    unidade: tr.querySelector('.bm-unidade').value.trim(),
-    ativo: tr.querySelector('.bm-ativo').checked
-  }));
-  bmDados.total = bmDados.linhas.filter(i => i.ativo).reduce((acc, i) => acc + Number(i.quantidade || 0), 0);
-}
-
 function renderPreview() {
-  coletarTabela();
   document.getElementById('bm-total').textContent = `Total: ${fmt(bmDados.total)}`;
   const linhas = bmDados.linhas.filter(i => i.ativo);
   const trs = linhas.map(i => `
@@ -188,7 +175,7 @@ function renderPreview() {
   `).join('');
   document.getElementById('bm-card').innerHTML = `
     <div class="bm-card-title">PREFEITURA MUNICIPAL DE ALMIRANTE TAMANDARÉ</div>
-    <div class="bm-card-sub">SECRETARIA MUNICIPAL DE SAÚDE - {{ 'SETOR DE ENDEMIAS' if SETOR_ATUAL == 'endemias' else 'VIGILÂNCIA AMBIENTAL' }}<br>BOLETIM MENSAL - {{ 'ENDEMIAS' if SETOR_ATUAL == 'endemias' else 'ARBOVIROSES E ZOONOSES' }}</div>
+    <div class="bm-card-sub">SECRETARIA MUNICIPAL DE SAÚDE - {{ 'SETOR DE ENDEMIAS' if SETOR_ATUAL == 'endemias' else 'VIGILÂNCIA AMBIENTAL' }}<br>BOLETIM DE PRODUÇÃO - {{ 'ENDEMIAS' if SETOR_ATUAL == 'endemias' else 'ARBOVIROSES E ZOONOSES' }}</div>
     <div class="bm-card-month">${escapeHtml(bmDados.periodo.label)}</div>
     <table class="bm-preview-table">
       <thead><tr><th>Indicador</th><th>Quantidade</th></tr></thead>
@@ -202,8 +189,8 @@ function renderPreview() {
 function textoWhatsApp() {
   const linhas = bmDados.linhas.filter(i => i.ativo);
   const partes = [
-    `BOLETIM MENSAL - {{ 'ENDEMIAS' if SETOR_ATUAL == 'endemias' else 'ARBOVIROSES E ZOONOSES' }}`,
-    `Mês: ${bmDados.periodo.label}`,
+    `BOLETIM DE PRODUÇÃO - {{ 'ENDEMIAS' if SETOR_ATUAL == 'endemias' else 'ARBOVIROSES E ZOONOSES' }}`,
+    `Período: ${bmDados.periodo.label}`,
     ''
   ];
   linhas.forEach(i => partes.push(`${i.indicador}: ${fmt(i.quantidade)}${i.unidade ? ' ' + i.unidade : ''}`));
@@ -211,62 +198,21 @@ function textoWhatsApp() {
   return partes.join('\n');
 }
 
-function adicionarLinha() {
-  if (!bmDados) return;
-  bmDados.linhas.push({
-    chave: `manual_${Date.now()}`,
-    origem: 'manual',
-    ordem: (bmDados.linhas.length + 1) * 10,
-    indicador: 'Novo indicador manual',
-    quantidade: 0,
-    unidade: '',
-    ativo: true
-  });
-  renderTabela();
-  renderPreview();
-}
-
-function removerLinha(idx) {
-  bmDados.linhas.splice(idx, 1);
-  renderTabela();
-  renderPreview();
-}
-
-async function salvarBoletim() {
-  coletarTabela();
-  const resp = await fetch('/api/boletim-mensal', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken()},
-    body: JSON.stringify({mes: document.getElementById('bm-mes').value, linhas: bmDados.linhas})
-  });
-  const dados = await resp.json();
-  if (!resp.ok) {
-    toast(dados.erro || 'Falha ao salvar boletim', 'error');
-    return;
-  }
-  bmDados = dados;
-  renderTabela();
-  renderPreview();
-  toast('Boletim salvo.', 'success');
-}
-
 async function copiarWhatsApp() {
   await navigator.clipboard.writeText(document.getElementById('bm-whatsapp').value);
   toast('Texto copiado para o WhatsApp.', 'success');
 }
 
-function baixarXlsx() {
-  const mes = document.getElementById('bm-mes').value;
-  window.location = `/api/boletim-mensal/exportar?mes=${encodeURIComponent(mes)}`;
+function parametrosPeriodo() {
+  const params = new URLSearchParams({inicio: bmDados.periodo.d_ini, fim: bmDados.periodo.d_fim, selecao: '1'});
+  bmDados.linhas.filter(item => item.ativo).forEach(item => params.append('indicador', item.chave));
+  return params;
 }
-
-function abrirPdf() {
-  const mes = document.getElementById('bm-mes').value;
-  window.open(`/boletim-mensal/pdf?mes=${encodeURIComponent(mes)}`, '_blank');
-}
+function baixarXlsx() { if (bmDados) window.location = `/api/boletim-mensal/exportar?${parametrosPeriodo()}`; }
+function abrirPdf() { if (bmDados) window.open(`/boletim-mensal/pdf?${parametrosPeriodo()}`, '_blank'); }
 
 function baixarImagem() {
-  coletarTabela();
+  if (!bmDados) return;
   const linhas = bmDados.linhas.filter(i => i.ativo);
   const w = 900;
   const lineHeights = linhas.map(i => Math.max(42, Math.ceil(String(i.indicador).length / 58) * 22 + 16));
@@ -286,7 +232,7 @@ function baixarImagem() {
   ctx.fillStyle = '#0f4ea8';
   ctx.font = 'italic 16px Arial';
   ctx.fillText('SECRETARIA MUNICIPAL DE SAÚDE - {{ 'SETOR DE ENDEMIAS' if SETOR_ATUAL == 'endemias' else 'VIGILÂNCIA AMBIENTAL' }}', w / 2, 66);
-  ctx.fillText('BOLETIM MENSAL - {{ 'ENDEMIAS' if SETOR_ATUAL == 'endemias' else 'ARBOVIROSES E ZOONOSES' }}', w / 2, 90);
+  ctx.fillText('BOLETIM DE PRODUÇÃO - {{ 'ENDEMIAS' if SETOR_ATUAL == 'endemias' else 'ARBOVIROSES E ZOONOSES' }}', w / 2, 90);
   ctx.fillStyle = '#111827';
   ctx.font = 'bold 16px Arial';
   ctx.fillText(bmDados.periodo.label, w / 2, 116);
@@ -303,7 +249,7 @@ function baixarImagem() {
   drawCell(ctx, 0, y, 690, 42, '#d9ead3', 'TOTAL', true, 'center');
   drawCell(ctx, 690, y, 210, 42, '#d9ead3', fmt(bmDados.total), true, 'right');
   const link = document.createElement('a');
-  link.download = `boletim_mensal_${bmDados.periodo.ano_mes}.png`;
+  link.download = `boletim_producao_${bmDados.periodo.ano_mes}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
@@ -345,8 +291,9 @@ function drawWrappedCell(ctx, x, y, w, h, bg, text) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('bm-mes').value = mesAtual();
-  carregarBoletim(false).catch(err => toast(err.message, 'error'));
+  document.getElementById('bm-ano').value = new Date().getFullYear();
+  configurarPeriodo();
+  carregarBoletim().catch(err => toast(err.message, 'error'));
 });
 </script>
 {% endblock %}

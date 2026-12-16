@@ -112,7 +112,7 @@ def _linha(chave, indicador, quantidade, unidade="", ordem=0, origem="auto", ati
 
 
 def linhas_automaticas(target, ano_mes):
-    periodo = periodo_mes(ano_mes)
+    periodo = ano_mes if isinstance(ano_mes, dict) else periodo_mes(ano_mes)
     d_ini, d_fim = periodo["d_ini"], periodo["d_fim"]
     conn = integradas.connect(target)
     try:
