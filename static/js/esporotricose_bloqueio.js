@@ -66,6 +66,10 @@
   container.append(rotulos);
   const medida = document.createElement('canvas').getContext('2d');
   const fonte = tamanho => '600 ' + tamanho + 'px system-ui';
+  const atualizarAlternancia = () => {
+    alternar.textContent = baseRuas ? 'Ver com satélite' : 'Ver sem satélite';
+    alternar.setAttribute('aria-pressed', String(baseRuas));
+  };
   const abreviarVia = nome => nome.replace(/^Rua /i, 'R. ').replace(/^Avenida /i, 'Av. ')
     .replace(/^Travessa /i, 'Tv. ').replace(/\bProfessor /i, 'Prof. ').replace(/\bProfessora /i, 'Profª. ');
 
@@ -194,17 +198,19 @@
     organizarQuadro();
   };
   L.control.scale({imperial: false}).addTo(mapa);
-  imagem.addTo(mapa);
+  if (baseRuas) container.classList.add('sem-satelite');
+  else imagem.addTo(mapa);
+  atualizarAlternancia();
   ajustar();
 
   alternar.addEventListener('click', () => {
     baseRuas = !baseRuas;
     container.classList.toggle('sem-satelite', baseRuas);
     falha = false;
-    alternar.setAttribute('aria-pressed', String(baseRuas));
+    atualizarAlternancia();
     if (baseRuas) {
       mapa.removeLayer(imagem);
-      eixosRuas.addTo(mapa);
+      if (!dados.somente_quarteirao) eixosRuas.addTo(mapa);
     } else {
       mapa.removeLayer(eixosRuas);
       imagem.addTo(mapa);
