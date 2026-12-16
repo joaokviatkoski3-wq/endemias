@@ -5,10 +5,15 @@ regras de trabalho e isolamento de testes.
 
 ## Ortofoto na Central de campo
 
-A versão 2.62.0 disponibiliza a ortofoto AMEP 2023 online no seletor do
-mapa de ovitrampas para contas autorizadas na camada do GeoVSATT. A versão
-publicada é consultada ao selecionar a base. A validação visual em aparelho
-e a implantação permanecem pendentes.
+A versão **2.62.0**, release `2d7ba886`, foi ativada em 16/12/2026.
+O mapa de ovitrampas da Central oferece a ortofoto AMEP 2023 online para
+contas autorizadas na camada do GeoVSATT. A versão publicada é consultada ao
+selecionar a base. A ativação validou backups, preservou 131 tabelas e
+restabeleceu a automação Kobo. A conferência em leitura retornou a página,
+a versão 13 e um mosaico para usuário de campo, admin e superadmin. A
+validação visual em aparelho está pendente. Relatórios em
+`C:/ProgramData/EndemiasWeb/ativacao-ortofoto-campo2620-resultado.json` e
+`C:/VSATT-Temporarios/verificacao-ortofoto-campo2620.json`.
 
 ## Carregamento de ortofotos em produção
 
