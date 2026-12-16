@@ -378,7 +378,7 @@ def api_localidades():
 
 
 def _filtros_doentes():
-    return {chave: request.args.get(chave, "") for chave in (
+    return {chave: (request.args.getlist(chave) if chave in {"status", "especie", "localidade", "bloqueio", "pedido_zoomed", "baixa_zoomed", "situacao_receita", "entregas", "fonte_entrega", "anexos"} else request.args.get(chave, "")) for chave in (
         "busca", "status", "especie", "localidade", "bloqueio", "pedido_zoomed",
         "baixa_zoomed", "situacao_receita", "d_ini", "d_fim",
         "entregas", "fonte_entrega", "entrega_ini", "entrega_fim", "anexos",

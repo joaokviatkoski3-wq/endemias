@@ -1751,41 +1751,45 @@ def listar_doentes(target, filtros=None, *, incluir_receitas=False):
                 where.append(f"d.data_notificacao {operador} ?")
                 params.append(dia)
         busca = _text(filtros.get("busca"))
-        status = _text(filtros.get("status"))
-        especie = _text(filtros.get("especie"))
-        localidade = _text(filtros.get("localidade"))
-        bloqueio = _normalizar_bloqueio_doente(filtros.get("bloqueio"))
-        pedido_zoomed = _normalizar_sim_nao(filtros.get("pedido_zoomed"))
-        baixa_zoomed = _text(filtros.get("baixa_zoomed"))
-        situacao_receita = _text(filtros.get("situacao_receita")) or ""
-        if situacao_receita not in ("", "pendente", "regular", "sem_receita", *RECEITA_PENDENCIAS):
-            raise ValidationError("Situacao da receita invalida.")
+        status = _valores_filtro(filtros.get("status"))
+        especie = _valores_filtro(filtros.get("especie"))
+        baixa_zoomed = _valores_filtro(filtros.get("baixa_zoomed"))
+        situacoes_receita = _valores_filtro(filtros.get("situacao_receita"))
         necessita_medicacao_sql = "LOWER(TRIM(COALESCE(d.status,''))) IN ('em tratamento','ativo','em andamento','aguardando documentos','aguardando medicação','medicação disponível')"
-        if situacao_receita == "pendente" or situacao_receita in RECEITA_PENDENCIAS:
-            where.append(necessita_medicacao_sql)
-            pendencia = """SELECT 1 FROM esporotricose_doentes_receitas rp
-                            WHERE rp.id_animal_doente=d.id_animal_doente AND COALESCE(rp.receita_pendente, 0)=1"""
-            if situacao_receita in RECEITA_PENDENCIAS:
-                pendencia += " AND COALESCE(rp.receita_pendente_origem,'veterinario')=?"
-                params.append(situacao_receita)
-            where.append("EXISTS (" + pendencia + ")")
-        elif situacao_receita == "regular":
-            where.append("EXISTS (SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente)")
-            where.append("(NOT (" + necessita_medicacao_sql + ") OR NOT EXISTS (SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente AND COALESCE(rp.receita_pendente, 0)=1))")
-        elif situacao_receita == "sem_receita":
-            where.append("NOT EXISTS (SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente)")
-        if status:
-            where.append("d.status=?")
-            params.append(status)
-        if localidade:
-            where.append("d.localidade=?")
-            params.append(localidade)
-        if bloqueio:
-            where.append("d.bloqueio=?")
-            params.append(bloqueio)
-        if pedido_zoomed:
-            where.append("d.pedido_zoomed=?")
-            params.append(pedido_zoomed)
+        condicoes_receita = []
+        for situacao_receita in situacoes_receita:
+            if situacao_receita not in ("pendente", "regular", "sem_receita", *RECEITA_PENDENCIAS):
+                raise ValidationError("Situacao da receita invalida.")
+            if situacao_receita == "pendente" or situacao_receita in RECEITA_PENDENCIAS:
+                pendencia = "SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente AND COALESCE(rp.receita_pendente, 0)=1"
+                if situacao_receita in RECEITA_PENDENCIAS:
+                    pendencia += " AND COALESCE(rp.receita_pendente_origem,'veterinario')=?"
+                    params.append(situacao_receita)
+                condicoes_receita.append("(" + necessita_medicacao_sql + " AND EXISTS (" + pendencia + "))")
+            elif situacao_receita == "regular":
+                condicoes_receita.append("(EXISTS (SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente) AND (NOT (" + necessita_medicacao_sql + ") OR NOT EXISTS (SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente AND COALESCE(rp.receita_pendente, 0)=1)))")
+            else:
+                condicoes_receita.append("NOT EXISTS (SELECT 1 FROM esporotricose_doentes_receitas rp WHERE rp.id_animal_doente=d.id_animal_doente)")
+        if condicoes_receita:
+            where.append("(" + " OR ".join(condicoes_receita) + ")")
+        situacoes = []
+        for valor in status:
+            if valor == "__ficha_pendente":
+                situacoes.append("COALESCE(d.ficha_epizootia, '') <> 'Sim'")
+            elif valor == "__sinan_pendente":
+                situacoes.append("TRIM(COALESCE(d.sinan, '')) = ''")
+            elif valor.startswith("__bloqueio:"):
+                situacoes.append("d.bloqueio=?")
+                params.append(valor.split(":", 1)[1])
+            else:
+                situacoes.append("d.status=?")
+                params.append(valor)
+        if situacoes:
+            where.append("(" + " OR ".join(situacoes) + ")")
+        _add_valores_filtro(where, params, "d.localidade", filtros.get("localidade"))
+        for chave, coluna, normalizar in (("bloqueio", "d.bloqueio", _normalizar_bloqueio_doente), ("pedido_zoomed", "d.pedido_zoomed", _normalizar_sim_nao)):
+            valores = [normalizar(valor) for valor in _valores_filtro(filtros.get(chave))]
+            _add_valores_filtro(where, params, coluna, valores)
         if busca:
             termo = f"%{busca.lower()}%"
             where.append(
@@ -1803,17 +1807,15 @@ def listar_doentes(target, filtros=None, *, incluir_receitas=False):
             ("entregas", "ultima.id_entrega IS NOT NULL"),
             ("anexos", "EXISTS (SELECT 1 FROM esporotricose_doentes_anexos a WHERE a.id_animal_doente=d.id_animal_doente)"),
         ):
-            valor = _text(filtros.get(chave))
-            if valor:
-                if valor not in {"com", "sem"}:
-                    raise ValidationError("Filtro deve ser com ou sem registro.")
-                where.append(expressao if valor == "com" else f"NOT ({expressao})")
-        fonte_entrega = _text(filtros.get("fonte_entrega"))
-        if fonte_entrega:
-            if fonte_entrega not in FONTES_MEDICACAO:
-                raise ValidationError("Fonte da última entrega inválida.")
-            where.append("ultima.fonte_medicacao=?")
-            params.append(fonte_entrega)
+            valores = _valores_filtro(filtros.get(chave))
+            if any(valor not in {"com", "sem"} for valor in valores):
+                raise ValidationError("Filtro deve ser com ou sem registro.")
+            if len(set(valores)) == 1:
+                where.append(expressao if valores[0] == "com" else f"NOT ({expressao})")
+        fontes = _valores_filtro(filtros.get("fonte_entrega"))
+        if any(fonte not in FONTES_MEDICACAO for fonte in fontes):
+            raise ValidationError("Fonte da última entrega inválida.")
+        _add_valores_filtro(where, params, "ultima.fonte_medicacao", fontes)
         for chave, operador in (("entrega_ini", ">="), ("entrega_fim", "<=")):
             if dia := _date(filtros.get(chave)):
                 where.append(f"ultima.data_entrega {operador} ?")
@@ -1879,13 +1881,11 @@ def listar_doentes(target, filtros=None, *, incluir_receitas=False):
                    ORDER BY COALESCE(CAST(d.data_notificacao AS TEXT), '') DESC,
                             d.id_animal_doente DESC"""
         rows = [_doente_row(row) for row in conn.execute(sql, params).fetchall()]
-        if baixa_zoomed == "Pendente":
-            rows = [row for row in rows if int(row.get("entregas_zoomed_pendentes") or 0) > 0]
-        elif baixa_zoomed in ("Sim", BAIXA_ZOOMED_DISPENSADA):
-            rows = [row for row in rows if row['baixa_zoomed'] == baixa_zoomed]
+        if baixa_zoomed:
+            rows = [row for row in rows if ("Pendente" in baixa_zoomed and int(row.get("entregas_zoomed_pendentes") or 0) > 0) or row['baixa_zoomed'] in baixa_zoomed]
         if especie:
-            especie_norm = _sem_acentos(especie).strip().casefold()
-            rows = [row for row in rows if _sem_acentos(row.get("especie")).strip().casefold() == especie_norm]
+            especies_norm = {_sem_acentos(valor).strip().casefold() for valor in especie}
+            rows = [row for row in rows if _sem_acentos(row.get("especie")).strip().casefold() in especies_norm]
         if incluir_receitas:
             _anexar_resumos_receitas(conn, rows)
         return {"registros": rows, "total": len(rows), "totais": _totais_doentes(conn)}

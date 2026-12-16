@@ -64,6 +64,21 @@ class FiltroReceitasDoentesTests(unittest.TestCase):
             self.assertFalse(receita["receita_pendente"])
             self.assertEqual(core.listar_doentes(banco, {"situacao_receita":"tutor"})["total"], 0)
 
+    def test_multiplos_filtros_de_situacao_e_receita(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            banco = str(Path(pasta) / "multiplos.db")
+            a = core.salvar_doente(banco, {"nome": "A", "tutor": "T", "status": "Em tratamento", "ficha_epizootia": "Sim", "sinan": "123", "bloqueio": "Realizado"})
+            b = core.salvar_doente(banco, {"nome": "B", "tutor": "T", "status": "Em tratamento", "ficha_epizootia": "Não", "sinan": "456"})
+            c = core.salvar_doente(banco, {"nome": "C", "tutor": "T", "status": "Em tratamento", "ficha_epizootia": "Sim"})
+            core.salvar_receita_doente(banco, a, {"capsulas_total": 30})
+            core.salvar_receita_doente(banco, b, {"receita_pendente_origem": "tutor"})
+            filtros = {"status": ["__ficha_pendente", "__sinan_pendente"], "situacao_receita": ["tutor", "sem_receita"]}
+            ids = {item["id_animal_doente"] for item in core.listar_doentes(banco, filtros)["registros"]}
+            self.assertEqual(ids, {b, c})
+            self.assertEqual(len(core.listar_doentes_csv(banco, filtros)), 2)
+            bloqueio = core.listar_doentes(banco, {"status": ["__bloqueio:Realizado"]})["registros"]
+            self.assertEqual([item["id_animal_doente"] for item in bloqueio], [a])
+
     def test_situacao_invalida(self):
         with tempfile.TemporaryDirectory() as pasta:
             banco = str(Path(pasta) / "receitas.db")

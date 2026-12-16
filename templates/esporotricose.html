@@ -254,25 +254,25 @@
     <form id="esp-doentes-filtros">
       <div class="esporo-animal-filters">
         <div class="f-g"><label for="doe-busca">Pesquisa</label><input type="search" id="doe-busca" placeholder="Tutor, animal, CPF, telefone, SINAN..."></div>
-        <div class="f-g"><label for="doe-status">Situação</label><select id="doe-status"><option value="">Todos</option></select></div>
-        <div class="f-g"><label for="doe-localidade">Localidade</label><select id="doe-localidade"><option value="">Todas</option>{% for loc in localidades %}<option value="{{ loc.nome }}">{{ loc.nome }}</option>{% endfor %}</select></div>
-        <div class="f-g"><label for="doe-entregas">Entregas registradas</label><select id="doe-entregas"><option value="">Todas</option><option value="com">Com entrega</option><option value="sem">Sem entrega</option></select></div>
+        <div class="f-g"><label for="doe-status">Situação</label><select class="esporo-multi-select" multiple id="doe-status" data-wait-options="1"><option value="">Todos</option></select></div>
+        <div class="f-g"><label for="doe-localidade">Localidade</label><select class="esporo-multi-select" multiple id="doe-localidade"><option value="">Todas</option>{% for loc in localidades %}<option value="{{ loc.nome }}">{{ loc.nome }}</option>{% endfor %}</select></div>
+        <div class="f-g"><label for="doe-entregas">Entregas registradas</label><select class="esporo-multi-select" multiple id="doe-entregas"><option value="">Todas</option><option value="com">Com entrega</option><option value="sem">Sem entrega</option></select></div>
       </div>
       <details id="esp-filtros-adicionais" class="esporo-more-filters">
         <summary>Mais filtros</summary>
         <div class="esporo-animal-filters">
           <div class="f-g"><label for="doe-d-ini">Notificação a partir de</label><input type="date" id="doe-d-ini"></div>
           <div class="f-g"><label for="doe-d-fim">Notificação até</label><input type="date" id="doe-d-fim"></div>
-          <div class="f-g"><label for="doe-especie">Espécie</label><select id="doe-especie"><option value="">Todas</option><option value="Gato">Gato</option><option value="Cão">Cão</option><option value="Outros">Outros</option></select></div>
-          <div class="f-g"><label for="doe-bloqueio-filtro">Bloqueio</label><select id="doe-bloqueio-filtro"><option value="">Todos</option><option value="Realizado">Realizado</option><option value="Não realizado">Não realizado</option><option value="Não necessário">Não necessário</option></select></div>
-          <div class="f-g"><label for="doe-pedido-zoomed-filtro">Pedido ZooMed</label><select id="doe-pedido-zoomed-filtro"><option value="">Todos</option><option value="Sim">Sim</option><option value="Não">Não</option></select></div>
-          <div class="f-g"><label for="doe-situacao-receita">Situação da receita</label><select id="doe-situacao-receita"><option value="">Todas</option><option value="pendente">Todas as pendências</option><option value="tutor">Aguardando receita do tutor</option><option value="veterinario">Aguardando receita do veterinário</option><option value="regular">Com receita, sem pendência</option><option value="sem_receita">Sem receita cadastrada</option></select></div>
-          <div class="f-g"><label for="doe-baixa-zoomed-filtro">Baixa ZooMed</label><select id="doe-baixa-zoomed-filtro"><option value="">Todas</option><option value="Pendente">Pendente</option><option value="Sim">Registrada</option><option value="Não se aplica">Somente VSATT</option></select></div>
+          <div class="f-g"><label for="doe-especie">Espécie</label><select class="esporo-multi-select" multiple id="doe-especie"><option value="">Todas</option><option value="Gato">Gato</option><option value="Cão">Cão</option><option value="Outros">Outros</option></select></div>
+          <div class="f-g"><label for="doe-bloqueio-filtro">Bloqueio</label><select class="esporo-multi-select" multiple id="doe-bloqueio-filtro"><option value="">Todos</option><option value="Realizado">Realizado</option><option value="Não realizado">Não realizado</option><option value="Não necessário">Não necessário</option></select></div>
+          <div class="f-g"><label for="doe-pedido-zoomed-filtro">Pedido ZooMed</label><select class="esporo-multi-select" multiple id="doe-pedido-zoomed-filtro"><option value="">Todos</option><option value="Sim">Sim</option><option value="Não">Não</option></select></div>
+          <div class="f-g"><label for="doe-situacao-receita">Situação da receita</label><select class="esporo-multi-select" multiple id="doe-situacao-receita"><option value="">Todas</option><option value="pendente">Todas as pendências</option><option value="tutor">Aguardando receita do tutor</option><option value="veterinario">Aguardando receita do veterinário</option><option value="regular">Com receita, sem pendência</option><option value="sem_receita">Sem receita cadastrada</option></select></div>
+          <div class="f-g"><label for="doe-baixa-zoomed-filtro">Baixa ZooMed</label><select class="esporo-multi-select" multiple id="doe-baixa-zoomed-filtro"><option value="">Todas</option><option value="Pendente">Pendente</option><option value="Sim">Registrada</option><option value="Não se aplica">Somente VSATT</option></select></div>
 
-          <div class="f-g"><label for="doe-fonte-entrega">Fonte da última entrega</label><select id="doe-fonte-entrega"><option value="">Todas</option><option>Município</option><option>SESA</option></select></div>
+          <div class="f-g"><label for="doe-fonte-entrega">Fonte da última entrega</label><select class="esporo-multi-select" multiple id="doe-fonte-entrega"><option value="">Todas</option><option>Município</option><option>SESA</option></select></div>
           <div class="f-g"><label for="doe-entrega-ini">Última entrega a partir de</label><input type="date" id="doe-entrega-ini"></div>
           <div class="f-g"><label for="doe-entrega-fim">Última entrega até</label><input type="date" id="doe-entrega-fim"></div>
-          <div class="f-g"><label for="doe-anexos-filtro">Anexos</label><select id="doe-anexos-filtro"><option value="">Todos</option><option value="com">Com anexo</option><option value="sem">Sem anexo</option></select></div>
+          <div class="f-g"><label for="doe-anexos-filtro">Anexos</label><select class="esporo-multi-select" multiple id="doe-anexos-filtro"><option value="">Todos</option><option value="com">Com anexo</option><option value="sem">Sem anexo</option></select></div>
         </div>
       </details>
       <div class="esporo-doente-actions">
@@ -355,7 +355,7 @@ function closeMultiPickers(except=null) {
 }
 function initMultiPickers() {
   document.querySelectorAll('select.esporo-multi-select').forEach(select => {
-    if (select.dataset.enhanced === '1') return;
+    if (select.dataset.enhanced === '1' || select.dataset.waitOptions === '1') return;
     select.dataset.enhanced = '1';
     select.dataset.placeholder = select.querySelector('option[value=""]')?.textContent?.trim() || 'Todos';
     const picker = document.createElement('div');
@@ -375,6 +375,7 @@ function initMultiPickers() {
         <button class="btn btn-ghost btn-sm esporo-multi-clear" type="button">Limpar</button>
       </div>`;
     select.insertAdjacentElement('afterend', picker);
+    picker.querySelector('.esporo-multi-menu').addEventListener('click', ev => ev.stopPropagation());
     picker.querySelector('.esporo-multi-trigger').addEventListener('click', ev => {
       ev.stopPropagation();
       const abrir = !picker.classList.contains('open');
@@ -387,7 +388,7 @@ function initMultiPickers() {
         const opt = Array.from(select.options).find(item => item.value === check.value);
         if (opt) opt.selected = check.checked;
         updateMultiPickerLabel(select);
-        carregarEspAnimais();
+        if (!select.closest('#esp-doentes-filtros')) carregarEspAnimais();
       });
     });
     picker.querySelector('.esporo-multi-clear').addEventListener('click', ev => {
@@ -395,12 +396,12 @@ function initMultiPickers() {
       Array.from(select.options).forEach(opt => opt.selected = false);
       picker.querySelectorAll('input[type="checkbox"]').forEach(check => check.checked = false);
       updateMultiPickerLabel(select);
-      carregarEspAnimais();
+      if (!select.closest('#esp-doentes-filtros')) carregarEspAnimais();
     });
     updateMultiPickerLabel(select);
   });
-  document.addEventListener('click', () => closeMultiPickers());
 }
+document.addEventListener('click', () => closeMultiPickers());
 function espParams(prefix) {
   const p = new URLSearchParams();
   const di = document.getElementById(`${prefix}-d-ini`);
@@ -522,7 +523,7 @@ const ESP_DOENTES_FILTROS = {
   d_ini:'doe-d-ini', d_fim:'doe-d-fim', entregas:'doe-entregas', anexos:'doe-anexos-filtro',
   fonte_entrega:'doe-fonte-entrega', entrega_ini:'doe-entrega-ini', entrega_fim:'doe-entrega-fim'
 };
-let espFiltroStatusInicial = '';
+let espFiltroStatusInicial = [];
 let espStatusCarregado = false;
 let espDoentesConsulta = 0;
 
@@ -530,16 +531,31 @@ function iniciarFiltrosDoentes() {
   const form = document.getElementById('esp-doentes-filtros');
   let filtros = new URLSearchParams();
   try { filtros = new URLSearchParams(sessionStorage.getItem('esporotricose-filtros')); } catch {}
-  espFiltroStatusInicial = filtros.get('status') || '';
+  espFiltroStatusInicial = filtros.getAll('status');
   for (const [chave, id] of Object.entries(ESP_DOENTES_FILTROS)) {
-    if (filtros.has(chave) && chave !== 'status') document.getElementById(id).value = filtros.get(chave);
+    if (!filtros.has(chave) || chave === 'status') continue;
+    const el = document.getElementById(id);
+    if (el.multiple) {
+      const valores = filtros.getAll(chave);
+      for (const option of el.options) option.selected = valores.includes(option.value);
+      const picker = el.nextElementSibling;
+      picker.querySelectorAll('input[type=checkbox]').forEach(check => check.checked = valores.includes(check.value));
+      updateMultiPickerLabel(el);
+    } else el.value = filtros.get(chave);
   }
   const adicionais = document.getElementById('esp-filtros-adicionais');
   adicionais.open = Array.from(adicionais.querySelectorAll('input,select')).some(el => el.value);
   form.addEventListener('submit', ev => { ev.preventDefault(); carregarEspDoentes(); });
   form.addEventListener('reset', () => {
-    espFiltroStatusInicial = '';
-    setTimeout(carregarEspDoentes, 0);
+    espFiltroStatusInicial = [];
+    setTimeout(() => {
+      form.querySelectorAll('select[multiple]').forEach(select => {
+        Array.from(select.options).forEach(option => option.selected = false);
+        select.nextElementSibling?.querySelectorAll('input[type=checkbox]').forEach(check => check.checked = false);
+        updateMultiPickerLabel(select);
+      });
+      carregarEspDoentes();
+    }, 0);
   });
 }
 
@@ -553,13 +569,21 @@ async function carregarEspDoentes() {
       if (consulta !== espDoentesConsulta) return;
       const select = document.getElementById('doe-status');
       for (const item of d.registros || []) select.add(new Option(item.nome, item.nome));
-      select.value = espFiltroStatusInicial;
+      for (const valor of ['Realizado', 'Não realizado', 'Não necessário']) select.add(new Option('Bloqueio · ' + valor, '__bloqueio:' + valor));
+      select.add(new Option('Aguardando ficha de epizootia', '__ficha_pendente'));
+      select.add(new Option('Aguardando SINAN', '__sinan_pendente'));
+      Array.from(select.options).forEach(option => option.selected = espFiltroStatusInicial.includes(option.value));
+      delete select.dataset.waitOptions;
+      initMultiPickers();
+      select.nextElementSibling.querySelectorAll('input[type=checkbox]').forEach(check => check.checked = espFiltroStatusInicial.includes(check.value));
+      updateMultiPickerLabel(select);
       espStatusCarregado = true;
     }
     const params = new URLSearchParams();
     for (const [chave, id] of Object.entries(ESP_DOENTES_FILTROS)) {
-      const valor = document.getElementById(id).value.trim();
-      if (valor) params.set(chave, valor);
+      const el = document.getElementById(id);
+      if (el.multiple) selectedOptions(el).forEach(option => params.append(chave, option.value));
+      else if (el.value.trim()) params.set(chave, el.value.trim());
     }
     try { sessionStorage.setItem('esporotricose-filtros', params.toString()); } catch {}
     const d = await apiGet('/api/esporotricose/doentes?' + params);
