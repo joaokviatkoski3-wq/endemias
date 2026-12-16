@@ -183,12 +183,12 @@ tambem oferece ao administrador a sincronizacao conjunta dos espelhos, sempre
 por GET e com auditoria local. A migracao `0005` foi aplicada e o ensaio
 PostgreSQL temporario passou sem alterar tabelas publicas.
 
-Na candidata de sincronização de coordenadas, a ação da página também atualiza
+Na versão 2.63.1, a ação da página também atualiza
 o cadastro local quando o ID possui correspondência única e as coordenadas
 remotas são válidas. As alterações entram no histórico da armadilha. IDs
 ambíguos, coordenadas inválidas e edições concorrentes aparecem como pendências.
 O comando de sincronização do espelho mantém seu comportamento anterior.
-Esta funcionalidade está em desenvolvimento e ainda depende de homologação.
+A conferência em aparelho de campo permanece pendente.
 
 Em 16/12/2026, o ensaio com PostgreSQL 18 em servidor temporário e banco
 `endemias_teste` validou a atualização de coordenadas vazias, o histórico e
