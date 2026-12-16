@@ -3,6 +3,19 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Busca CNEFE em produção
+
+A versão **2.61.1**, release `a4adb30d`, foi ativada em 16/12/2026.
+O GeoVSATT aceita buscas por logradouro com ou sem número no catálogo
+IBGE/CNEFE. A busca por rua aceita grafias sem acento e termos parciais.
+Quando o número não corresponde, a consulta pode apresentar resultados
+do logradouro para conferência.
+
+O teste específico passou. A suíte GeoVSATT teve uma falha de permissão
+de catálogo reproduzida também na versão anterior. A ativação confirmou
+os backups, preservou 131 tabelas e restabeleceu a automação Kobo.
+Relatório em `C:/ProgramData/EndemiasWeb/ativacao-busca-cnefe2611-resultado.json`.
+
 ## Filtros de Esporotricose em produção
 
 A versão **2.61.0**, release `6b0d2f18`, foi ativada em 16/12/2026.
