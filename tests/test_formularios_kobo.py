@@ -338,6 +338,36 @@ class ApiFormularioTests(unittest.TestCase):
             self.assertEqual(self.client.get(url + "/13/mosaicos?tiles=12/1/1").status_code, 404)
         self.assertEqual(self.f.client("ambiental", 1).get(url + "/13/mosaicos?tiles=12/1/1").status_code, 403)
 
+    def test_ortofoto_offline_pagina_e_revalida_permissao(self):
+        import sqlite3
+        from contextlib import closing
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        arquivo = Path(self.f.path).parent / 'ortofoto-ficticia.mbtiles'
+        with closing(sqlite3.connect(arquivo)) as conn:
+            conn.execute('CREATE TABLE tiles(zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB)')
+            conn.executemany('INSERT INTO tiles VALUES(?,?,?,?)',
+                             [(10, i, 3, b'\xff\xd8\xfffake') for i in range(257)])
+            conn.commit()
+        camada = {'origem': 'ortofoto', 'id_versao': 13, 'sha256': 'a' * 64,
+                  'total': 257, 'metadados': json.dumps({'mbtiles': {'formato': 'jpg'}})}
+        url = '/api/formularios/campo/mapa-ovitrampas/ortofoto/13/pacote'
+        with mock.patch('app_core.geovsatt_catalogo.obter', return_value=camada), \
+             mock.patch('app_core.geovsatt.pode_ver_camada', return_value=True), \
+             mock.patch('app_core.geovsatt_ortofotos.caminho', return_value=arquivo):
+            primeiro = self.client.get(url)
+            self.assertEqual(primeiro.status_code, 200)
+            self.assertEqual(len(primeiro.json['mosaicos']), 256)
+            self.assertEqual(primeiro.json['mosaicos'][0][:3], [10, 0, 1020])
+            segundo = self.client.get(url, query_string={'apos': primeiro.json['proximo']})
+            self.assertEqual(len(segundo.json['mosaicos']), 1)
+            self.assertIsNone(segundo.json['proximo'])
+            self.assertEqual(self.client.get(url, query_string={'apos': 'errado'}).status_code, 400)
+            self.assertEqual(self.client.get(url.replace('/13/', '/12/')).status_code, 404)
+            self.assertEqual(self.f.client('ambiental', 1).get(url).status_code, 403)
+        with mock.patch('app_core.geovsatt_catalogo.obter', return_value=camada), \
+             mock.patch('app_core.geovsatt.pode_ver_camada', return_value=False):
+            self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_base_offline_campo_exige_permissao_e_valida_recorte(self):
         url = "/api/formularios/campo/mapa-ovitrampas/openfreemap"
         self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")

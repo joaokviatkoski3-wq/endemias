@@ -6,6 +6,7 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.63.0": ["Prepare a Central para baixar a ortofoto AMEP 2023 e usá-la offline no mapa de ovitrampas."],
     "2.56.0": ["Retire materiais e consulte seus comprovantes com conexão à internet."],
     "2.53.2": ["Condomínios abre na própria Territorialização."],
     "2.53.1": ["Condomínios passa a integrar Territorialização."],

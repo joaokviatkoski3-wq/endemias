@@ -108,7 +108,28 @@
     $('download-status').textContent = '';
     try {
       let nova = null;
-      if (escolha === 'ortofoto') {
+      if (escolha === 'ortofoto-offline') {
+        const pacote = await window.CampoOffline.pacote(owner);
+        if (pedido !== sequenciaBase || bloqueado) return;
+        const orto = pacote?.ortofoto;
+        if (!orto) throw Error('Prepare a Central com internet para baixar a ortofoto.');
+        const [oeste, sul, leste, norte] = orto.limites;
+        nova = L.gridLayer({maxZoom: 22, minNativeZoom: orto.zoom_min, maxNativeZoom: orto.zoom_max,
+          bounds: L.latLngBounds([sul, oeste], [norte, leste]), attribution: orto.fonte});
+        nova.createTile = (coords, pronto) => {
+          const tile = document.createElement('img');
+          tile.alt = '';
+          window.CampoOffline.mosaicoOrtofoto(owner, orto, pacote.validade, coords.z, coords.x, coords.y).then(imagem => {
+            if (!imagem) { tile.style.visibility = 'hidden'; pronto(null, tile); return; }
+            const url = URL.createObjectURL(imagem);
+            tile.onload = () => { URL.revokeObjectURL(url); pronto(null, tile); };
+            tile.onerror = () => { URL.revokeObjectURL(url); pronto(Error('Mosaico indisponível.'), tile); };
+            tile.src = url;
+          }).catch(error => pronto(error, tile));
+          return tile;
+        };
+        $('download-status').textContent = 'Exibindo a ortofoto baixada neste aparelho.';
+      } else if (escolha === 'ortofoto') {
         if (!navigator.onLine) throw Error('Conecte-se para usar a ortofoto.');
         const resposta = await fetch('/api/formularios/campo/mapa-ovitrampas/ortofoto', {cache: 'no-store'});
         if (!resposta.ok) throw Error('Não foi possível consultar a ortofoto.');
@@ -197,7 +218,7 @@
     else quadras.remove();
     $('etiquetas').disabled = !mostrarQuadras;
     rotulos.mostrarGrupo('quadras', mostrarQuadras && $('etiquetas').checked);
-    const sateliteAtivo = base === 'esri' || base === 'ortofoto';
+    const sateliteAtivo = base === 'esri' || base.startsWith('ortofoto');
     quadras.setStyle(sateliteAtivo
       ? {color: '#fff078', weight: 3, opacity: 1, fillColor: '#fff0a1', fillOpacity: .17}
       : {color: '#47766b', weight: 1, opacity: 1, fillColor: '#b5cbbf', fillOpacity: .1});
@@ -210,7 +231,11 @@
     $('base').dataset.escolhida = '1';
     selecionarBase();
   });
-  window.addEventListener('offline', () => {
+  window.addEventListener('offline', async () => {
+    if (!$('base').dataset.escolhida) {
+      const copia = await window.CampoOffline.pacote(owner).catch(() => null);
+      if (copia?.ortofoto) $('base').value = 'ortofoto-offline';
+    }
     if ($('base').value !== 'municipal') selecionarBase();
   });
   function aviso(texto) {
@@ -425,7 +450,8 @@
     atualizarPontos();
     etiquetas(ruas, quadras);
     if (!$('base').dataset.escolhida) {
-      $('base').value = dados.offline ? 'openfreemap-offline' : 'openfreemap';
+      const copia = await window.CampoOffline.pacote(owner).catch(() => null);
+      $('base').value = dados.offline ? (copia?.ortofoto ? 'ortofoto-offline' : 'openfreemap-offline') : 'openfreemap';
       await selecionarBase();
     }
     atualizarCamadas();

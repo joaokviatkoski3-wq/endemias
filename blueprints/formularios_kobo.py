@@ -1,6 +1,9 @@
 """Captura online em piloto, revisão humana e aplicação pelos importadores existentes."""
 import json
 import math
+import sqlite3
+from base64 import b64encode
+from contextlib import closing
 from pathlib import Path
 
 from flask import Blueprint,jsonify,render_template,request,current_app,redirect,url_for,stream_with_context
@@ -188,6 +191,46 @@ def mapa_ovitrampas_ortofoto_mosaicos(versao):
         return jsonify({'erro': 'Mapa indisponível para esta conta.'}), 403
     from blueprints.geovsatt import mosaicos_ortofoto
     return mosaicos_ortofoto('ortofoto-amep-2023', versao)
+
+
+@bp.get('/api/formularios/campo/mapa-ovitrampas/ortofoto/<int:versao>/pacote')
+def mapa_ovitrampas_ortofoto_pacote(versao):
+    if not mapa_ovitrampas_campo.permitido(user()):
+        return jsonify({'erro': 'Mapa indisponível para esta conta.'}), 403
+    from app_core import geovsatt, geovsatt_catalogo, geovsatt_ortofotos
+    try:
+        camada = geovsatt_catalogo.obter(bh.db_target(), 'ortofoto-amep-2023', geovsatt.BASES)
+    except geovsatt_catalogo.CamadaAusente:
+        return jsonify({'erro': 'Ortofoto indisponível.'}), 404
+    if (camada['origem'] != 'ortofoto' or camada['id_versao'] != versao
+            or not geovsatt.pode_ver_camada(bh.db_target(), camada, user())):
+        return jsonify({'erro': 'Ortofoto indisponível.'}), 404
+    cursor = request.args.get('apos', '')
+    try:
+        anterior = tuple(map(int, cursor.split('/'))) if cursor else (-1, -1, -1)
+        if len(anterior) != 3 or (cursor and any(v < 0 for v in anterior)):
+            raise ValueError
+    except ValueError:
+        return jsonify({'erro': 'Posição inválida.'}), 400
+    metadados = json.loads(camada['metadados'])['mbtiles']
+    arquivo = geovsatt_ortofotos.caminho(current_app.config['ANEXOS_DIR'], camada['sha256'])
+    try:
+        with closing(geovsatt_ortofotos._abrir(arquivo)) as conn:
+            linhas = conn.execute("""SELECT zoom_level, tile_column, tile_row, tile_data FROM tiles
+                WHERE (zoom_level, tile_column, tile_row) > (?, ?, ?)
+                ORDER BY zoom_level, tile_column, tile_row LIMIT 257""", anterior).fetchall()
+        tipo, assinatura = geovsatt_ortofotos.IMAGENS[metadados['formato']]
+        lote = []
+        for z, x, tms, imagem in linhas[:256]:
+            if not isinstance(imagem, bytes) or len(imagem) > geovsatt_ortofotos.MAX_TILE or not imagem.startswith(assinatura):
+                raise ValueError('Mosaico inválido.')
+            lote.append([z, x, (1 << z) - 1 - tms, b64encode(imagem).decode('ascii')])
+        proximo = '/'.join(map(str, linhas[255][:3])) if len(linhas) > 256 else None
+    except (OSError, sqlite3.Error, ValueError):
+        return jsonify({'erro': 'Ortofoto temporariamente indisponível.'}), 503
+    resposta = jsonify({'mosaicos': lote, 'proximo': proximo, 'total': camada['total'], 'tipo': tipo})
+    resposta.headers['Cache-Control'] = 'private, no-store'
+    return resposta
 
 
 @bp.post('/api/formularios/campo/mapa-ovitrampas/openfreemap')

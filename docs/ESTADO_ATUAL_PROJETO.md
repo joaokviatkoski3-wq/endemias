@@ -3,6 +3,14 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Ortofoto offline na Central de campo
+
+A versão 2.63.0 está preparada para baixar a ortofoto AMEP 2023 ao preparar a
+Central e usá-la como base inicial offline no mapa de ovitrampas. A cópia
+integral ocupa aproximadamente 300 MB no aparelho. A atualização conserva a
+cópia anterior quando o download falha. A ativação e a conferência em aparelho
+físico estão pendentes.
+
 ## Ortofoto na Central de campo
 
 A versão **2.62.0**, release `2d7ba886`, foi ativada em 16/12/2026.

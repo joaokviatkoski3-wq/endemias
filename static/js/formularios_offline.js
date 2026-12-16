@@ -12,7 +12,7 @@
   });
   function database(){
     if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
-      const request=indexedDB.open('endemias-campo',2);
+      const request=indexedDB.open('endemias-campo',3);
       let encerrado=false;
       request.onupgradeneeded=({oldVersion})=>{
         if(oldVersion<1){
@@ -21,6 +21,7 @@
             .createIndex('usuario','usuario');
         }
         if(oldVersion<2)request.result.createObjectStore('rg_consulta',{keyPath:['usuario','id']});
+        if(oldVersion<3)request.result.createObjectStore('ortofoto',{keyPath:['usuario','copia','z','x','y']});
       };
       request.onblocked=()=>{
         encerrado=true;
@@ -115,6 +116,59 @@
       }
     });
   }
+  async function limparOrtofoto(usuario,copia){
+    if(!copia)return;
+    const db=await database();
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('ortofoto','readwrite');
+      tx.objectStore('ortofoto').delete(IDBKeyRange.bound([usuario,copia,0,0,0],[usuario,copia,99,Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER]));
+      tx.oncomplete=resolve;
+      tx.onabort=tx.onerror=()=>reject(tx.error);
+    });
+  }
+  async function baixarOrtofoto(usuario,progresso){
+    const resposta=await fetch('/api/formularios/campo/mapa-ovitrampas/ortofoto',{cache:'no-store',redirect:'error'});
+    if(!resposta.ok)throw Error('Não foi possível consultar a ortofoto.');
+    const orto=await resposta.json();
+    if(!orto)return {orto:null,nova:false};
+    const anterior=await pacoteSalvo(usuario);
+    if(anterior?.ortofoto?.versao===orto.versao)return {orto:anterior.ortofoto,nova:false};
+    const copia=crypto.randomUUID();
+    let apos='',total=0,tipo='';
+    try{
+      do{
+        const params=new URLSearchParams();
+        if(apos)params.set('apos',apos);
+        const lote=await json('/api/formularios/campo/mapa-ovitrampas/ortofoto/'+orto.versao+'/pacote?'+params,null,null,90000);
+        if(!Array.isArray(lote.mosaicos) || !Number.isInteger(lote.total) || lote.total<1 || !lote.mosaicos.length)
+          throw Error('A cópia da ortofoto veio incompleta.');
+        const db=await database();
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction('ortofoto','readwrite'),store=tx.objectStore('ortofoto');
+          for(const [z,x,y,imagem] of lote.mosaicos){
+            const binario=atob(imagem), bytes=new Uint8Array(binario.length);
+            for(let i=0;i<binario.length;i++)bytes[i]=binario.charCodeAt(i);
+            store.put({usuario,copia,z,x,y,imagem:new Blob([bytes],{type:lote.tipo})});
+          }
+          tx.oncomplete=resolve;
+          tx.onabort=tx.onerror=()=>reject(tx.error||Error('Não foi possível guardar a ortofoto.'));
+        });
+        total+=lote.mosaicos.length; tipo=lote.tipo; apos=lote.proximo;
+        progresso('Baixando ortofoto offline · '+total+' de '+lote.total+' mosaicos');
+        if(total>lote.total || (!apos && total!==lote.total))throw Error('A cópia da ortofoto veio incompleta.');
+      }while(apos);
+      return {orto:{...orto,copia,tipo,total},nova:true};
+    }catch(error){
+      await limparOrtofoto(usuario,copia).catch(()=>{});
+      if(error?.name==='QuotaExceededError')throw Error('Espaço insuficiente para baixar a ortofoto neste aparelho.');
+      throw error;
+    }
+  }
+  async function mosaicoOrtofoto(usuario,orto,validade,z,x,y){
+    if(blocked || validade<=Date.now())return null;
+    const item=await operation('ortofoto','readonly',store=>store.get([usuario,orto.copia,z,x,y]));
+    return blocked || validade<=Date.now()?null:item?.imagem;
+  }
   const listar=usuario=>operation('formularios','readonly',s=>s.index('usuario').getAll(usuario));
   const obter=(usuario,id)=>operation('formularios','readonly',s=>s.get([usuario,id]));
   const rascunhoApagavel=row=>['rascunho','corrigir'].includes(row?.status);
@@ -179,6 +233,7 @@
     const data=await json('/api/formularios/kobo/pacote-offline');
     if(data.usuario!==usuario || !data.esquemas)throw Error('Confira a conta e a versão do servidor.');
     let rg=null;
+    let ortofotoPreparada=null;
     if(data.rg_consulta){
       rg=await json('/api/formularios/campo/rg/pacote-offline',null,null,90000);
       if(rg.usuario!==usuario || !Array.isArray(rg.blocos)
@@ -225,49 +280,63 @@
       }
 
     }
-    const script='/sw.js?v='+encodeURIComponent(data.release.versao);
-    const registration=await navigator.serviceWorker.register(script,{updateViaCache:'none'});
-    await registration.update();
-    const installing=registration.installing;
-    if(installing)await new Promise((resolve,reject)=>{
-      const check=()=>{
-        if(['installed','activating','activated'].includes(installing.state)){
-          clearTimeout(timer);resolve();
-        }else if(installing.state==='redundant'){
-          clearTimeout(timer);reject(Error('Não foi possível instalar a atualização. Tente novamente.'));
-        }
-      };
-      const timer=setTimeout(()=>reject(Error('A instalação demorou. Confira a conexão e tente novamente.')),15000);
-      installing.addEventListener('statechange',check);
-      check();
-    });
-    if(registration.waiting){
-      await new Promise((resolve,reject)=>{
-        const changed=()=>{clearTimeout(timer);resolve();};
-        const timer=setTimeout(()=>{
-          navigator.serviceWorker.removeEventListener('controllerchange',changed);
-          reject(Error('Reabra o aplicativo para concluir a atualização.'));
-        },12000);
-        navigator.serviceWorker.addEventListener('controllerchange',changed,{once:true});
-        registration.waiting.postMessage({type:'ATIVAR_ATUALIZACAO'});
+    if(data.mapa_ovitrampas_disponivel){
+      progresso('Preparando a ortofoto offline…');
+      ortofotoPreparada=await baixarOrtofoto(usuario,progresso);
+      data.ortofoto=ortofotoPreparada.orto;
+      if(!data.ortofoto)data.aviso_ortofoto='Ortofoto indisponível para esta conta.';
+    }
+    try {
+      const script='/sw.js?v='+encodeURIComponent(data.release.versao);
+      const registration=await navigator.serviceWorker.register(script,{updateViaCache:'none'});
+      await registration.update();
+      const installing=registration.installing;
+      if(installing)await new Promise((resolve,reject)=>{
+        const check=()=>{
+          if(['installed','activating','activated'].includes(installing.state)){
+            clearTimeout(timer);resolve();
+          }else if(installing.state==='redundant'){
+            clearTimeout(timer);reject(Error('Não foi possível instalar a atualização. Tente novamente.'));
+          }
+        };
+        const timer=setTimeout(()=>reject(Error('A instalação demorou. Confira a conexão e tente novamente.')),15000);
+        installing.addEventListener('statechange',check);
+        check();
       });
+      if(registration.waiting){
+        await new Promise((resolve,reject)=>{
+          const changed=()=>{clearTimeout(timer);resolve();};
+          const timer=setTimeout(()=>{
+            navigator.serviceWorker.removeEventListener('controllerchange',changed);
+            reject(Error('Reabra o aplicativo para concluir a atualização.'));
+          },12000);
+          navigator.serviceWorker.addEventListener('controllerchange',changed,{once:true});
+          registration.waiting.postMessage({type:'ATIVAR_ATUALIZACAO'});
+        });
+      }
+      const active=(await navigator.serviceWorker.ready).active;
+      const channel=new MessageChannel();
+      const validade=await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('A preparação demorou. Confira a conexão e tente novamente.')),45000);
+        channel.port1.onmessage=({data:receipt})=>{
+          clearTimeout(timer);channel.port1.close();
+          if(receipt.erro)reject(Error(receipt.erro));else resolve(receipt.validade);
+        };
+        active.postMessage({type:'PREPARAR_CAMPO',user:usuario},[channel.port2]);
+      });
+      if ((await json('/api/formularios/kobo/versao-offline')).usuario !== usuario) {
+        throw Error('A conta mudou. Reabra a Central de campo.');
+      }
+      blocked=false;
+      const anterior=await pacoteSalvo(usuario);
+      await guardarPreparacao(data,validade,rg);
+      if(navigator.locks && ortofotoPreparada?.nova && anterior?.ortofoto?.copia!==data.ortofoto.copia)
+        await limparOrtofoto(usuario,anterior?.ortofoto?.copia).catch(()=>{});
+      return {...data,validade};
+    } catch(error) {
+      if(ortofotoPreparada?.nova)await limparOrtofoto(usuario,ortofotoPreparada.orto.copia).catch(()=>{});
+      throw error;
     }
-    const active=(await navigator.serviceWorker.ready).active;
-    const channel=new MessageChannel();
-    const validade=await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(Error('A preparação demorou. Confira a conexão e tente novamente.')),45000);
-      channel.port1.onmessage=({data:receipt})=>{
-        clearTimeout(timer);channel.port1.close();
-        if(receipt.erro)reject(Error(receipt.erro));else resolve(receipt.validade);
-      };
-      active.postMessage({type:'PREPARAR_CAMPO',user:usuario},[channel.port2]);
-    });
-    if ((await json('/api/formularios/kobo/versao-offline')).usuario !== usuario) {
-      throw Error('A conta mudou. Reabra a Central de campo.');
-    }
-    blocked=false;
-    await guardarPreparacao(data,validade,rg);
-    return {...data,validade};
   }
   async function sync(usuario,uuid=null){
     if(syncPromise)return syncPromise;
@@ -313,7 +382,7 @@
       return null;
     }
   }
-  window.CampoOffline={pacote,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta};
+  window.CampoOffline={pacote,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta,mosaicoOrtofoto};
   if(!root)return;
   const usuario=Number(root.dataset.usuario),notice=document.getElementById('campo-offline-status');
   const actions=[...root.querySelectorAll('button')];
@@ -408,7 +477,10 @@
     const versao=current.release?.versao;
     notice.textContent='Pronto para uso offline até '+new Date(current.validade).toLocaleString('pt-BR')
       +(versao?' · versão '+versao:'')+'.'
-      +(current.aviso_openfreemap?' '+current.aviso_openfreemap:'');
+      +(current.aviso_openfreemap?' '+current.aviso_openfreemap:'')
+      +(current.aviso_ortofoto?' '+current.aviso_ortofoto:'')
+      +(current.mapa_ovitrampas_disponivel && !current.ortofoto && !current.aviso_ortofoto
+        ?' Prepare novamente para baixar a ortofoto offline.':'');
   }
   async function checkUpdate(){
     if(blocked||running||!navigator.onLine)return;
@@ -456,7 +528,8 @@
     notice.textContent=root.dataset.rgConsulta==='1'
       ? 'Preparando a Central, os diários e o Registro Geográfico…'
       : 'Preparando a Central de campo e os diários…';
-    const current=await prepare(usuario, mensagem=>{notice.textContent=mensagem;});
+    const executar=()=>prepare(usuario, mensagem=>{notice.textContent=mensagem;});
+    const current=navigator.locks ? await navigator.locks.request('endemias-preparar-'+usuario,executar) : await executar();
     updateButton.hidden=true;
     updateIndicator.hidden=true;
     ready(current);
