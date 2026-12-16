@@ -1,8 +1,10 @@
+import io
 import sqlite3
 import unittest
 from unittest import mock
 
 from flask import Flask
+import openpyxl
 
 from app_core import db as db_core
 from app_core import boletim_mensal as boletim_core
@@ -142,6 +144,45 @@ class BoletimMensalPostgreSQLCompatTests(unittest.TestCase):
             with self.subTest(query=query), app.test_request_context("/?" + query):
                 with self.assertRaises(ValueError):
                     boletim_mensal._dados()
+
+    def test_selecao_inclui_zerados_e_permite_nenhum_indicador(self):
+        app = Flask(__name__)
+        linhas = [
+            {"chave": "um", "quantidade": 5, "ativo": True},
+            {"chave": "zero", "quantidade": 0, "ativo": False},
+        ]
+        for query, ativos, total in (
+            ("selecao=1&indicador=zero", [False, True], 0),
+            ("selecao=1", [False, False], 0),
+            ("", [True, False], 5),
+        ):
+            with self.subTest(query=query), app.test_request_context("/?" + query), \
+                    mock.patch.object(boletim_mensal.bh, "db_target"), \
+                    mock.patch.object(boletim_core, "linhas_automaticas", return_value=[dict(item) for item in linhas]):
+                dados = boletim_mensal._dados()
+            self.assertEqual([item["ativo"] for item in dados["linhas"]], ativos)
+            self.assertEqual(dados["total"], total)
+
+    def test_pdf_e_excel_respeitam_selecao(self):
+        from pathlib import Path
+        app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / "templates"))
+        linhas = [
+            {"chave": "um", "indicador": "Linha excluida", "quantidade": 5, "unidade": "visitas", "ativo": True},
+            {"chave": "zero", "indicador": "Linha escolhida", "quantidade": 0, "unidade": "visitas", "ativo": False},
+        ]
+        with app.test_request_context("/?selecao=1&indicador=zero"), \
+                mock.patch.object(boletim_mensal.bh, "db_target"), \
+                mock.patch.object(boletim_core, "linhas_automaticas", side_effect=lambda *args: [dict(item) for item in linhas]):
+            html = _view_sem_decoradores(boletim_mensal.pdf)()
+            resposta = _view_sem_decoradores(boletim_mensal.exportar_xlsx)()
+            resposta.direct_passthrough = False
+            workbook = openpyxl.load_workbook(io.BytesIO(resposta.get_data()), read_only=True)
+            valores = [cell.value for row in workbook.active.iter_rows() for cell in row]
+            workbook.close()
+        self.assertIn("Linha escolhida", html)
+        self.assertNotIn("Linha excluida", html)
+        self.assertIn("Linha escolhida", valores)
+        self.assertNotIn("Linha excluida", valores)
 
 
 if __name__ == "__main__":

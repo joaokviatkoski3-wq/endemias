@@ -39,6 +39,10 @@ def _dados():
                    "ano_mes": f"{inicio}_a_{fim}",
                    "label": f"{di:%d/%m/%Y} a {df:%d/%m/%Y}"}
     linhas = boletim_core.linhas_automaticas(bh.db_target(), periodo)
+    if request.args.get("selecao") == "1":
+        selecionados = set(request.args.getlist("indicador"))
+        for item in linhas:
+            item["ativo"] = item["chave"] in selecionados
     return {"periodo": periodo, "linhas": linhas,
             "total": sum(item["quantidade"] for item in linhas if item["ativo"]),
             "gerado_em": datetime.now().isoformat(timespec="seconds")}

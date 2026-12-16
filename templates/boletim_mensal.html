@@ -15,9 +15,9 @@
 .bm-table{width:100%;border-collapse:collapse;table-layout:fixed}
 .bm-table th,.bm-table td{border-bottom:1px solid var(--border);padding:8px;vertical-align:top}
 .bm-table th{background:var(--green-l);color:#14532d;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
-.bm-table th:nth-child(1){width:auto}
-.bm-table th:nth-child(2){width:122px}
-.bm-table th:nth-child(3){width:110px}
+.bm-table th:nth-child(1){width:50px}
+.bm-table th:nth-child(3){width:122px}
+.bm-table th:nth-child(4){width:110px}
 
 .bm-table textarea,.bm-table input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--input-bg,var(--card));color:var(--text);font:inherit}
 .bm-table textarea{min-height:58px;resize:vertical;padding:7px}
@@ -42,7 +42,7 @@
 .bm-textarea{min-height:260px;width:100%;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);padding:10px;font:12px/1.45 Consolas,monospace}
 .bm-side-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 @media(max-width:1050px){.bm-shell{grid-template-columns:1fr}.bm-actions{justify-content:flex-start}.bm-toolbar{grid-template-columns:1fr}}
-@media(max-width:720px){.bm-table th:nth-child(2){width:90px}.bm-table th:nth-child(3){width:90px}}
+@media(max-width:720px){.bm-table th:nth-child(3){width:90px}.bm-table th:nth-child(4){width:90px}}
 </style>
 {% endblock %}
 
@@ -70,7 +70,7 @@
     <div class="bm-panel-hd">
       <div>
         <div class="bm-panel-title">Itens do boletim</div>
-        <div class="bm-help">Indicadores calculados para o período consultado.</div>
+        <div class="bm-help">Marque os indicadores que deseja incluir na prévia e nas exportações.</div>
       </div>
       <strong id="bm-total">Total: 0</strong>
     </div>
@@ -78,6 +78,7 @@
       <table class="bm-table">
         <thead>
           <tr>
+            <th>Usar</th>
             <th>Indicador</th>
             <th>Quantidade</th>
             <th>Unidade</th>
@@ -145,8 +146,14 @@ async function carregarBoletim() {
   bmDados = dados;
   renderTabela(); renderPreview();
 }
-function linhaHtml(item) {
-  return `<tr><td>${escapeHtml(item.indicador)}</td><td class="bm-qty">${fmt(item.quantidade)}</td><td>${escapeHtml(item.unidade || '')}</td></tr>`;
+function linhaHtml(item, idx) {
+  return `<tr><td class="bm-check"><input type="checkbox" aria-label="Incluir ${escapeHtml(item.indicador)}" ${item.ativo ? 'checked' : ''} onchange="selecionarIndicador(${idx}, this.checked)"></td><td>${escapeHtml(item.indicador)}</td><td class="bm-qty">${fmt(item.quantidade)}</td><td>${escapeHtml(item.unidade || '')}</td></tr>`;
+}
+
+function selecionarIndicador(idx, ativo) {
+  bmDados.linhas[idx].ativo = ativo;
+  bmDados.total = bmDados.linhas.filter(item => item.ativo).reduce((total, item) => total + Number(item.quantidade || 0), 0);
+  renderPreview();
 }
 
 function escapeHtml(s) {
@@ -197,7 +204,9 @@ async function copiarWhatsApp() {
 }
 
 function parametrosPeriodo() {
-  return new URLSearchParams({inicio: bmDados.periodo.d_ini, fim: bmDados.periodo.d_fim});
+  const params = new URLSearchParams({inicio: bmDados.periodo.d_ini, fim: bmDados.periodo.d_fim, selecao: '1'});
+  bmDados.linhas.filter(item => item.ativo).forEach(item => params.append('indicador', item.chave));
+  return params;
 }
 function baixarXlsx() { if (bmDados) window.location = `/api/boletim-mensal/exportar?${parametrosPeriodo()}`; }
 function abrirPdf() { if (bmDados) window.open(`/boletim-mensal/pdf?${parametrosPeriodo()}`, '_blank'); }
