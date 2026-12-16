@@ -5,11 +5,17 @@ regras de trabalho e isolamento de testes.
 
 ## Ortofoto offline na Central de campo
 
-A versão 2.63.0 está preparada para baixar a ortofoto AMEP 2023 ao preparar a
-Central e usá-la como base inicial offline no mapa de ovitrampas. A cópia
-integral ocupa aproximadamente 300 MB no aparelho. A atualização conserva a
-cópia anterior quando o download falha. A ativação e a conferência em aparelho
-físico estão pendentes.
+A versão **2.63.0**, release `8c2e9bc7`, foi ativada em 16/12/2026.
+A preparação da Central baixa a ortofoto AMEP 2023 e a usa como base inicial
+offline no mapa de ovitrampas. A cópia ocupa aproximadamente 300 MB no aparelho.
+A atualização conserva a cópia anterior se o download falhar. Os 39 testes da
+Central passaram e o ensaio Chromium conferiu a preparação e a abertura offline
+com imagem sintética. A ativação validou os backups, preservou 131 tabelas e
+restabeleceu a automação Kobo. A conferência em leitura retornou dois lotes
+reais distintos de 256 mosaicos, de um total de 60.020. A conferência visual
+em aparelho físico permanece pendente. Relatórios em
+`C:/ProgramData/EndemiasWeb/ativacao-ortofoto-offline-campo2630-resultado.json`
+e `C:/VSATT-Temporarios/verificacao-lotes-ortofoto2630-producao.json`.
 
 ## Ortofoto na Central de campo
 
