@@ -5,9 +5,16 @@ regras de trabalho e isolamento de testes.
 
 ## Agenda da Central de campo
 
-A versão 2.64.0 prepara o card Agenda com o calendário de ovitrampas e os
-feriados cadastrados nesse calendário. A preparação offline reúne o ano atual,
-o anterior e o seguinte. A ativação e a conferência em aparelho estão pendentes.
+A versão **2.64.0**, release `855fbd86`, foi ativada em 16/12/2026.
+O card Agenda apresenta as atividades e os feriados do calendário de ovitrampas.
+A preparação offline reúne o ano atual, o anterior e o seguinte. Os 56 testes
+focados passaram e o ensaio Chromium cobriu navegação e consulta offline com
+dados fictícios em largura de celular. A ativação validou backups, preservou
+131 tabelas e restabeleceu a automação Kobo. A conferência em leitura retornou
+195 eventos de 2026, incluindo 19 feriados, para usuário, admin e superadmin.
+A conferência visual em aparelho físico permanece pendente. Relatórios em
+`C:/ProgramData/EndemiasWeb/ativacao-agenda-campo2640-resultado.json` e
+`C:/VSATT-Temporarios/verificacao-agenda-campo2640-producao.json`.
 
 ## Coordenadas de ovitrampas em produção
 
