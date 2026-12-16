@@ -3,6 +3,21 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Boletim de Produção em produção
+
+A versão **2.60.0**, release `ad58a5ce`, foi ativada em 16/12/2026.
+O boletim consulta períodos mensais, bimestrais, trimestrais, quadrimestrais
+ou personalizados. O fluxo de salvamento foi retirado e os dados históricos
+permanecem preservados. [Operação](BOLETIM_PRODUCAO.md)
+
+Os testes focados, o navegador e o ensaio PostgreSQL em tabelas temporárias
+passaram. A suíte completa foi interrompida durante a comparação com a
+versão anterior. A ativação preservou 131 tabelas, confirmou os backups e
+restabeleceu a automação Kobo. A verificação em leitura confirmou consulta,
+PDF e Excel para admin e superadmin. Relatórios em
+`C:/ProgramData/EndemiasWeb/ativacao-boletim-producao2600-resultado.json` e
+`C:/VSATT-Temporarios/verificacao-boletim-producao2600.json`.
+
 ## Reincidência de ovitrampas em produção
 
 A versão **2.59.1**, release `02725745`, foi integrada à master e ativada em
