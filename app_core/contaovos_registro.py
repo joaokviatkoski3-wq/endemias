@@ -4,16 +4,18 @@ Este modulo nunca envia, altera nem exclui dados remotos. Ele consulta o
 endpoint publico ``getmunicipalityovitrapspublic`` (sem chave privada),
 valida tudo antes de gravar e mantem uma tabela de espelho separada de
 ``ovitrampas_armadilhas``: os campos remotos ficam aqui; responsavel,
-telefone e demais complementos locais continuam exclusivos da tabela local
-e nunca sao sobrescritos por este sincronizador.
+telefone e demais complementos locais continuam exclusivos da tabela local.
+A atualização de coordenadas locais é opcional e ocorre na mesma transação.
 """
 
 import json
+import math
 from datetime import datetime
 
 from app_core import contaovos_client
 from app_core import contaovos_integracao
 from app_core import db as db_core
+from app_core import ovitrampas
 
 
 TABLE = "contaovos_registro_ovitrampas"
@@ -138,7 +140,7 @@ def fetch_registro(*, max_pages=DEFAULT_MAX_PAGES, page_fetcher=None):
 
 
 def synchronize(target=None, *, max_pages=DEFAULT_MAX_PAGES, page_fetcher=None,
-                 now=None, connection=None):
+                 now=None, connection=None, atualizar_coordenadas=False, usuario=None):
     """Busca via GET e substitui o espelho local de forma atomica."""
     now = now or datetime.now()
     now_text = now.isoformat(timespec="seconds")
@@ -218,8 +220,14 @@ def synchronize(target=None, *, max_pages=DEFAULT_MAX_PAGES, page_fetcher=None,
             )
             counts["atualizados"] += 1
 
+        if atualizar_coordenadas:
+            summary_coords = _atualizar_coordenadas(conn, fetched["records"], usuario, now_text)
+        else:
+            summary_coords = None
         finished_at = datetime.now().isoformat(timespec="seconds")
         summary = {"paginas": fetched["pages"], "registros": len(fetched["records"]), **counts}
+        if summary_coords is not None:
+            summary["coordenadas"] = summary_coords
         conn.execute(
             f"""UPDATE {contaovos_integracao.EXECUTIONS_TABLE}
                    SET finalizado_em=?, status='concluido', itens_ok=?,
@@ -258,3 +266,50 @@ def synchronize(target=None, *, max_pages=DEFAULT_MAX_PAGES, page_fetcher=None,
     finally:
         if owns_connection:
             conn.close()
+
+
+def _atualizar_coordenadas(conn, records, usuario, now_text):
+    locais = {}
+    remotos = {}
+    for row in conn.execute("SELECT ovitrampa_id, latitude, longitude FROM ovitrampas_armadilhas").fetchall():
+        chave = ovitrampas.chave_comparacao_ovitrampa_id(row["ovitrampa_id"])
+        if chave:
+            locais.setdefault(chave, []).append(row)
+    for record in records:
+        chave = ovitrampas.chave_comparacao_ovitrampa_id(record["ovitrampa_id_remoto"])
+        if chave:
+            remotos.setdefault(chave, []).append(record)
+    resultado = {"atualizadas": 0, "inalteradas": 0, "ambiguas": [], "invalidas": []}
+    for chave, registros in remotos.items():
+        encontrados = locais.get(chave, [])
+        if not encontrados:
+            continue
+        if len(registros) != 1 or len(encontrados) != 1:
+            resultado["ambiguas"].append(chave)
+            continue
+        record, local = registros[0], encontrados[0]
+        lat, lon = record["latitude"], record["longitude"]
+        if (lat is None or lon is None or not math.isfinite(lat) or not math.isfinite(lon)
+                or not -90 < lat < 90 or not -180 < lon < 180 or lat == 0 or lon == 0
+                or record["coordenada_erro"] not in (None, 0)):
+            resultado["invalidas"].append(chave)
+            continue
+        if (local["latitude"], local["longitude"]) == (lat, lon):
+            resultado["inalteradas"] += 1
+            continue
+        # Evita sobrescrever edição concorrente realizada após a leitura.
+        comparador = "IS NOT DISTINCT FROM" if getattr(conn, "backend", "sqlite") == "postgresql" else "IS"
+        alterado = conn.execute(
+            f"""UPDATE ovitrampas_armadilhas SET latitude=?, longitude=?
+                WHERE ovitrampa_id=? AND latitude {comparador} ? AND longitude {comparador} ?""",
+            (lat, lon, local["ovitrampa_id"], local["latitude"], local["longitude"]),
+        )
+        if not alterado.rowcount:
+            resultado.setdefault("concorrentes", []).append(chave)
+            continue
+        contexto = {"motivo": "Sincronização GET Conta Ovos", "usuario": usuario or "sistema", "criado_em": now_text}
+        for campo, novo in (("latitude", lat), ("longitude", lon)):
+            if local[campo] != novo:
+                ovitrampas._registrar_alteracao_armadilha(conn, local["ovitrampa_id"], campo, local[campo], novo, contexto)
+        resultado["atualizadas"] += 1
+    return resultado

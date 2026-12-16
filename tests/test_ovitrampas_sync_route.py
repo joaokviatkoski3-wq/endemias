@@ -19,6 +19,9 @@ class OvitrampasSyncRouteTests(unittest.TestCase):
             .__wrapped__
             .__wrapped__
         )
+        usuario = mock.patch.object(ovitrampas_blueprint, "_usuario_atual", return_value={"id_usuario": 5})
+        usuario.start()
+        self.addCleanup(usuario.stop)
 
     def test_sincroniza_cadastro_e_contagens_somente_por_get(self):
         cadastro = {
@@ -67,7 +70,7 @@ class OvitrampasSyncRouteTests(unittest.TestCase):
         self.assertEqual(343, data["cadastro"]["registros"])
         self.assertEqual(4, data["contagens"]["inseridos"])
         sync_cadastro.assert_called_once_with(
-            mock.ANY, max_pages=100
+            mock.ANY, max_pages=100, atualizar_coordenadas=True, usuario="5"
         )
         sync_contagens.assert_called_once()
         chamada = sync_contagens.call_args.kwargs

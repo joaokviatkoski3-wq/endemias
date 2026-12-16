@@ -310,7 +310,8 @@ def api_sincronizar_conta_ovos():
 
     try:
         resultado["cadastro"] = contaovos_registro.synchronize(
-            _db_path(), max_pages=100
+            _db_path(), max_pages=100, atualizar_coordenadas=True,
+            usuario=str(_usuario_atual()["id_usuario"]),
         )
     except Exception as exc:
         resultado["ok"] = False
