@@ -3,6 +3,18 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Filtros de Esporotricose em produção
+
+A versão **2.61.0**, release `6b0d2f18`, foi ativada em 16/12/2026.
+A lista de doentes permite selecionar várias opções por filtro. Situação inclui
+bloqueios e pendências de ficha de epizootia e SINAN. A exportação CSV segue
+os filtros. Os 94 testes do módulo passaram antes da ativação. A conferência
+visual e os testes de uso ficaram com o usuário.
+
+A ativação confirmou os backups, preservou as 131 tabelas, validou as entradas
+e restabeleceu a automação Kobo. Relatório em
+`C:/ProgramData/EndemiasWeb/ativacao-filtros-esporotricose2610-resultado.json`.
+
 ## Seleção de indicadores em produção
 
 A versão **2.60.1**, release `b404cace`, foi ativada em 16/12/2026.
