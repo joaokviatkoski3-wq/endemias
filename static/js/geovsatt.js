@@ -315,6 +315,74 @@ function iniciarGeoVSATT() {
   const ortoInfo = document.getElementById('geo-ortofoto-info');
   const ortoDownload = document.getElementById('geo-ortofoto-baixar');
   const lerOrtofoto = () => JSON.parse(baseSelect.selectedOptions[0]?.dataset.ortofoto || 'null');
+
+  function camadaOrtofotoOnline(orto, opcoes) {
+    const camada = L.gridLayer({...opcoes, keepBuffer: 4, updateWhenZooming: false});
+    const cache = new Map();
+    const fila = new Map();
+    let agendado = false;
+    let ativos = 0;
+
+    function processar() {
+      agendado = false;
+      while (fila.size && ativos < 3) {
+        const lote = [...fila.entries()].slice(0, 48);
+        for (const [chave] of lote) fila.delete(chave);
+        ativos += 1;
+        const parametros = new URLSearchParams({tiles: lote.map(([chave]) => chave).join(';')});
+        api(`/api/geovsatt/ortofotos/${encodeURIComponent(orto.id)}/${orto.versao}/mosaicos?${parametros}`)
+          .then(dados => {
+            for (const [chave, pedido] of lote) {
+              const imagem = dados.mosaicos[chave];
+              pedido.resolve(imagem ? `data:${dados.tipo};base64,${imagem}` : null);
+            }
+          })
+          .catch(erro => {
+            for (const [chave, pedido] of lote) {
+              cache.delete(chave);
+              pedido.reject(erro);
+            }
+          })
+          .finally(() => {
+            ativos -= 1;
+            if (fila.size) processar();
+          });
+      }
+    }
+
+    camada.createTile = (coordenada, pronto) => {
+      const tile = element('img');
+      tile.alt = '';
+      const chave = `${coordenada.z}/${coordenada.x}/${coordenada.y}`;
+      if (!cache.has(chave)) {
+        const promessa = new Promise((resolve, reject) => fila.set(chave, {resolve, reject}));
+        cache.set(chave, promessa);
+        if (cache.size > 768) cache.delete(cache.keys().next().value);
+        if (!agendado) {
+          agendado = true;
+          setTimeout(processar, 16);
+        }
+      }
+      cache.get(chave).then(src => {
+        if (!src) {
+          tile.style.visibility = 'hidden';
+          pronto(null, tile);
+          return;
+        }
+        tile.onload = () => pronto(null, tile);
+        tile.onerror = () => {
+          tile.style.visibility = 'hidden';
+          pronto(Error('Mosaico indisponível.'), tile);
+        };
+        tile.src = src;
+      }).catch(erro => {
+        tile.style.visibility = 'hidden';
+        pronto(erro, tile);
+      });
+      return tile;
+    };
+    return camada;
+  }
   const coberturaOrtofoto = ({limites: [oeste, sul, leste, norte]}) => L.latLngBounds([sul, oeste], [norte, leste]);
   document.getElementById('geo-ortofoto-enquadrar').addEventListener('click', () => {
     const orto = lerOrtofoto();
@@ -362,7 +430,7 @@ function iniciarGeoVSATT() {
           return tile;
         };
       } else {
-        activeBasemap = L.tileLayer(`/api/geovsatt/ortofotos/${codigo}/${orto.versao}/{z}/{x}/{y}`, opcoes);
+        activeBasemap = camadaOrtofotoOnline(orto, opcoes);
       }
       activeBasemap.on('tileerror', () => {
         if (sequence !== baseSequence) return;

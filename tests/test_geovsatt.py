@@ -388,6 +388,13 @@ class GeoVSATTTests(unittest.TestCase):
         imagem = admin.get(rota1)
         self.assertEqual((imagem.mimetype, imagem.data), ("image/png", png1))
         self.assertEqual(imagem.headers["Cache-Control"], "private, no-store")
+        from base64 import b64decode
+        lote = admin.get(f"{publico}/1/mosaicos", query_string={"tiles": "15/11896/18769;15/11897/18769"})
+        self.assertEqual(lote.status_code, 200)
+        self.assertEqual(b64decode(lote.json["mosaicos"]["15/11896/18769"]), png1)
+        self.assertNotIn("15/11897/18769", lote.json["mosaicos"])
+        self.assertEqual(comum.get(f"{publico}/1/mosaicos?tiles=15/11896/18769").status_code, 404)
+        self.assertEqual(admin.get(f"{publico}/1/mosaicos?tiles=invalid").status_code, 400)
         vazia = admin.get(f"{publico}/1/15/11897/18769")
         with Image.open(io.BytesIO(vazia.data)) as transparente:
             self.assertEqual(transparente.convert("RGBA").getpixel((0, 0))[3], 0)

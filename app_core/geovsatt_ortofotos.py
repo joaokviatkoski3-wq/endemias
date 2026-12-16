@@ -172,6 +172,27 @@ def mosaico(path, versao, z, x, y):
     return row[0], mime
 
 
+def mosaicos(path, versao, coordenadas):
+    """Consulta um lote de mosaicos na mesma conexão SQLite."""
+    info = versao["metadados"]["mbtiles"]
+    mime, assinatura = IMAGENS[info["formato"]]
+    resultado = {}
+    with closing(_abrir(path)) as conn:
+        for z, x, y in coordenadas:
+            if not (info["zoom_min"] <= z <= info["zoom_max"] and 0 <= x < 1 << z and 0 <= y < 1 << z):
+                continue
+            row = conn.execute("""
+                SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?
+                  AND length(tile_data)<=?
+            """, (z, x, (1 << z) - 1 - y, MAX_TILE)).fetchone()
+            if row is None:
+                continue
+            if not isinstance(row[0], bytes) or not row[0].startswith(assinatura):
+                raise catalogo.CatalogoErro("O mosaico armazenado está indisponível.")
+            resultado[f"{z}/{x}/{y}"] = b64encode(row[0]).decode("ascii")
+    return mime, resultado
+
+
 def pacote_offline(path, versao, recorte, limite_bytes):
     """Empacota mosaicos da versão publicada no recorte XYZ escolhido."""
     info = versao["metadados"]["mbtiles"]

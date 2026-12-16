@@ -653,6 +653,33 @@ def mosaico_ortofoto(codigo, versao, z, x, y):
     return _responder_mosaico(camada, z, x, y)
 
 
+@bp.get("/api/geovsatt/ortofotos/<codigo>/<int:versao>/mosaicos")
+@login_required
+def mosaicos_ortofoto(codigo, versao):
+    texto = request.args.get("tiles", "")
+    partes = texto.split(";")
+    if len(partes) > 48 or any(not re.fullmatch(r"\d{1,2}/\d{1,7}/\d{1,7}", parte) for parte in partes):
+        return jsonify({"erro": "Lote de mosaicos inválido."}), 400
+    coordenadas = [tuple(map(int, parte.split("/"))) for parte in partes]
+    if any(z > ortofotos.MAX_ZOOM for z, _, _ in coordenadas):
+        return jsonify({"erro": "Zoom inválido."}), 400
+    try:
+        camada = _obter(codigo)
+    except camadas.CamadaAusente:
+        abort(404)
+    if (camada["origem"] != "ortofoto" or camada["id_versao"] != versao
+            or not geo.pode_ver_camada(bh.db_target(), camada, bh.usuario_atual())):
+        abort(404)
+    camada["metadados"] = json.loads(camada["metadados"])
+    try:
+        tipo, dados = ortofotos.mosaicos(_arquivo_ortofoto(camada), camada, coordenadas)
+    except (camadas.CatalogoErro, OSError, sqlite3.DatabaseError):
+        abort(503)
+    resposta = jsonify({"tipo": tipo, "mosaicos": dados})
+    resposta.headers["Cache-Control"] = "private, no-store"
+    return resposta
+
+
 @bp.route("/api/geovsatt/busca", methods=["GET", "POST"])
 @login_required
 def api_busca():
