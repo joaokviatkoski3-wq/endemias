@@ -126,6 +126,12 @@ class BoletimMensalPostgreSQLCompatTests(unittest.TestCase):
             banco = os.path.join(diretorio, "boletim.db")
             conn = sqlite3.connect(banco)
             conn.execute("CREATE TABLE visitas (id_visita TEXT, tipo TEXT, data TEXT)")
+            conn.execute("CREATE TABLE registro_geografico_imoveis (id_quarteirao INTEGER, tipo TEXT, data_atualizacao TEXT)")
+            conn.executemany("INSERT INTO registro_geografico_imoveis VALUES (?, ?, ?)", [
+                (1, 'R', '2024-02-01'), (1, 'R', '2024-04-30'),
+                (2, 'R', '2024-02-29'), (2, 'R', None),
+                (3, 'R', '2024-05-01'), (4, 'REF', '2024-03-01'),
+            ])
             conn.executemany("INSERT INTO visitas VALUES (?, 'PVE', ?)", [
                 ("antes", "2024-01-31"), ("inicio", "2024-02-01"),
                 ("bissexto", "2024-02-29"), ("fim", "2024-04-30"),
@@ -137,6 +143,8 @@ class BoletimMensalPostgreSQLCompatTests(unittest.TestCase):
             linhas = boletim_core.linhas_automaticas(banco, periodo)
             pve = next(linha for linha in linhas if linha["chave"] == "visitas_pve")
             self.assertEqual(pve["quantidade"], 3)
+            rg = next(linha for linha in linhas if linha["chave"] == "rg_quarteiroes_atualizados")
+            self.assertEqual(rg["quantidade"], 1)
 
     def test_periodo_invalido_e_rejeitado(self):
         app = Flask(__name__)

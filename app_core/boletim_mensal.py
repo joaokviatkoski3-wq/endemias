@@ -283,6 +283,23 @@ def linhas_automaticas(target, ano_mes):
                 170,
             ))
 
+        if _table_exists(conn, "registro_geografico_imoveis"):
+            linhas.append(_linha(
+                "rg_quarteiroes_atualizados",
+                "Quarteirões atualizados no Registro Geográfico (RG)",
+                _scalar(conn, """
+                    SELECT COUNT(*) FROM (
+                        SELECT id_quarteirao
+                          FROM registro_geografico_imoveis
+                         WHERE id_quarteirao IS NOT NULL AND COALESCE(tipo,'') <> 'REF'
+                         GROUP BY id_quarteirao
+                        HAVING COUNT(*) = COUNT(data_atualizacao)
+                           AND MAX(data_atualizacao) BETWEEN ? AND ?
+                    ) rg_atualizados
+                """, (d_ini, d_fim)),
+                "quarteirões", 180,
+            ))
+
         return linhas
     finally:
         conn.close()

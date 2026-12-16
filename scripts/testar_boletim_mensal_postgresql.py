@@ -34,6 +34,7 @@ TEMP_TABLES = (
     "bri_registros",
     "amostras_animais",
     "acoes_setor",
+    "registro_geografico_imoveis",
 )
 ADMIN = {
     "id_usuario": 940001,
