@@ -1,7 +1,25 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 14/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
+
+## Reincidência de ovitrampas em produção
+
+A versão **2.59.1**, release `02725745`, foi integrada à master e ativada em
+16/12/2026. Uma leitura amarela após qualquer leitura positiva no mesmo ciclo
+gera orientação preventiva em **100 m**. A aba mantém a ação mais urgente como
+principal e disponibiliza o mapa de reforço quando há outra ação pendente.
+
+Os 39 testes focados passaram. A ativação conferiu os backups, preservou
+131 tabelas e arquivos operacionais e restabeleceu a automação Kobo.
+A verificação com PostgreSQL em leitura confirmou **38 armadilhas no contador**
+para admin e superadmin. A armadilha **40** abriu o mapa do quarteirão e o
+reforço de 100 m. A **48** abriu o mapa de 100 m. O GeoVSATT manteve a
+prioridade laranja da 40 e a Central de campo consultou 347 ovitrampas.
+
+[Regras e operação](OVITRAMPAS_RISCO.md). Relatórios em
+`C:/ProgramData/EndemiasWeb/ativacao-ovitrampas-reincidencia2591-resultado.json`
+e `C:/VSATT-Temporarios/verificacao-ovitrampas-reincidencia2591.json`.
 
 ## Ficha de epizootia em produção
 
