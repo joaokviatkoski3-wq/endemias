@@ -190,6 +190,14 @@ ambíguos, coordenadas inválidas e edições concorrentes aparecem como pendên
 O comando de sincronização do espelho mantém seu comportamento anterior.
 Esta funcionalidade está em desenvolvimento e ainda depende de homologação.
 
+Em 16/12/2026, o ensaio com PostgreSQL 18 em servidor temporário e banco
+`endemias_teste` validou a atualização de coordenadas vazias, o histórico e
+a repetição sem nova alteração. Com dados fictícios, os testes verificaram
+que o GeoVSATT e o pacote da Central retornam a posição atualizada. Um ensaio
+no Chrome verificou a substituição e leitura offline do pacote no IndexedDB,
+com servidor e service worker simulados. A exibição visual e o uso offline
+em aparelho de campo continuam pendentes de homologação.
+
 ## Integracao visivel em Ovitrampas
 
 A pagina `/ovitrampas` mostra os dados operacionais de interesse: Leituras e

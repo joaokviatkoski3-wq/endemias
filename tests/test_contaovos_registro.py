@@ -6,7 +6,7 @@ from unittest import mock
 from app_core import contaovos_client
 from app_core import contaovos_registro
 from app_core import db as db_core
-from app_core import ovitrampas
+from app_core import ovitrampas, geovsatt, mapa_ovitrampas_campo
 from scripts import sincronizar_registro_ovitrampas_contaovos as cli_registro
 from scripts import testar_registro_ovitrampas_postgresql
 
@@ -65,6 +65,14 @@ class ContaOvosRegistroTests(unittest.TestCase):
             self.assertEqual(2, conn.execute("SELECT COUNT(*) FROM ovitrampas_armadilhas_historico").fetchone()[0])
         finally:
             conn.close()
+        vazia = {"type": "FeatureCollection", "features": []}
+        with mock.patch.object(mapa_ovitrampas_campo, "_ruas", return_value=vazia), \
+             mock.patch.object(geovsatt, "quarteiroes", return_value=vazia):
+            mapa_geo = geovsatt.ovitrampas(self.db_path)
+            pacote_campo = mapa_ovitrampas_campo.pacote(self.db_path, self.temp.name, {"id_usuario": 5})
+        for mapa in (mapa_geo, pacote_campo["ovitrampas"]):
+            ponto = next(f for f in mapa["features"] if f["properties"]["ovitrampa_id"] == "97")
+            self.assertEqual([-49.29, -25.31], ponto["geometry"]["coordinates"])
         repeticao = contaovos_registro.synchronize(self.db_path, page_fetcher=self._fetcher(rows), atualizar_coordenadas=True)
         self.assertEqual(0, repeticao["coordenadas"]["atualizadas"])
 
