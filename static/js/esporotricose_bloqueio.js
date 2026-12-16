@@ -132,7 +132,9 @@
         const dx = fim.x - inicio.x, dy = fim.y - inicio.y;
         if (Math.hypot(dx, dy) < largura * .92) continue;
         const inverter = Math.abs(dx) >= Math.abs(dy) ? dx < 0 : dy > 0;
-        trilha.setAttribute('href', '#' + (inverter ? reverso.id : eixo.id));
+        const referencia = '#' + (inverter ? reverso.id : eixo.id);
+        trilha.setAttribute('href', referencia);
+        trilha.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', referencia);
         trilha.setAttribute('startOffset', inverter ? comprimento - meio : meio);
         if (verifica(texto)) {
           (inverter ? eixo : reverso).remove();
