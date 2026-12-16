@@ -3,6 +3,18 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Rótulos de quarteirão de ovitrampas em produção
+
+A versão **2.61.2**, release `38a05041`, foi ativada em 16/12/2026.
+O mapa de quarteirão mantém a imagem de satélite e usa os eixos de
+logradouros para posicionar as etiquetas, com as linhas invisíveis.
+Os 12 testes de Riscos e Alertas passaram. A conferência visual das
+etiquetas permanece pendente.
+
+A ativação validou os backups, preservou 131 tabelas e os arquivos
+operacionais e restabeleceu a automação Kobo. Relatório em
+`C:/ProgramData/EndemiasWeb/ativacao-rotulos-ovitrampas2612-resultado.json`.
+
 ## Busca CNEFE em produção
 
 A versão **2.61.1**, release `a4adb30d`, foi ativada em 16/12/2026.
