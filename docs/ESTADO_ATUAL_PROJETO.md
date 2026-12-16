@@ -3,6 +3,18 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Carregamento de ortofotos em produção
+
+A versão **2.61.3**, release `cc9e6613`, foi ativada em 16/12/2026.
+O GeoVSATT solicita mosaicos de ortofoto em lotes autenticados e mantém
+um cache limitado no navegador durante a navegação. A camada usa um buffer
+maior e atualiza os mosaicos após a animação de zoom.
+
+O teste de leitura em lote e permissões passou. A ativação validou os backups,
+preservou os dados e restabeleceu a automação Kobo. A fluidez visual na
+conexão do usuário ainda requer conferência. Relatório em
+`C:/ProgramData/EndemiasWeb/ativacao-ortofoto-zoom2613-resultado.json`.
+
 ## Ortofoto AMEP 2023 publicada
 
 O catálogo do GeoVSATT recebeu a camada `ortofoto-amep-2023`, versão 13,
