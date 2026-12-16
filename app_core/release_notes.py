@@ -7,6 +7,11 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.61.0": {
+        "areas": ("ambiental",),
+        "titulo": "Filtros da lista de Esporotricose",
+        "mudancas": ["Selecione mais de uma opção nos filtros de doentes e encontre pendências de ficha e SINAN pela situação."],
+    },
     "2.60.0": {
         "areas": ("endemias", "ambiental"),
         "titulo": "Boletim de Produção por período",
