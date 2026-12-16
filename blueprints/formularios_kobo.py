@@ -124,6 +124,43 @@ def campo_offline():
     return response
 
 
+@bp.get('/formularios/campo-offline/agenda')
+def agenda_campo_page():
+    usuario = user()
+    if not mapa_ovitrampas_campo.permitido(usuario):
+        return render_template('403.html'), 403
+    response = current_app.make_response(render_template(
+        'agenda_campo.html', central_campo=True,
+        avisos_campo=mostrar_avisos_campo(usuario), avisos_push_campo=campo_push.modo(usuario),
+        ajuda_campo=ajuda.orientacoes_campo(),
+    ))
+    response.headers['X-Endemias-Campo-Offline'] = '1'
+    return response
+
+
+@bp.get('/api/formularios/campo/agenda')
+def agenda_campo_dados():
+    usuario = user()
+    if not mapa_ovitrampas_campo.permitido(usuario):
+        return jsonify({'erro': 'Agenda indisponível para esta conta.'}), 403
+    from datetime import date
+    from app_core import ovitrampas
+    try:
+        ano = int(request.args.get('ano', date.today().year))
+        if not 1900 <= ano <= 2100:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jsonify({'erro': 'Informe um ano entre 1900 e 2100.'}), 400
+    dados = ovitrampas.calendario_dados(bh.db_target(), ano)
+    campos = ('data', 'movimento', 'movimento_label', 'grupo_nome', 'grupo_localidades',
+              'grupo_cor', 'agentes_nomes', 'ciclo', 'observacoes')
+    resposta = jsonify({'usuario': usuario['id_usuario'], 'ano': ano,
+                        'eventos': [{campo: evento.get(campo) for campo in campos}
+                                    for evento in dados['eventos']]})
+    resposta.headers['Cache-Control'] = 'private, no-store'
+    return resposta
+
+
 @bp.get('/formularios/campo-offline/minhas-visitas')
 def minhas_visitas_page():
     usuario = user()

@@ -3,6 +3,12 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Agenda da Central de campo
+
+A versão 2.64.0 prepara o card Agenda com o calendário de ovitrampas e os
+feriados cadastrados nesse calendário. A preparação offline reúne o ano atual,
+o anterior e o seguinte. A ativação e a conferência em aparelho estão pendentes.
+
 ## Ortofoto offline na Central de campo
 
 A versão **2.63.0**, release `8c2e9bc7`, foi ativada em 16/12/2026.

@@ -307,3 +307,19 @@ summary.campo-visita-resumo { cursor: pointer; border-radius: 14px; }
 }
 body.ambiente-teste-ativo .campo-mapa-tela { inset-block-start:52px; }
 #epi-card[aria-disabled=true] {cursor:default;opacity:.72}
+
+.campo-agenda { gap: 18px; }
+.campo-agenda-navegacao { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.campo-agenda-navegacao h2 { flex: 1; min-width: 150px; margin: 0; text-align: center; text-transform: capitalize; font-size: 1.2rem; }
+.campo-agenda-navegacao .btn { min-height: 44px; }
+.campo-agenda-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.campo-agenda-semana { text-align: center; color: var(--text2); font-size: .85rem; font-weight: 600; }
+.campo-agenda-dia, .campo-agenda-vazio { min-height: 48px; display: grid; place-content: center; text-align: center; border-radius: 10px; }
+.campo-agenda-dia { background: var(--surface2); color: var(--text); text-decoration: none; }
+.campo-agenda-dia.tem-evento { background: #dcecff; color: #123c70; font-weight: 700; }
+.campo-agenda-marca { font-size: 1.1rem; line-height: .45; }
+.campo-agenda-lista { display: grid; gap: 16px; }
+.campo-agenda-eventos-dia h3 { margin: 0 0 8px; font-size: 1rem; }
+.campo-agenda-evento { padding: 14px 16px; border: 1px solid var(--border); border-left: 4px solid #286aab; border-radius: 10px; background: var(--surface); }
+.campo-agenda-evento + .campo-agenda-evento { margin-top: 8px; }
+.campo-agenda-evento p { margin: 5px 0 0; line-height: 1.4; }

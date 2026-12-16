@@ -109,7 +109,7 @@
         }
         const pacotes=tx.objectStore('pacotes');
         const anterior=pacotes.get(usuario);
-        anterior.onsuccess=()=>pacotes.put({...data,validade,base_openfreemap:data.base_openfreemap ?? anterior.result?.base_openfreemap});
+        anterior.onsuccess=()=>pacotes.put({...data,validade,base_openfreemap:data.base_openfreemap ?? anterior.result?.base_openfreemap,agenda:data.agenda ?? anterior.result?.agenda});
       }catch(e){
         tx.abort();
         reject(e);
@@ -239,6 +239,18 @@
       if(rg.usuario!==usuario || !Array.isArray(rg.blocos)
           || rg.blocos.some(bloco=>!Array.isArray(rg.linhas?.[bloco.id]))){
         throw Error('A cópia do Registro Geográfico veio incompleta. Tente preparar novamente.');
+      }
+    }
+    if(data.mapa_ovitrampas_disponivel){
+      try{
+        const ano=new Date().getFullYear();
+        const anos=[ano-1,ano,ano+1];
+        const agendas=await Promise.all(anos.map(item=>json('/api/formularios/campo/agenda?ano='+item)));
+        if(agendas.some((item,i)=>item.usuario!==usuario || item.ano!==anos[i] || !Array.isArray(item.eventos)))
+          throw Error('Agenda incompleta.');
+        data.agenda=agendas;
+      }catch{
+        data.aviso_agenda='A agenda offline não foi atualizada. Prepare novamente com internet.';
       }
     }
     if(data.mapa_ovitrampas_disponivel){
@@ -478,6 +490,7 @@
     notice.textContent='Pronto para uso offline até '+new Date(current.validade).toLocaleString('pt-BR')
       +(versao?' · versão '+versao:'')+'.'
       +(current.aviso_openfreemap?' '+current.aviso_openfreemap:'')
+      +(current.aviso_agenda?' '+current.aviso_agenda:'')
       +(current.aviso_ortofoto?' '+current.aviso_ortofoto:'')
       +(current.mapa_ovitrampas_disponivel && !current.ortofoto && !current.aviso_ortofoto
         ?' Prepare novamente para baixar a ortofoto offline.':'');

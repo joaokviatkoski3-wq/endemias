@@ -368,6 +368,34 @@ class ApiFormularioTests(unittest.TestCase):
              mock.patch('app_core.geovsatt.pode_ver_camada', return_value=False):
             self.assertEqual(self.client.get(url).status_code, 404)
 
+    def test_agenda_campo_inclui_atividades_e_feriados_e_respeita_acesso(self):
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        url = '/api/formularios/campo/agenda'
+        dados = {'eventos': [
+            {'data': '2026-12-10', 'movimento': 'troca', 'movimento_label': 'Troca',
+             'grupo_nome': 'Grupo fictício', 'grupo_localidades': 'Localidade fictícia',
+             'agentes_nomes': 'Agente fictício', 'ciclo': '14', 'observacoes': 'Ensaio'},
+            {'data': '2026-12-25', 'movimento': 'feriado', 'movimento_label': 'Feriado',
+             'grupo_nome': 'Natal'},
+        ]}
+        with mock.patch('app_core.ovitrampas.calendario_dados', return_value=dados) as consulta:
+            resposta = self.client.get(url, query_string={'ano': 2026})
+            self.assertEqual(resposta.status_code, 200)
+            self.assertEqual(resposta.json['usuario'], 5)
+            self.assertEqual([item['movimento'] for item in resposta.json['eventos']], ['troca', 'feriado'])
+            self.assertEqual(resposta.json['eventos'][0]['observacoes'], 'Ensaio')
+            self.assertEqual(consulta.call_args.args[1], 2026)
+            self.assertIn('no-store', resposta.headers['Cache-Control'])
+            self.assertEqual(self.client.get(url, query_string={'ano': 'abc'}).status_code, 400)
+            self.assertEqual(self.f.client('ambiental', 1).get(url).status_code, 403)
+            self.assertEqual(self.f.client('endemias', 2).get(url).status_code, 403)
+            self.assertEqual(self.f.client('endemias', 1).get(url).status_code, 200)
+        pagina = self.client.get('/formularios/campo-offline/agenda')
+        self.assertEqual(pagina.status_code, 200)
+        self.assertEqual(pagina.headers['X-Endemias-Campo-Offline'], '1')
+        self.assertIn('campo-agenda', pagina.get_data(as_text=True))
+        self.assertIn('/formularios/campo-offline/agenda', self.client.get('/formularios/campo-offline').get_data(as_text=True))
+
     def test_base_offline_campo_exige_permissao_e_valida_recorte(self):
         url = "/api/formularios/campo/mapa-ovitrampas/openfreemap"
         self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
