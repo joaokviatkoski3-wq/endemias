@@ -172,8 +172,8 @@ preservados, como devolvido pela API).
 A tabela guarda somente campos remotos (coordenadas, `ovitrap_id` interno,
 media de ovos, IDs de grupo/bloco/usuario remotos, instante de sincronizacao).
 Responsavel, telefone e demais complementos continuam exclusivos de
-`ovitrampas_armadilhas` e nunca sao gravados nem sobrescritos por este
-sincronizador. A reconciliacao entre ID remoto e ID local usa a mesma chave de
+`ovitrampas_armadilhas` e não são sobrescritos por este sincronizador.
+A reconciliacao entre ID remoto e ID local usa a mesma chave de
 comparacao ja homologada em `ovitrampas.chave_comparacao_ovitrampa_id`.
 
 `scripts/sincronizar_registro_ovitrampas_contaovos.py` continua sendo o comando
@@ -182,6 +182,13 @@ explicita e banco padrao `endemias_teste`. A pagina operacional Ovitrampas
 tambem oferece ao administrador a sincronizacao conjunta dos espelhos, sempre
 por GET e com auditoria local. A migracao `0005` foi aplicada e o ensaio
 PostgreSQL temporario passou sem alterar tabelas publicas.
+
+Na candidata de sincronização de coordenadas, a ação da página também atualiza
+o cadastro local quando o ID possui correspondência única e as coordenadas
+remotas são válidas. As alterações entram no histórico da armadilha. IDs
+ambíguos, coordenadas inválidas e edições concorrentes aparecem como pendências.
+O comando de sincronização do espelho mantém seu comportamento anterior.
+Esta funcionalidade está em desenvolvimento e ainda depende de homologação.
 
 ## Integracao visivel em Ovitrampas
 

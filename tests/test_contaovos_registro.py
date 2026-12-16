@@ -6,6 +6,7 @@ from unittest import mock
 from app_core import contaovos_client
 from app_core import contaovos_registro
 from app_core import db as db_core
+from app_core import ovitrampas
 from scripts import sincronizar_registro_ovitrampas_contaovos as cli_registro
 from scripts import testar_registro_ovitrampas_postgresql
 
@@ -42,6 +43,30 @@ class ContaOvosRegistroTests(unittest.TestCase):
         def fetcher(**params):
             return rows if params["page"] == 1 else []
         return fetcher
+
+    def test_sincroniza_coordenadas_com_historico_e_preserva_pendencias(self):
+        conn = db_core.connect(self.db_path)
+        ovitrampas.ensure_schema(conn)
+        for ident in ("97", "98", "99", "099"):
+            conn.execute("INSERT INTO ovitrampas_armadilhas (ovitrampa_id, latitude, longitude, responsavel, atualizado_em) VALUES (?, ?, ?, ?, ?)",
+                         (ident, -25.1, -49.1, "Pessoa", "2026-01-01"))
+        conn.commit()
+        conn.close()
+        rows = [_remote_row("097"), _remote_row("98", ovitrap_lat=None), _remote_row("99")]
+        resultado = contaovos_registro.synchronize(self.db_path, page_fetcher=self._fetcher(rows),
+                                                   atualizar_coordenadas=True, usuario="teste")
+        self.assertEqual(1, resultado["coordenadas"]["atualizadas"])
+        self.assertEqual(["98"], resultado["coordenadas"]["invalidas"])
+        self.assertEqual(["99"], resultado["coordenadas"]["ambiguas"])
+        conn = db_core.connect(self.db_path)
+        try:
+            row = conn.execute("SELECT latitude, longitude, responsavel FROM ovitrampas_armadilhas WHERE ovitrampa_id='97'").fetchone()
+            self.assertEqual((-25.31, -49.29, "Pessoa"), tuple(row))
+            self.assertEqual(2, conn.execute("SELECT COUNT(*) FROM ovitrampas_armadilhas_historico").fetchone()[0])
+        finally:
+            conn.close()
+        repeticao = contaovos_registro.synchronize(self.db_path, page_fetcher=self._fetcher(rows), atualizar_coordenadas=True)
+        self.assertEqual(0, repeticao["coordenadas"]["atualizadas"])
 
     def test_fetch_registro_pagina_e_deduplica_ate_lista_vazia(self):
         calls = []

@@ -808,7 +808,7 @@ async function sincronizarContaOvos(){
   const button = document.getElementById('ovi-sincronizar-conta-ovos');
   const status = document.getElementById('ovi-sincronizar-conta-ovos-status');
   if (!button || !status) return;
-  if (!confirm('Atualizar os espelhos locais por consultas GET ao Conta Ovos? Nenhum cadastro ou contagem será enviado à API.')) return;
+  if (!confirm('Atualizar os espelhos e as coordenadas locais das armadilhas com dados do Conta Ovos? Nenhum cadastro ou contagem será enviado à API.')) return;
   button.disabled = true;
   status.textContent = 'Sincronizando...';
   try {
@@ -819,7 +819,12 @@ async function sincronizarContaOvos(){
     });
     const cadastro = data.cadastro || {};
     const contagens = data.contagens || {};
-    const resumo = `Cadastro: ${oviFmt.format(cadastro.registros || 0)}; contagens: +${oviFmt.format(contagens.inseridos || 0)}, ${oviFmt.format(contagens.atualizados || 0)} atualizadas`;
+    const coords = cadastro.coordenadas || {};
+    const pendentes = [];
+    if (coords.ambiguas?.length) pendentes.push(`IDs ambíguos: ${coords.ambiguas.join(', ')}`);
+    if (coords.invalidas?.length) pendentes.push(`coordenadas inválidas: ${coords.invalidas.join(', ')}`);
+    if (coords.concorrentes?.length) pendentes.push(`alteradas durante a sincronização: ${coords.concorrentes.join(', ')}`);
+    const resumo = `Cadastro: ${oviFmt.format(cadastro.registros || 0)}; coordenadas atualizadas: ${oviFmt.format(coords.atualizadas || 0)}; ${pendentes.join('; ') || 'sem pendências de coordenadas'}; contagens: +${oviFmt.format(contagens.inseridos || 0)}, ${oviFmt.format(contagens.atualizados || 0)} atualizadas`;
     if (data.ok) {
       status.textContent = `${resumo}.`;
       toast('Espelhos GET atualizados.', 'success');
