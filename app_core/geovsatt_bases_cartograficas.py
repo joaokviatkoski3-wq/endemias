@@ -1,6 +1,7 @@
 """Bases de referência servidas como GeoJSON com índice espacial local."""
 
 from contextlib import closing
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,45 @@ CAMADAS = {
 }
 LIMITE = 2400
 NUMERO_CNEFE = "ltrim(json_extract(geojson, '$.properties.numero'), '0')"
+
+
+@lru_cache(maxsize=2)
+def _indice_logradouros(path, versao):
+    from app_core import registro_geografico as rg
+
+    indice = {}
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
+        for identificador, nome in conn.execute("""
+            SELECT id, json_extract(geojson, '$.properties.logradouro')
+              FROM feicoes
+             WHERE json_extract(geojson, '$.properties.fonte_cartografica') = ?
+        """, (fonte("cnefe-enderecos"),)):
+            if nome:
+                chave = rg._sem_prefixo_logradouro(nome)
+                if chave:
+                    indice.setdefault(chave, []).append(identificador)
+    return indice
+
+
+def buscar_logradouros_cnefe(path, texto, limite=12):
+    from app_core import registro_geografico as rg
+
+    termo = rg._sem_prefixo_logradouro(texto)
+    if not termo:
+        return []
+    indice = _indice_logradouros(path, path.stat().st_mtime_ns)
+    palavras = termo.split()
+    nomes = [nome for nome in indice if all(palavra in nome for palavra in palavras)]
+    nomes.sort(key=lambda nome: (nome != termo, not nome.startswith(termo), nome))
+    identificadores = [identificador for nome in nomes for identificador in indice[nome]][:limite]
+    if not identificadores:
+        return []
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
+        feicoes = {identificador: json.loads(dado) for identificador, dado in conn.execute(
+            f"SELECT id, geojson FROM feicoes WHERE id IN ({','.join('?' for _ in identificadores)})",
+            identificadores,
+        )}
+    return [feicoes[identificador] for identificador in identificadores]
 
 
 def arquivo(base_dir):

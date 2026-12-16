@@ -1538,7 +1538,7 @@ function iniciarGeoVSATT() {
     const cnefe = searchSource.value === 'cnefe';
     searchInput.placeholder = cep ? 'Digite o CEP (00000-000)' :
       postalAddress ? 'Informe a rua em Almirante Tamandaré' :
-          cnefe ? 'Informe rua e número' : 'Rua e número, localidade ou quarteirão';
+          cnefe ? 'Informe o logradouro, com ou sem número' : 'Rua e número, localidade ou quarteirão';
     searchInput.inputMode = cep ? 'numeric' : 'search';
     searchInput.maxLength = cep ? 9 : 180;
     searchSequence += 1;

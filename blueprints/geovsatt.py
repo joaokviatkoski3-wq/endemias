@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
+import re
 import sqlite3
 
 from shapely.geometry import mapping
@@ -720,12 +721,23 @@ def api_enderecos_cnefe():
     payload = request.get_json(silent=True)
     texto = payload.get("q") if isinstance(payload, dict) else None
     if not isinstance(texto, str) or not 3 <= len(texto.strip()) <= 180:
-        return jsonify({"erro": "Informe o logradouro e o número."}), 400
+        return jsonify({"erro": "Informe o logradouro, com ou sem número."}), 400
     base = geo.bases_cartograficas
     path = base.arquivo(_base_dir())
     if not path.is_file():
         return jsonify({"erro": "A base cartográfica ainda não foi instalada."}), 503
     candidatas = sorted(enderecos.candidatos_cartograficos(path, texto), key=lambda item: -item[0])
+    candidatas = [(nota, feicao) for nota, feicao in candidatas
+                  if feicao.get("properties", {}).get("fonte_cartografica") == base.fonte("cnefe-enderecos")]
+    busca_por_rua = False
+    if not candidatas:
+        candidatas = [(1, feature) for feature in base.buscar_logradouros_cnefe(path, texto)]
+        busca_por_rua = bool(candidatas)
+        if not candidatas:
+            rua = re.sub(r"[,\s]+(?:n[º°o.]?\s*)?\d+[a-z]?\s*$", "", texto.strip(), flags=re.IGNORECASE)
+            if rua != texto.strip():
+                candidatas = [(1, feature) for feature in base.buscar_logradouros_cnefe(path, rua)]
+                busca_por_rua = bool(candidatas)
     lotes = geo.pode_ver_camada(target, _obter("pi-lotes"), usuario)
     resultados = []
     for similaridade, feature in candidatas[:12]:
@@ -737,7 +749,8 @@ def api_enderecos_cnefe():
         resultados.append({"tipo": "feicao", "feature": feature, "zoom_max": 19,
                            "titulo": props["endereco"],
                            "subtitulo": base.fonte("cnefe-enderecos") +
-                           (" · variante de logradouro" if similaridade < 1 else "")})
+                           (" · resultado do logradouro" if busca_por_rua else
+                            " · variante de logradouro" if similaridade < 1 else "")})
     return jsonify({"resultados": resultados})
 
 
