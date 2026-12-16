@@ -3,6 +3,13 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Seleção de indicadores em produção
+
+A versão **2.60.1**, release `b404cace`, foi ativada em 16/12/2026.
+O boletim voltou a permitir selecionar indicadores para a prévia e as
+exportações. A ativação confirmou os backups, preservou as 131 tabelas
+e restabeleceu a automação Kobo. A validação de uso ficou com o usuário.
+
 ## Boletim de Produção em produção
 
 A versão **2.60.0**, release `ad58a5ce`, foi ativada em 16/12/2026.
