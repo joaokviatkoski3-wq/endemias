@@ -3,6 +3,20 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Ortofoto AMEP 2023 publicada
+
+O catálogo do GeoVSATT recebeu a camada `ortofoto-amep-2023`, versão 13,
+como mapa-base. Fonte informada pela equipe de fornecimento da imagem
+AMEP, Almirante Tamandaré/PR. O ano 2023 consta no nome do arquivo original.
+O GeoTIFF original tem resolução aproximada de 31 cm/pixel. O MBTiles web
+usa JPEG 85, bandas 3-2-1 e zoom 12–19, com 60.020 mosaicos.
+O acesso foi habilitado para os níveis do GeoVSATT nos setores Endemias
+e Ambiental. A licença de uso permanece sem informação cadastrada.
+
+O backup PostgreSQL foi validado antes da importação. O catálogo confirmou
+a versão publicada e os metadados. Relatório em
+`C:/ProgramData/EndemiasWeb/publicacao-ortofoto-amep-2023.json`.
+
 ## Rótulos de quarteirão de ovitrampas em produção
 
 A versão **2.61.2**, release `38a05041`, foi ativada em 16/12/2026.
