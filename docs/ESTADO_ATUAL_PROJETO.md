@@ -3,6 +3,19 @@
 Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Coordenadas de ovitrampas em produção
+
+A versão **2.63.1**, release `061c5f9d`, foi ativada em 16/12/2026.
+Ao atualizar os espelhos GET, o cadastro local recebe coordenadas válidas
+quando a correspondência é única, com registro no histórico e indicação de
+pendências. GeoVSATT e Central consultam o cadastro atualizado.
+
+Passaram 67 testes focados e o ensaio em PostgreSQL temporário. O ensaio de
+pacote offline usou navegador com servidor e service worker simulados. A
+conferência visual e offline no aparelho permanece pendente. A ativação
+validou os backups, preservou 131 tabelas e restabeleceu a automação Kobo.
+Relatório em `C:/ProgramData/EndemiasWeb/ativacao-coordenadas-ovitrampas2631-resultado.json`.
+
 ## Ortofoto offline na Central de campo
 
 A versão **2.63.0**, release `8c2e9bc7`, foi ativada em 16/12/2026.
