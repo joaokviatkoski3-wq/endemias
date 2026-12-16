@@ -7,6 +7,11 @@ POPUPS_ATIVOS = False
 
 
 RELEASES = {
+    "2.60.0": {
+        "areas": ("endemias", "ambiental"),
+        "titulo": "Boletim de Produção por período",
+        "mudancas": ["Consulte os indicadores por mês, bimestre, trimestre, quadrimestre ou datas personalizadas e use as opções de exportação."],
+    },
     "2.59.0": {
         "areas": ("ambiental",),
         "titulo": "Ficha de epizootia no cadastro de animais doentes",

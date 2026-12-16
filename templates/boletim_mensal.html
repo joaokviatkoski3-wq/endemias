@@ -4,7 +4,8 @@
 
 {% block extra_css %}
 <style>
-.bm-toolbar{display:grid;grid-template-columns:minmax(180px,220px) 1fr;gap:12px;align-items:end;margin-bottom:14px}
+.bm-toolbar [hidden]{display:none!important}
+.bm-toolbar{display:grid;grid-template-columns:1fr;gap:12px;align-items:end;margin-bottom:14px}
 .bm-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .bm-shell{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
 .bm-panel{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
@@ -202,6 +203,7 @@ function baixarXlsx() { if (bmDados) window.location = `/api/boletim-mensal/expo
 function abrirPdf() { if (bmDados) window.open(`/boletim-mensal/pdf?${parametrosPeriodo()}`, '_blank'); }
 
 function baixarImagem() {
+  if (!bmDados) return;
   const linhas = bmDados.linhas.filter(i => i.ativo);
   const w = 900;
   const lineHeights = linhas.map(i => Math.max(42, Math.ceil(String(i.indicador).length / 58) * 22 + 16));
