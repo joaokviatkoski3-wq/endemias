@@ -102,10 +102,16 @@ def mapa(target, base_dir, centro, raio_metros=RAIO_METROS, *, malha=None, quart
         if str(localidade).isdecimal():
             localidade = ""
         atingido = geometria.intersection(raio).area > 0 if quarteirao is None else feature is quarteirao
+        ponto_rotulo = None
         if atingido:
+            area_rotulo = geometria.intersection(raio)
+            if not area_rotulo.is_empty:
+                ponto = area_rotulo.representative_point()
+                ponto_rotulo = [ponto.y, ponto.x]
             atingidos.append({"codigo": str(codigo), "localidade": str(localidade),
                               "parcial": not raio.covers(geometria)})
-        camada["features"].append({"type": "Feature", "properties": {"codigo": codigo, "atingido": atingido},
+        camada["features"].append({"type": "Feature", "properties": {"codigo": codigo, "atingido": atingido,
+                                                                       "ponto_rotulo": ponto_rotulo},
                                    "geometry": mapping(geometria.intersection(janela))})
     return {"rotulos_ruas": _rotulos_ruas(base_dir, janela, raio), "centro": list(centro), "raio_metros": raio_metros,
             "circulo": mapping(raio), "quarteiroes": camada,

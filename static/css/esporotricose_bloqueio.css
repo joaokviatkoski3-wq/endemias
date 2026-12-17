@@ -45,6 +45,17 @@ dd { margin: .5mm 0 0; font-size: .87rem; font-weight: 600; overflow-wrap: anywh
 .nomes-ruas path { fill: none; stroke: none; }
 .nomes-ruas text { font: 600 10px system-ui; fill: #fff; stroke: #182e26; stroke-width: 2.5px; stroke-linejoin: round; paint-order: stroke; }
 .sem-satelite .nomes-ruas text { fill: #18342b; stroke: #fff; }
+.mapa-risco-ovitrampas .conteudo { display: flex; flex-direction: column; gap: 2mm; }
+.mapa-risco-ovitrampas .informacoes { order: -1; width: 100%; }
+.mapa-risco-ovitrampas .caso { display: flex; flex-wrap: wrap; column-gap: 5mm; row-gap: 1mm; margin: 0; }
+.mapa-risco-ovitrampas .caso div { display: flex; gap: 1mm; align-items: baseline; }
+.mapa-risco-ovitrampas .caso dt, .mapa-risco-ovitrampas .caso dd { font-size: .75rem; margin: 0; }
+.mapa-risco-ovitrampas .caso dt::after { content: ':'; }
+.mapa-risco-ovitrampas .legenda { display: flex; flex-wrap: wrap; gap: 3mm; margin: 1mm 0 0; }
+.mapa-risco-ovitrampas .fonte { display: none; }
+.mapa-risco-ovitrampas #mapa-bloqueio { aspect-ratio: 1.6; }
+@page mapa-risco { size: A4 landscape; margin: 5mm; }
+.mapa-risco-ovitrampas .folha { page: mapa-risco; }
 @media screen and (max-width: 700px) {
   .folha { padding: 4mm; }
   .cabecalho { grid-template-columns: 12mm 1fr; text-align: left; }
@@ -55,6 +66,9 @@ dd { margin: .5mm 0 0; font-size: .87rem; font-weight: 600; overflow-wrap: anywh
 .preparando-impressao .cabecalho { grid-template-columns: 16mm 1fr 16mm; text-align: center; }
 .preparando-impressao .conteudo { grid-template-columns: minmax(0, 1fr) 66mm; }
 .preparando-impressao #mapa-bloqueio { height: 170mm; aspect-ratio: auto; }
+.preparando-impressao .mapa-risco-ovitrampas .folha { width: 287mm; height: 200mm; display: flex; flex-direction: column; }
+.preparando-impressao .mapa-risco-ovitrampas .conteudo { flex: 1; min-height: 0; }
+.preparando-impressao .mapa-risco-ovitrampas #mapa-bloqueio { flex: 1; min-height: 0; height: auto; }
 @page { size: A4 landscape; margin: 9mm; }
 @media print {
   :root, body { background: #fff; }
@@ -66,5 +80,14 @@ dd { margin: .5mm 0 0; font-size: .87rem; font-weight: 600; overflow-wrap: anywh
   #mapa-bloqueio { height: 170mm; aspect-ratio: auto; break-inside: avoid; }
   .atingidos { break-inside: avoid; }
   .continuacao-bloqueio { break-before: page; }
+  .mapa-risco-ovitrampas .folha { width: 287mm; height: 200mm; display: flex; flex-direction: column; }
+  .mapa-risco-ovitrampas .cabecalho { grid-template-columns: 9mm 1fr 9mm; gap: 2mm; }
+  .mapa-risco-ovitrampas .cabecalho img { max-height: 9mm; }
+  .mapa-risco-ovitrampas .cabecalho p { font-size: 8pt; margin: 0; }
+  .mapa-risco-ovitrampas .cabecalho h1 { font-size: 11pt; margin: 0; }
+  .mapa-risco-ovitrampas .conteudo { margin-top: 1mm; gap: 1mm; flex: 1; min-height: 0; }
+  .mapa-risco-ovitrampas .caso dt, .mapa-risco-ovitrampas .caso dd,
+  .mapa-risco-ovitrampas .legenda, .mapa-risco-ovitrampas .estado { font-size: 7pt; }
+  .mapa-risco-ovitrampas #mapa-bloqueio { flex: 1; min-height: 0; height: auto; }
   .leaflet-control-attribution { font-size: 6pt !important; }
 }

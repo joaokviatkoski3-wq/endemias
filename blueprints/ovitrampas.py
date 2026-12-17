@@ -179,12 +179,13 @@ def page_risco_mapa(id_item):
     malha = geo.malha_bloqueios(target, base, usuario)
     mapa = bloqueios.folha_risco_ovitrampa(target, base, acao, malha)
     if mapa:
-        mapa["exibir_todos_logradouros"] = True
+        mapa["priorizar_quarteiroes"] = True
     cruzamento = _suspeitas_no_bloqueio(target, base, usuario, mapa, malha) if mapa and acao["raio"] == 300 else None
     titulo = ("Prévia de bloqueio de ovitrampa" if acao["data"] < risco.FIM_PREVIA_2026
               else "Mapa de bloqueio de ovitrampa")
     return render_template(
         "esporotricose_mapa_bloqueio.html", mapa=mapa, animal=None, raio_fixo=True, cruzamento=cruzamento,
+        layout_risco=True,
         armadilha=acao["ovitrampa_id"], voltar=url_for("ovitrampas.page", aba="risco"),
         titulo=titulo, setor_titulo="Vigilância de Endemias",
         mensagem_sem_mapa="Confira o quarteirão e as coordenadas no cadastro da armadilha.",

@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from flask import Flask
-from shapely.geometry import box, mapping
+from shapely.geometry import Point, box, mapping, shape
 
 from app_core import db, geovsatt_bloqueios, ovitrampas_laboratorio, ovitrampas_risco
 from blueprints import ovitrampas
@@ -148,9 +148,15 @@ class OvitrampasRiscoTests(unittest.TestCase):
                       patch.object(ovitrampas, "render_template", return_value="Mapa") as renderizar):
                     self.assertEqual(client.get(acao["mapa"]).status_code, 200)
                     mapa = renderizar.call_args.kwargs["mapa"]
-                    self.assertTrue(mapa["exibir_todos_logradouros"])
+                    self.assertTrue(mapa["priorizar_quarteiroes"])
                     self.assertEqual(mapa.get("somente_quarteirao", False), raio == 0)
                     self.assertEqual(mapa["raio_metros"], raio)
+                    for feature in mapa["quarteiroes"]["features"]:
+                        if feature["properties"]["atingido"]:
+                            lat, lon = feature["properties"]["ponto_rotulo"]
+                            ponto = Point(lon, lat)
+                            self.assertTrue(shape(mapa["circulo"]).covers(ponto))
+                            self.assertTrue(shape(feature["geometry"]).covers(ponto))
 
     def test_corte_historico_e_correcao_de_acao_executada(self):
         self.dia = date(2026, 12, 1)

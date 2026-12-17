@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.min.css">
 <link rel="stylesheet" href="/static/css/esporotricose_bloqueio.css?v={{ APP_VERSION }}">
 </head>
-<body>
+<body{% if layout_risco %} class="mapa-risco-ovitrampas"{% endif %}>
 <nav class="acoes" aria-label="Ações do mapa">
   {% if animal %}
   <a href="{{ url_for('esporotricose.page_doente_detalhe', id_animal=animal.id_animal_doente) }}">Abrir cadastro</a>
@@ -69,7 +69,7 @@
   {% if cruzamento %}
   <p><strong>{{ cruzamento.total }}</strong> notificações suspeitas ou em investigação no raio, de {{ cruzamento.inicio[8:10] }}/{{ cruzamento.inicio[5:7] }}/{{ cruzamento.inicio[:4] }} a {{ cruzamento.fim[8:10] }}/{{ cruzamento.fim[5:7] }}/{{ cruzamento.fim[:4] }}. Os pontos roxos representam essas notificações.</p>
   {% endif %}
-  <section class="atingidos">
+  {% if not layout_risco or not mapa.camada_disponivel %}<section class="atingidos">
     <h2>Quarteirões atingidos</h2>
     {% if not mapa.camada_disponivel %}
       <p>A camada de quarteirões está indisponível.</p>
@@ -79,7 +79,7 @@
     {% else %}
       <p>O raio não cruza nenhum quarteirão cadastrado na camada ativa.</p>
     {% endif %}
-  </section>
+  </section>{% endif %}
   <p class="fonte">Ruas e quarteirões da base cartográfica local.</p>
     </aside>
   </div>

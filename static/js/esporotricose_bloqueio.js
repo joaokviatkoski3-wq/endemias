@@ -42,7 +42,8 @@
       if (!f.properties.codigo || !f.properties.atingido || !layer.getBounds().isValid()) return;
       const texto = document.createElement('span');
       texto.textContent = f.properties.codigo;
-      const p = layer.getBounds().getCenter();
+      const p = dados.priorizar_quarteiroes && f.properties.ponto_rotulo
+        ? f.properties.ponto_rotulo : layer.getBounds().getCenter();
       L.tooltip({ permanent: true, direction: 'center', className: 'quadra-label' })
         .setLatLng(p).setContent(texto).addTo(mapa);
     },
@@ -153,6 +154,13 @@
     const borda = container.getBoundingClientRect();
     const ocupados = [...container.querySelectorAll('.norte, .leaflet-control')]
       .map(label => label.getBoundingClientRect()).filter(r => r.width && r.height);
+    if (dados.priorizar_quarteiroes) {
+      for (const etiqueta of container.querySelectorAll('.quadra-label')) {
+        etiqueta.style.visibility = 'visible';
+        const limite = etiqueta.getBoundingClientRect();
+        if (limite.width && limite.height) ocupados.push(limite);
+      }
+    }
     const verifica = etiqueta => {
       const r = etiqueta.getBoundingClientRect();
       if (!r.width || r.left < borda.left + 5 || r.right > borda.right - 5 || r.top < borda.top + 5 ||
@@ -173,49 +181,13 @@
       // Dentro do raio, tente primeiro as ruas com menos espaço para mover o nome.
       const margem = Math.max(0, ...trechos.map(trecho => trecho.comprimento)) - formatos.at(-1).largura - 4;
       return {...rua, trechos, formatos, margem};
-    }).filter(rua => rua.trechos.length && (dados.exibir_todos_logradouros || rua.margem >= 0))
+    }).filter(rua => rua.trechos.length && rua.margem >= 0)
       .sort((a, b) => b.no_raio - a.no_raio || a.margem - b.margem);
-    const semRotulo = [];
     for (const [i, rua] of ruas.entries()) {
-      const posicionada = rua.formatos.some(({nome, tamanho, largura}) => rua.trechos.some((trecho, j) =>
+      rua.formatos.some(({nome, tamanho, largura}) => rua.trechos.some((trecho, j) =>
         posicionarNaLinha(trecho, 'eixo-rua-' + i + '-' + j, nome, tamanho, largura, verifica)));
-      if (!posicionada && dados.exibir_todos_logradouros) semRotulo.push(rua);
     }
-    for (const rua of semRotulo) {
-      // Em trechos curtos ou congestionados, ancora o nome no centro do maior segmento.
-      const segmentos = rua.trechos.flatMap(t => t.pontos.slice(1).map((fim, i) => ({inicio: t.pontos[i], fim})))
-        .sort((a, b) => b.inicio.distanceTo(b.fim) - a.inicio.distanceTo(a.fim));
-      const segmento = segmentos[0];
-      if (!segmento) continue;
-      let angulo = Math.atan2(segmento.fim.y - segmento.inicio.y, segmento.fim.x - segmento.inicio.x) * 180 / Math.PI;
-      if (angulo > 90 || angulo < -90) angulo += 180;
-      const texto = svg('text', {'text-anchor': 'middle', 'dominant-baseline': 'central'});
-      texto.style.fontSize = '9px';
-      texto.textContent = abreviarVia(rua.nome);
-      rotulos.append(texto);
-      let melhor;
-      for (const proporcao of [.5, .25, .75, 0, 1]) {
-        const ponto = segmento.inicio.multiplyBy(1 - proporcao).add(segmento.fim.multiplyBy(proporcao));
-        texto.setAttribute('x', ponto.x);
-        texto.setAttribute('y', ponto.y);
-        texto.setAttribute('transform', `rotate(${angulo} ${ponto.x} ${ponto.y})`);
-        const r = texto.getBoundingClientRect();
-        const dx = Math.max(0, borda.left + 3 - r.left) - Math.max(0, r.right - borda.right + 3);
-        const dy = Math.max(0, borda.top + 3 - r.top) - Math.max(0, r.bottom - borda.bottom + 3);
-        const deslocado = {left: r.left + dx, right: r.right + dx, top: r.top + dy, bottom: r.bottom + dy};
-        const sobreposicao = ocupados.reduce((soma, outro) => soma +
-          Math.max(0, Math.min(deslocado.right, outro.right) - Math.max(deslocado.left, outro.left)) *
-          Math.max(0, Math.min(deslocado.bottom, outro.bottom) - Math.max(deslocado.top, outro.top)), 0);
-        if (!melhor || sobreposicao < melhor.sobreposicao) {
-          melhor = {ponto, dx, dy, sobreposicao, deslocado};
-        }
-        if (!sobreposicao) break;
-      }
-      texto.setAttribute('x', melhor.ponto.x);
-      texto.setAttribute('y', melhor.ponto.y);
-      texto.setAttribute('transform', `translate(${melhor.dx} ${melhor.dy}) rotate(${angulo} ${melhor.ponto.x} ${melhor.ponto.y})`);
-      ocupados.push(melhor.deslocado);
-    }
+    if (dados.priorizar_quarteiroes) return;
     for (const etiqueta of container.querySelectorAll('.quadra-label')) {
       etiqueta.style.visibility = 'visible';
       const r = etiqueta.getBoundingClientRect();
@@ -232,7 +204,7 @@
     }
     tamanhoAnterior = tamanho;
     mapa.invalidateSize({animate: false});
-    mapa.fitBounds(raio.getBounds().pad(.095), {animate: false});
+    mapa.fitBounds(raio.getBounds().pad(dados.priorizar_quarteiroes ? .025 : .095), {animate: false});
     quarteiroes.bringToBack();
     mostrarRotulosLegiveis();
     organizarQuadro();
