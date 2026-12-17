@@ -148,6 +148,7 @@ class OvitrampasRiscoTests(unittest.TestCase):
                       patch.object(ovitrampas, "render_template", return_value="Mapa") as renderizar):
                     self.assertEqual(client.get(acao["mapa"]).status_code, 200)
                     mapa = renderizar.call_args.kwargs["mapa"]
+                    self.assertTrue(mapa["exibir_todos_logradouros"])
                     self.assertEqual(mapa.get("somente_quarteirao", False), raio == 0)
                     self.assertEqual(mapa["raio_metros"], raio)
 

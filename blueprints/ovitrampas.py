@@ -178,6 +178,8 @@ def page_risco_mapa(id_item):
     base = current_app.config["BASE_DIR"]
     malha = geo.malha_bloqueios(target, base, usuario)
     mapa = bloqueios.folha_risco_ovitrampa(target, base, acao, malha)
+    if mapa:
+        mapa["exibir_todos_logradouros"] = True
     cruzamento = _suspeitas_no_bloqueio(target, base, usuario, mapa, malha) if mapa and acao["raio"] == 300 else None
     titulo = ("Prévia de bloqueio de ovitrampa" if acao["data"] < risco.FIM_PREVIA_2026
               else "Mapa de bloqueio de ovitrampa")

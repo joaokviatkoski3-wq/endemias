@@ -33,6 +33,10 @@ casa a casa no quarteirão continua como ação principal depois de uma sequênc
 de 40 e 2 ovos no mesmo ciclo.
 O mapa usa o cadastro territorial da armadilha e a malha ativa do GeoVSATT.
 Em **Abrir mapa**, confira se a área abre antes de encaminhar a ação à equipe.
+O ajuste de etiquetas em preparação também apresenta nomes de logradouros
+quando o trecho visível é curto ou há pouco espaço. A base local precisa conter
+o nome e a geometria do logradouro. Em áreas muito densas, etiquetas podem
+ficar sobrepostas e exigem conferência na prévia de impressão.
 No roxo, a camada cruza casos georreferenciados em investigação dentro de
 300 m, com os mesmos acessos de Pacientes de dengue. O período inicial cobre
 30 dias, ajustáveis na folha. A indicação de tratamento depende de validação
