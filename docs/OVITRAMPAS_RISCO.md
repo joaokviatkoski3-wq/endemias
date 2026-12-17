@@ -33,7 +33,7 @@ casa a casa no quarteirão continua como ação principal depois de uma sequênc
 de 40 e 2 ovos no mesmo ciclo.
 O mapa usa o cadastro territorial da armadilha e a malha ativa do GeoVSATT.
 Em **Abrir mapa**, confira se a área abre antes de encaminhar a ação à equipe.
-O ajuste de etiquetas em preparação também apresenta nomes de logradouros
+Desde a versão 2.64.4, o mapa também apresenta nomes de logradouros
 quando o trecho visível é curto ou há pouco espaço. A base local precisa conter
 o nome e a geometria do logradouro. Em áreas muito densas, etiquetas podem
 ficar sobrepostas e exigem conferência na prévia de impressão.
