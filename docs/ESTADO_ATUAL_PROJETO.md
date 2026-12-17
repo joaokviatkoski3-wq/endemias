@@ -3,6 +3,17 @@
 Atualizado em 17/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Ordenação em Risco e alertas de ovitrampas
+
+A versão **2.64.3**, release `075513dd`, foi ativada em 17/12/2026.
+A lista pode ordenar as ações da maior para a menor prioridade ou no sentido
+inverso, combinando a escolha com os filtros de faixa, situação e localidade.
+Os 12 testes focados passaram, assim como o ensaio no navegador com dados
+fictícios. A conferência de uso pelo usuário permanece pendente.
+
+A ativação validou backups, preservou 131 tabelas e restabeleceu a automação
+Kobo. Relatório em `C:/ProgramData/EndemiasWeb/ativacao-ordem-risco2643-resultado.json`.
+
 ## Preservação da ortofoto offline
 
 A versão **2.64.2**, release `6d93b3b3`, foi ativada em 17/12/2026.
