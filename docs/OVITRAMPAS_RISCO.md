@@ -5,7 +5,7 @@ O contador do menu soma armadilhas com ação pendente, em andamento ou com
 correção de leitura a revisar. O app de campo e os lançamentos do Laboratório
 mantêm seus próprios acessos.
 
-Em desenvolvimento, a lista permite ordenar a prioridade da ação em ordem
+Na versão 2.64.3, a lista permite ordenar a prioridade da ação em ordem
 crescente ou decrescente, combinando a escolha com faixa, situação e
 localidade. Em empates, usa a contagem da leitura atual. Na consulta de ações
 concluídas ou arquivadas, usa a maior prioridade do histórico daquela situação.
