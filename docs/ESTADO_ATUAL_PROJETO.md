@@ -5,9 +5,15 @@ regras de trabalho e isolamento de testes.
 
 ## Preservação da ortofoto offline
 
-A versão 2.64.2 prepara a preservação da referência à cópia da ortofoto entre
-atualizações da Central e verifica os mosaicos antes de reutilizá-la. A ativação
-está pendente de autorização e a conferência no aparelho está pendente.
+A versão **2.64.2**, release `6d93b3b3`, foi ativada em 17/12/2026.
+A Central conserva uma referência independente da ortofoto e confere os
+mosaicos antes de reutilizar a cópia. Os 40 testes da Central passaram. No
+Chromium, o código implantado preservou e recuperou cópias fictícias, migrou
+a versão anterior sem baixar mosaicos e manteve a cópia após falha. A ativação
+validou os backups, preservou 131 tabelas e restabeleceu a automação Kobo.
+Login e JavaScript responderam na versão ativa. A conferência em aparelho
+físico permanece pendente. Relatório em
+`C:/ProgramData/EndemiasWeb/ativacao-preservar-ortofoto2642-resultado.json`.
 
 ## Cores na Agenda de campo
 
