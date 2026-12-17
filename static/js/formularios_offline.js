@@ -12,7 +12,7 @@
   });
   function database(){
     if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
-      const request=indexedDB.open('endemias-campo',3);
+      const request=indexedDB.open('endemias-campo',4);
       let encerrado=false;
       request.onupgradeneeded=({oldVersion})=>{
         if(oldVersion<1){
@@ -22,6 +22,16 @@
         }
         if(oldVersion<2)request.result.createObjectStore('rg_consulta',{keyPath:['usuario','id']});
         if(oldVersion<3)request.result.createObjectStore('ortofoto',{keyPath:['usuario','copia','z','x','y']});
+        if(oldVersion<4){
+          const referencias=request.result.createObjectStore('ortofoto_referencias',{keyPath:'usuario'});
+          const cursor=request.transaction.objectStore('pacotes').openCursor();
+          cursor.onsuccess=()=>{
+            const item=cursor.result;
+            if(!item)return;
+            if(item.value.ortofoto)referencias.put({usuario:item.value.usuario,ortofoto:item.value.ortofoto});
+            item.continue();
+          };
+        }
       };
       request.onblocked=()=>{
         encerrado=true;
@@ -94,7 +104,7 @@
   async function guardarPreparacao(data,validade,rg){
     const base=await database();
     return new Promise((resolve,reject)=>{
-      const tx=base.transaction(['pacotes','rg_consulta'],'readwrite');
+      const tx=base.transaction(['pacotes','rg_consulta','ortofoto_referencias'],'readwrite');
       const usuario=data.usuario;
       const consulta=tx.objectStore('rg_consulta');
       tx.oncomplete=()=>resolve();
@@ -108,6 +118,7 @@
           }
         }
         const pacotes=tx.objectStore('pacotes');
+        if(data.ortofoto)tx.objectStore('ortofoto_referencias').put({usuario,ortofoto:data.ortofoto});
         const anterior=pacotes.get(usuario);
         anterior.onsuccess=()=>pacotes.put({...data,validade,base_openfreemap:data.base_openfreemap ?? anterior.result?.base_openfreemap,agenda:data.agenda ?? anterior.result?.agenda});
       }catch(e){
@@ -116,12 +127,20 @@
       }
     });
   }
+  function intervaloOrtofoto(usuario,copia){
+    return IDBKeyRange.bound([usuario,copia,0,0,0],[usuario,copia,99,Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER]);
+  }
+  async function copiaOrtofotoCompleta(usuario,orto){
+    if(!orto?.copia || !Number.isInteger(orto.total) || orto.total<1)return false;
+    const quantidade=await operation('ortofoto','readonly',store=>store.count(intervaloOrtofoto(usuario,orto.copia)));
+    return quantidade===orto.total;
+  }
   async function limparOrtofoto(usuario,copia){
     if(!copia)return;
     const db=await database();
     await new Promise((resolve,reject)=>{
       const tx=db.transaction('ortofoto','readwrite');
-      tx.objectStore('ortofoto').delete(IDBKeyRange.bound([usuario,copia,0,0,0],[usuario,copia,99,Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER]));
+      tx.objectStore('ortofoto').delete(intervaloOrtofoto(usuario,copia));
       tx.oncomplete=resolve;
       tx.onabort=tx.onerror=()=>reject(tx.error);
     });
@@ -132,7 +151,14 @@
     const orto=await resposta.json();
     if(!orto)return {orto:null,nova:false};
     const anterior=await pacoteSalvo(usuario);
-    if(anterior?.ortofoto?.versao===orto.versao)return {orto:anterior.ortofoto,nova:false};
+    const referencia=await operation('ortofoto_referencias','readonly',store=>store.get(usuario));
+    const candidatas=[anterior?.ortofoto,referencia?.ortofoto].filter(Boolean);
+    for(const copia of candidatas){
+      if(String(copia.versao)===String(orto.versao) && await copiaOrtofotoCompleta(usuario,copia)){
+        progresso('Ortofoto já baixada neste aparelho.');
+        return {orto:{...copia,...orto},nova:false};
+      }
+    }
     const copia=crypto.randomUUID();
     let apos='',total=0,tipo='';
     try{

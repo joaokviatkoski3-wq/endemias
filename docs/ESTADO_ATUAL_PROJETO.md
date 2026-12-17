@@ -3,6 +3,12 @@
 Atualizado em 17/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Preservação da ortofoto offline
+
+A versão 2.64.2 prepara a preservação da referência à cópia da ortofoto entre
+atualizações da Central e verifica os mosaicos antes de reutilizá-la. A ativação
+está pendente de autorização e a conferência no aparelho está pendente.
+
 ## Cores na Agenda de campo
 
 A versão **2.64.1**, release `89cffab3`, foi ativada em 17/12/2026.

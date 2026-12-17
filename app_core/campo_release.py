@@ -6,6 +6,7 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.64.2": ["A Central preserva a ortofoto já baixada ao atualizar o aplicativo."],
     "2.64.1": ["A Agenda mostra as cores e a legenda do calendário de ovitrampas."],
     "2.64.0": ["A Agenda da Central mostra o calendário de ovitrampas e os feriados cadastrados."],
     "2.63.0": ["Prepare a Central para baixar a ortofoto AMEP 2023 e usá-la offline no mapa de ovitrampas."],
