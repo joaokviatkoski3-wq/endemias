@@ -4,6 +4,7 @@ const carregarRiscoOvitrampas = (() => {
   const filtroSituacao = document.getElementById('ovi-risco-situacao');
   const filtroFaixa = document.getElementById('ovi-risco-faixa');
   const filtroLocalidade = document.getElementById('ovi-risco-localidade');
+  const ordemPrioridade = document.getElementById('ovi-risco-ordem');
   const contador = document.getElementById('ovi-risco-total');
   const atualizar = document.getElementById('ovi-risco-atualizar');
   const situacoes = {pendente: 'Pendente', em_andamento: 'Em andamento', concluida: 'Concluída', arquivada: 'Arquivada'};
@@ -147,6 +148,21 @@ const carregarRiscoOvitrampas = (() => {
       && (!filtroFaixa.value || linha.faixa === filtroFaixa.value)
       && (!filtroLocalidade.value || linha.localidade === filtroLocalidade.value));
     const mostrandoArquivo = filtroSituacao.value === 'arquivada';
+    const prioridade = linha => {
+      if (['concluida', 'arquivada'].includes(filtroSituacao.value)) {
+        const acoes = linha.historico.filter(item => item.situacao === filtroSituacao.value);
+        return acoes.length ? Math.max(...acoes.map(item => item.prioridade)) : null;
+      }
+      return linha.acao?.prioridade ?? null;
+    };
+    const direcao = ordemPrioridade.value === 'menor' ? 1 : -1;
+    filtradas.sort((a, b) => {
+      const primeira = prioridade(a), segunda = prioridade(b);
+      if (primeira == null || segunda == null) return (primeira == null) - (segunda == null);
+      if (primeira !== segunda) return direcao * (primeira - segunda);
+      if (a.ovos == null || b.ovos == null) return (a.ovos == null) - (b.ovos == null);
+      return direcao * (a.ovos - b.ovos);
+    });
     lista.replaceChildren(...filtradas.map(linha => linhaDaArmadilha(linha, mostrandoArquivo)));
     estado.textContent = filtradas.length === 1 ? '1 armadilha exibida'
       : filtradas.length ? filtradas.length + ' armadilhas exibidas' : 'Nenhuma armadilha para os filtros selecionados.';
@@ -178,7 +194,7 @@ const carregarRiscoOvitrampas = (() => {
   }
 
   atualizar.addEventListener('click', carregar);
-  for (const filtro of [filtroSituacao, filtroFaixa, filtroLocalidade]) {
+  for (const filtro of [filtroSituacao, filtroFaixa, filtroLocalidade, ordemPrioridade]) {
     filtro.addEventListener('change', renderizar);
   }
   return carregar;

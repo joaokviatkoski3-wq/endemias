@@ -64,8 +64,16 @@
         <label for="ovi-risco-localidade">Localidade</label>
         <select id="ovi-risco-localidade"><option value="">Todas</option></select>
       </div>
+      <div class="f-g">
+        <label for="ovi-risco-ordem">Ordenar por prioridade da ação</label>
+        <select id="ovi-risco-ordem">
+          <option value="maior">Maior para menor</option>
+          <option value="menor">Menor para maior</option>
+        </select>
+      </div>
       <button class="btn btn-outline btn-sm" type="button" id="ovi-risco-atualizar">Atualizar fila</button>
     </div>
+    <p class="ovi-risco-sub">A ordem considera a prioridade da ação. Em caso de empate, usa a quantidade de ovos da leitura atual. Armadilhas sem ação ficam ao final.</p>
     <div id="ovi-risco-estado" class="ovi-risco-sub" role="status"></div>
     <div class="table-scroll">
       <table>
