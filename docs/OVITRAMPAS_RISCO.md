@@ -33,9 +33,8 @@ casa a casa no quarteirão continua como ação principal depois de uma sequênc
 de 40 e 2 ovos no mesmo ciclo.
 O mapa usa o cadastro territorial da armadilha e a malha ativa do GeoVSATT.
 Em **Abrir mapa**, confira se a área abre antes de encaminhar a ação à equipe.
-Na versão 2.64.4, o mapa também apresenta nomes de logradouros em trechos
-curtos ou com pouco espaço. Uma alteração em preparação amplia o mapa na folha
-A4 e prioriza os números dos quarteirões atingidos. As ruas são etiquetadas
+Na versão 2.64.5, o mapa ocupa uma área maior na folha A4 e prioriza os
+números dos quarteirões atingidos. As ruas são etiquetadas
 quando há espaço disponível. A base local precisa conter o nome e a geometria
 do logradouro. Em áreas densas, confira as etiquetas na prévia de impressão.
 No roxo, a camada cruza casos georreferenciados em investigação dentro de
