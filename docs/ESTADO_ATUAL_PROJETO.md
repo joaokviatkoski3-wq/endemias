@@ -3,6 +3,20 @@
 Atualizado em 17/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Folha ampliada dos mapas de risco de ovitrampas
+
+A versão **2.64.5**, release `fe4e3cac`, foi ativada em 17/12/2026.
+A folha A4 amplia o mapa, prioriza os números dos quarteirões atingidos e
+posiciona os nomes de ruas conforme o espaço disponível. A lista lateral de
+quarteirões foi retirada da folha de risco.
+
+Passaram 15 testes focados. Um ensaio com os dados da prévia fornecida mostrou
+os 24 números de quarteirão em uma página A4, sem imagem de satélite no
+ambiente de ensaio. A conferência de impressão com a imagem real permanece
+com o usuário. A ativação validou os backups, preservou 131 tabelas e
+restabeleceu a automação Kobo. Relatório em
+`C:/ProgramData/EndemiasWeb/ativacao-mapa-risco-a42645-resultado.json`.
+
 ## Etiquetas nos mapas de risco de ovitrampas
 
 A versão **2.64.4**, release `b0d95883`, foi ativada em 17/12/2026.
