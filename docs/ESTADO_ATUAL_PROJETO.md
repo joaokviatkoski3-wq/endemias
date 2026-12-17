@@ -1,13 +1,18 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 16/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 17/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
 ## Cores na Agenda de campo
 
-A versão 2.64.1 prepara cores e legenda por mês na Agenda de campo. O agente
-pode tocar em uma data com atividade para consultar os detalhes. A ativação e
-a conferência visual em aparelho físico estão pendentes.
+A versão **2.64.1**, release `89cffab3`, foi ativada em 17/12/2026.
+A Agenda apresenta as cores dos grupos e feriados com legenda mensal. Toque
+em uma data para abrir seus detalhes. O ensaio Chromium cobriu cores, legenda,
+navegação, detalhes e consulta offline com dados fictícios. A ativação validou
+os backups, preservou 131 tabelas e restabeleceu a automação Kobo. O login e o
+JavaScript da Agenda responderam na versão ativa. A conferência visual em
+aparelho físico permanece pendente. Relatório em
+`C:/ProgramData/EndemiasWeb/ativacao-agenda-cores2641-resultado.json`.
 
 ## Agenda da Central de campo
 
