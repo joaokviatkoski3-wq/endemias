@@ -3,6 +3,18 @@
 Atualizado em 17/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Etiquetas nos mapas de risco de ovitrampas
+
+A versão **2.64.4**, release `b0d95883`, foi ativada em 17/12/2026.
+Os mapas de raio e quarteirão tentam exibir nomes também em trechos curtos
+ou com pouco espaço, preservando a imagem de satélite. Em áreas densas podem
+ocorrer sobreposições e a cobertura depende da base de logradouros.
+
+Passaram 15 testes focados. O ensaio no navegador e em PDF usou dados fictícios.
+A conferência dos mapas impressos permanece com o usuário. A ativação validou
+os backups, preservou 131 tabelas e restabeleceu a automação Kobo. Relatório em
+`C:/ProgramData/EndemiasWeb/ativacao-etiquetas-risco2644-resultado.json`.
+
 ## Ordenação em Risco e alertas de ovitrampas
 
 A versão **2.64.3**, release `075513dd`, foi ativada em 17/12/2026.
