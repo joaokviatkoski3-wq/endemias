@@ -3,6 +3,26 @@
 Atualizado em 18/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Portal da Vigilância Epidemiológica em produção
+
+A versão **2.66.0**, release `0e2816a5`, foi ativada em 18/12/2026.
+O portal de dengue oferece Visão geral, Notificações, Pendências e Bloqueios.
+A entrada exclusiva fica em `/vigilancia-epidemiologica/login` no endereço de
+Endemias. O superadmin cria e revoga contas individuais da Epidemiologia.
+
+A migração `0067_portal_epidemiologia.sql` preservou as 132 tabelas existentes.
+As entradas responderam e a automação Kobo foi restabelecida. Passaram 45
+testes focados e o fluxo foi conferido no navegador em 1440 e 390 px.
+Em produção, a prévia abriu com superadmin. Uma conta de ensaio entrou no
+portal, teve o acesso aos outros módulos bloqueado e foi desativada ao final.
+A prévia identificou 134 grafias equivalentes entre 135 fichas de 2026.
+As 134 padronizações foram gravadas e auditadas, com zero propostas restantes.
+A UBS sem correspondência e as divergências das abas por UBS ficaram para revisão.
+[Operação](PACIENTES_DENGUE.md). Relatórios em
+`C:/ProgramData/EndemiasWeb/ativacao-portal-epidemiologia2660-resultado.json` e
+`C:/VSATT-Temporarios/verificacao-portal-epidemiologia2660.json` e
+`C:/VSATT-Temporarios/padronizacao-ubs-dengue2660.json`.
+
 ## Cadastro de pacientes de dengue em produção
 
 A versão **2.65.0**, release `44a81b2d`, foi ativada em 18/12/2026.
