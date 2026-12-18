@@ -1,7 +1,27 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 17/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 18/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
+
+## Cadastro de pacientes de dengue em produção
+
+A versão **2.65.0**, release `44a81b2d`, foi ativada em 18/12/2026.
+A migração `0066_pacientes_dengue.sql` criou o cadastro de Endemias e preservou
+as 131 tabelas existentes. Os backups foram conferidos e a automação Kobo
+foi restabelecida.
+
+A carga da aba Geral de 2026 gravou **135 fichas** e confirmou os dados
+no PostgreSQL após a gravação. Há 127 números de notificação distintos,
+7 números repetidos e 6 fichas com pendências de preenchimento. As
+divergências das abas por UBS ficaram para conferência.
+
+A verificação em leitura confirmou lista, fichas, cadastro, filtro de revisão
+e abertura de mapa com perfil superadmin. Nenhuma conta admin de Endemias
+testada tinha acesso ao módulo na configuração vigente.
+[Operação](PACIENTES_DENGUE.md). Relatórios em
+`C:/ProgramData/EndemiasWeb/ativacao-pacientes-dengue2650-resultado.json`,
+`C:/VSATT-Temporarios/ativacao-pacientes-dengue2650-execucao.json` e
+`C:/VSATT-Temporarios/verificacao-pacientes-dengue2650.json`.
 
 ## Folha ampliada dos mapas de risco de ovitrampas
 
