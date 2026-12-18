@@ -117,6 +117,10 @@ def ensure_schema(conn):
             for comando in (pasta / nome).read_text(encoding="utf-8").split(";"):
                 if comando.strip():
                     conn.execute(comando)
+        if not db.column_exists(conn, "pacientes_dengue", "id_localidade"):
+            conn.execute("ALTER TABLE pacientes_dengue ADD COLUMN id_localidade INTEGER REFERENCES localidades(id_localidade)")
+        if not db.column_exists(conn, "pacientes_dengue", "ubs_divergencia_confirmada"):
+            conn.execute("ALTER TABLE pacientes_dengue ADD COLUMN ubs_divergencia_confirmada INTEGER NOT NULL DEFAULT 0 CHECK(ubs_divergencia_confirmada IN (0,1))")
 
 
 def _camadas_geometricas(target, bases, malha):

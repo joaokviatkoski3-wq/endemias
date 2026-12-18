@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Prévia de padronização de UBS{% endblock %}
+{% block page_title %}Prévia de padronização de UBS{% endblock %}
+{% block content %}
+<section class="page-hero"><div><h1>Prévia de padronização de UBS</h1><p class="sub">Grafias equivalentes nas fichas importadas da Geral de 2026.</p></div><a class="btn btn-outline" href="{{ url_for('geovsatt.pacientes_dengue', aba='pendencias', ano=2026) }}">Voltar às pendências</a></section>
+{% if linhas %}
+<p>{{ linhas|length }} fichas nesta prévia.</p>
+<div class="table-scroll"><table><thead><tr><th>Ficha</th><th>UBS registrada</th><th>UBS padronizada</th></tr></thead><tbody>
+{% for linha in linhas %}<tr><td><a href="{{ url_for('geovsatt.ficha_dengue', chave=linha.chave) }}">Abrir ficha</a></td><td>{{ linha.unidade }}</td><td>{{ linha.proposta }}</td></tr>{% endfor %}
+</tbody></table></div>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="previa" value="{{ previa }}"><button class="btn btn-primary" type="submit">Aplicar padronização</button></form>
+{% else %}<p>Nenhuma grafia equivalente precisa ser padronizada.</p>{% endif %}
+{% endblock %}

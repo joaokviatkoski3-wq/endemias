@@ -3,12 +3,15 @@
 from collections import Counter
 import csv
 from datetime import date
+from functools import lru_cache
 import hashlib
 import json
+from pathlib import Path
 from uuid import uuid4
 
 from app_core import db, geovsatt_dengue, registro_geografico as rg
 from app_core.geovsatt_enderecos import ensure_schema, ponto
+from app_core.normalizadores import normalizar_localidade
 
 
 CAMPOS_CSV = {
@@ -26,6 +29,69 @@ DATAS = {
     "nascimento": "Nascimento", "data_bloqueio": "Data do bloqueio",
     "sintomas": "Início dos sintomas", "data_coleta": "Data da coleta",
 }
+
+
+@lru_cache(maxsize=1)
+def ubs_territoriais():
+    arquivo = Path(__file__).resolve().parents[1] / "static" / "ubs_setor_endemias.geojson"
+    unidades = {}
+    for feature in json.loads(arquivo.read_text(encoding="utf-8-sig"))["features"]:
+        props = feature["properties"]
+        if props["Nomes"].casefold().startswith("ubs "):
+            localidade = normalizar_localidade(props["Localidade"])
+            unidades[rg._norm(localidade)] = f"UBS {localidade}"
+    return unidades
+
+
+def ubs_canonica(valor):
+    chave = rg._norm(normalizar_localidade(rg._norm(valor).removeprefix("ubs ")))
+    return ubs_territoriais().get(chave, "")
+
+
+def localidades_ubs(conn):
+    return [dict(linha) | {"ubs": ubs_canonica(linha["nome"])}
+            for linha in conn.execute("SELECT id_localidade,nome FROM localidades ORDER BY nome")]
+
+
+def pendencias(caso, ficha):
+    motivos = []
+    if caso["conflito"]:
+        motivos.append("Notificação com número repetido ou inconsistente")
+    motivos.extend((ficha.get("revisar_importacao") or "").splitlines())
+    if caso.get("cadastro_interno"):
+        if not caso.get("centro"):
+            motivos.append("Endereço sem localização confirmada")
+        registrada = ubs_canonica(caso["unidade"])
+        esperada = ubs_canonica(caso.get("localidade"))
+        if not registrada:
+            motivos.append("UBS de referência sem correspondência" if caso["unidade"] else "UBS de referência em branco")
+        elif esperada and registrada != esperada and not ficha.get("ubs_divergencia_confirmada"):
+            motivos.append("UBS de referência difere da localidade")
+    return motivos
+
+
+def prever_padronizacao(conn):
+    linhas = []
+    for row in conn.execute("SELECT chave,revisao,unidade FROM pacientes_dengue WHERE importado=1 AND ano=2026 ORDER BY chave"):
+        proposta = ubs_canonica(row["unidade"])
+        if proposta and proposta != row["unidade"]:
+            linhas.append(dict(row) | {"proposta": proposta})
+    return linhas
+
+
+def aplicar_padronizacao(conn, plano):
+    _bloquear_escrita(conn)
+    alteradas, puladas = [], 0
+    for item in plano:
+        cursor = conn.execute("""
+            UPDATE pacientes_dengue SET unidade=?, revisao=revisao+1
+             WHERE chave=? AND revisao=? AND unidade=? AND importado=1 AND ano=2026
+        """, (item["proposta"], item["chave"], item["revisao"], item["unidade"]))
+        if cursor.rowcount:
+            alteradas.append(item["chave"])
+        else:
+            puladas += 1
+    return alteradas, puladas
 
 
 def ficha(conn, chave):
@@ -86,6 +152,26 @@ def salvar(conn, valores, chave=None):
     anterior = ficha(conn, chave) if chave else None
     if chave and (not anterior or str(anterior["revisao"]) != valores.get("revisao")):
         raise ValueError("A ficha foi alterada. Reabra o registro antes de salvar.")
+    localidade_id = str(valores.get("id_localidade") or "").strip()
+    localidade = None
+    if localidade_id:
+        if not localidade_id.isascii() or not localidade_id.isdecimal() or len(localidade_id) > 9:
+            raise ValueError("Selecione uma localidade cadastrada.")
+        localidade = conn.execute("SELECT nome FROM localidades WHERE id_localidade=?", (int(localidade_id),)).fetchone()
+        if not localidade:
+            raise ValueError("Selecione uma localidade cadastrada.")
+    dados["id_localidade"] = int(localidade_id) if localidade else None
+    unidade = dados["unidade"]
+    if unidade:
+        canonica = ubs_canonica(unidade)
+        if not canonica and (not anterior or anterior["unidade"] != unidade):
+            raise ValueError("Selecione uma UBS de referência do cadastro territorial.")
+        dados["unidade"] = canonica or unidade
+    elif localidade:
+        dados["unidade"] = ubs_canonica(localidade["nome"])
+    esperada = ubs_canonica(localidade["nome"]) if localidade else ""
+    divergencia = bool(esperada and ubs_canonica(dados["unidade"]) and dados["unidade"] != esperada)
+    dados["ubs_divergencia_confirmada"] = int(divergencia and valores.get("ubs_divergencia_confirmada") == "1")
     identidade = (dados["ano"], dados["notificacao"])
     if not anterior or identidade != (anterior["ano"], anterior["notificacao"]):
         for tabela in ("pacientes_dengue", "geovsatt_dengue"):

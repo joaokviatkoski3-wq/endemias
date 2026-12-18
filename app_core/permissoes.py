@@ -19,6 +19,15 @@ def gerencia(usuario):
     return permite(usuario, "gestao")
 
 
+ENDPOINTS_DENGUE = frozenset({
+    "geovsatt.pacientes_dengue", "geovsatt.ficha_dengue", "geovsatt.imprimir_dengue",
+})
+
+
+def epidemiologia_exclusiva(usuario):
+    return bool(usuario and usuario.get("somente_epidemiologia"))
+
+
 def central_campo_exclusiva(usuario):
     return bool(usuario and usuario.get("nivel") == "usuario" and not usuario.get("somente_laboratorio"))
 
@@ -28,6 +37,8 @@ def pode_gerenciar_conta(ator, alvo):
         return False
     if alvo.get("nivel") == "superadmin":
         return False
+    if epidemiologia_exclusiva(alvo):
+        return permite(ator, "tecnica")
     return permite(ator, "tecnica") or LEVEL_ORDER.get(alvo.get("nivel"), 99) < LEVEL_ORDER["admin"]
 
 

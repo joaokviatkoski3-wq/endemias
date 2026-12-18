@@ -1,58 +1,72 @@
-{% extends 'base.html' %}
+{% extends ('dengue_portal_base.html' if EPIDEMIOLOGIA_EXCLUSIVA else 'base.html') %}
 {% block title %}Pacientes de dengue{% endblock %}
 {% block page_title %}Pacientes de dengue{% endblock %}
 {% block content %}
-<section class="page-hero">
-  <div><h1>Pacientes de dengue</h1><p class="sub">Notificações, resultados e acompanhamento de bloqueios.</p></div>
-  {% if gerencia %}<a class="btn btn-primary" href="{{ url_for('geovsatt.ficha_dengue') }}">Nova notificação</a>{% endif %}
-</section>
-<form method="get" class="filter-card">
-  <div class="filter-body open">
-    <div class="filter-grid">
-      <div class="f-g"><label for="dengue-ano">Ano</label><select id="dengue-ano" name="ano">
-        <option value="">Todo o histórico</option>
-        {% for item in anos %}<option value="{{ item }}" {% if item == ano %}selected{% endif %}>{{ item }}</option>{% endfor %}
-      </select></div>
-      <div class="f-g"><label for="dengue-numero">Notificação</label><input id="dengue-numero" name="notificacao" inputmode="numeric" value="{{ request.args.get('notificacao', '') }}"></div>
-      <div class="f-g"><label for="dengue-inicio">De</label><input type="date" id="dengue-inicio" name="inicio" value="{{ request.args.get('inicio', '') }}"></div>
-      <div class="f-g"><label for="dengue-fim">Até</label><input type="date" id="dengue-fim" name="fim" value="{{ request.args.get('fim', '') }}"></div>
-      <div class="f-g"><label for="dengue-ubs">UBS</label><input id="dengue-ubs" name="unidade" list="dengue-ubs-lista" value="{{ request.args.get('unidade', '') }}"></div>
-      <div class="f-g"><label for="dengue-resultado">Resultado</label><select id="dengue-resultado" name="resultado">
-        <option value="">Todos</option>
-        {% for item in ('Suspeito ou em investigação', 'Positivo ou confirmado', 'Negativo ou descartado', 'Resultado a revisar') %}
-        <option {% if request.args.get('resultado') == item %}selected{% endif %}>{{ item }}</option>
-        {% endfor %}
-      </select></div>
-    </div>
-    {% if gerencia %}<label><input type="checkbox" name="revisao" value="1" {% if request.args.get('revisao') == '1' %}checked{% endif %}> Somente registros para revisão</label>{% endif %}
-    <button type="submit" class="btn btn-outline">Filtrar</button>
-    <a class="btn btn-ghost" href="{{ url_for('geovsatt.pacientes_dengue') }}">Limpar</a>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dengue.css', v=APP_VERSION) }}">
+<div class="dengue-painel">
+  <section class="dengue-cabecalho">
+    <div><h1>Pacientes de dengue</h1><p>Notificações, investigação e acompanhamento de bloqueios.</p></div>
+    {% if gerencia %}<a class="btn btn-primary" href="{{ url_for('geovsatt.ficha_dengue') }}">Nova notificação</a>{% endif %}
+  </section>
+  <nav aria-label="Áreas de trabalho de dengue" class="dengue-abas">
+    {% for id, titulo in abas.items() %}
+    <a href="{{ url_for('geovsatt.pacientes_dengue', aba=id, **filtros) }}"{% if id == aba %} aria-current="page"{% endif %}>{{ titulo }}</a>
+    {% endfor %}
+  </nav>
+  <details class="dengue-filtros" {% if request.args.get('inicio') or request.args.get('fim') or request.args.get('unidade') or request.args.get('resultado') or request.args.get('localidade') or request.args.get('notificacao') or request.args.get('bloqueio') or request.args.get('bloqueio_de') or request.args.get('bloqueio_ate') %}open{% endif %}>
+    <summary>Filtros · {{ ano or 'Todo o histórico' }}</summary>
+    <form method="get">
+      <input type="hidden" name="aba" value="{{ aba }}">
+      <div class="dengue-grade-filtros">
+        <label class="f-g">Ano<select name="ano"><option value="">Todo o histórico</option>{% for item in anos %}<option value="{{ item }}" {% if item == ano %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+        <label class="f-g">Notificações de<input type="date" name="inicio" value="{{ filtros.get('inicio', '') }}"></label>
+        <label class="f-g">Notificações até<input type="date" name="fim" value="{{ filtros.get('fim', '') }}"></label>
+        <label class="f-g">UBS de referência<select name="unidade"><option value="">Todas</option>{% for item in unidades_territoriais %}<option {% if item == filtros.get('unidade') %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+        <label class="f-g">Localidade<select name="localidade"><option value="">Todas</option>{% for item in localidades %}<option {% if item.nome == filtros.get('localidade') %}selected{% endif %}>{{ item.nome }}</option>{% endfor %}</select></label>
+        {% if aba != 'visao-geral' %}
+        <label class="f-g">Número da notificação<input name="notificacao" inputmode="numeric" maxlength="30" value="{{ request.args.get('notificacao', '') }}"></label>
+        <label class="f-g">Resultado<select name="resultado"><option value="">Todos</option>{% for item in ('Suspeito ou em investigação', 'Positivo ou confirmado', 'Negativo ou descartado', 'Resultado a revisar') %}<option {% if request.args.get('resultado') == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+        {% endif %}
+        {% if aba == 'bloqueios' %}
+        <label class="f-g">Situação do bloqueio<select name="bloqueio"><option value="">Todas</option>{% for item in ('Realizado', 'Não realizado', 'Aguarda confirmação', 'Não se aplica') %}<option {% if request.args.get('bloqueio') == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+        <label class="f-g">Bloqueios de<input type="date" name="bloqueio_de" value="{{ request.args.get('bloqueio_de', '') }}"></label>
+        <label class="f-g">Bloqueios até<input type="date" name="bloqueio_ate" value="{{ request.args.get('bloqueio_ate', '') }}"></label>
+        {% endif %}
+      </div>
+      <div class="dengue-acoes"><button class="btn btn-primary">Filtrar</button><a class="btn btn-ghost" href="{{ url_for('geovsatt.pacientes_dengue', aba=aba) }}">Limpar</a></div>
+    </form>
+  </details>
+  {% if aba == 'visao-geral' %}
+  <div class="dengue-cards">
+    <a class="dengue-card" href="{{ url_for('geovsatt.pacientes_dengue', aba='notificacoes', **filtros) }}"><span>Notificações</span><strong>{{ resumo.notificacoes }}</strong></a>
+    <a class="dengue-card dengue-investigacao" href="{{ url_for('geovsatt.pacientes_dengue', aba='notificacoes', resultado='Suspeito ou em investigação', **filtros) }}"><span>Em investigação</span><strong>{{ resumo.investigacao }}</strong></a>
+    <a class="dengue-card dengue-confirmado" href="{{ url_for('geovsatt.pacientes_dengue', aba='notificacoes', resultado='Positivo ou confirmado', **filtros) }}"><span>Confirmados</span><strong>{{ resumo.confirmados }}</strong></a>
+    <a class="dengue-card dengue-revisao" href="{{ url_for('geovsatt.pacientes_dengue', aba='pendencias', **filtros) }}"><span>Para revisão</span><strong>{{ resumo.pendencias }}</strong></a>
   </div>
-</form>
-<datalist id="dengue-ubs-lista">{% for unidade in unidades %}<option value="{{ unidade }}">{% endfor %}</datalist>
-<p>{{ casos|length }} notificações no recorte</p>
-<div class="table-scroll">
-  <table aria-label="Notificações de pacientes de dengue">
-    <thead><tr><th>Notificação</th><th>Data</th>{% if gerencia %}<th>Paciente</th>{% endif %}<th>UBS</th><th>Resultado</th><th>Bloqueio</th><th>Ações</th></tr></thead>
-    <tbody>
-      {% for caso in casos %}
-      {% set ficha = fichas.get(caso.chave) %}
-      <tr>
-        <td>{{ caso.notificacao or 'Sem número' }}{% if caso.conflito %}<br><small>Notificação para revisar</small>{% endif %}</td>
-        <td>{{ caso.data_notificacao or '—' }}</td>
-        {% if gerencia %}<td>{{ ficha.nome if ficha else '—' }}{% if ficha and ficha.revisar_importacao %}<br><small>Conferir ficha</small>{% endif %}</td>{% endif %}
-        <td>{{ caso.unidade or caso.origem or '—' }}</td>
-        <td>{{ caso.resultado or caso.situacao }}{% if ficha and ficha.encerrada %}<br><small>Encerrada: {{ ficha.encerrada }}</small>{% endif %}</td>
-        <td>{{ ficha.bloqueio if ficha and ficha.bloqueio else (caso.data_bloqueio or '—') }}</td>
-        <td>
-          {% if ficha %}<a class="btn btn-outline btn-sm" href="{{ url_for('geovsatt.ficha_dengue', chave=caso.chave) }}">Abrir ficha</a>{% endif %}
-          {% if caso.ano >= 2026 and caso.centro and caso.situacao != 'Negativo ou descartado' %}
-          <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="{{ url_for('geovsatt.imprimir_dengue', chave=caso.id) }}">Imprimir mapa de bloqueio</a>
-          {% elif caso.endereco %}<small>{{ caso.localidade or caso.endereco }}{% if caso.quarteirao %} · Q. {{ caso.quarteirao }}{% endif %}</small>{% endif %}
-        </td>
-      </tr>
-      {% else %}<tr><td colspan="{{ 7 if gerencia else 6 }}">Nenhuma notificação neste período.</td></tr>{% endfor %}
-    </tbody>
-  </table>
+  {% else %}
+  <section class="dengue-lista">
+    <header><h2>{{ abas[aba] }}</h2><div class="dengue-acoes"><span>{{ casos|length }} registros</span>{% if aba == 'pendencias' and pode_padronizar %}<a class="btn btn-outline btn-sm" href="{{ url_for('geovsatt.padronizar_ubs_dengue') }}">Prévia de padronização de UBS</a>{% endif %}</div></header>
+    <div class="table-scroll">
+      <table aria-label="{{ abas[aba] }} de dengue">
+        <thead><tr><th>Notificação</th>{% if gerencia %}<th>Paciente</th>{% endif %}<th>Localidade e UBS</th><th>Resultado</th><th>{{ 'Pendências' if aba == 'pendencias' else 'Bloqueio' }}</th><th>Ações</th></tr></thead>
+        <tbody>
+        {% for caso in casos %}
+          <tr>
+            <td><strong>{{ caso.notificacao or 'Sem número' }}</strong><br><small>{{ caso.data_notificacao or '—' }}</small></td>
+            {% if gerencia %}<td>{{ caso.ficha.get('nome', '—') }}{% if caso.ficha.get('encerrada') %}<br><small>Encerrada: {{ caso.ficha.encerrada }}</small>{% endif %}</td>{% endif %}
+            <td>{{ caso.localidade or 'Localidade pendente' }}<br><small>{{ caso.unidade or 'UBS não informada' }}</small></td>
+            <td><span class="dengue-tag {{ 'dengue-confirmado' if caso.situacao == 'Positivo ou confirmado' else ('dengue-investigacao' if caso.situacao == 'Suspeito ou em investigação' else '') }}">{{ caso.resultado or caso.situacao }}</span></td>
+            <td>{% if aba == 'pendencias' %}<ul class="dengue-motivos">{% for motivo in caso.motivos %}<li>{{ motivo }}</li>{% endfor %}</ul>{% else %}{{ caso.bloqueio or '—' }}{% if caso.data_bloqueio %}<br><small>{{ caso.data_bloqueio }}</small>{% endif %}{% endif %}</td>
+            <td><div class="dengue-acoes">
+              {% if caso.ficha %}<a class="btn btn-outline btn-sm" href="{{ url_for('geovsatt.ficha_dengue', chave=caso.chave) }}">Abrir ficha</a>{% endif %}
+              {% if caso.ano >= 2026 and caso.centro and caso.situacao != 'Negativo ou descartado' %}<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="{{ url_for('geovsatt.imprimir_dengue', chave=caso.chave) }}">Imprimir mapa de bloqueio</a>{% endif %}
+            </div></td>
+          </tr>
+        {% else %}<tr><td colspan="{{ 6 if gerencia else 5 }}">Nenhum registro neste recorte.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

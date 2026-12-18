@@ -72,6 +72,7 @@ def _bloquear_gestao(conn):
 
 def criar(target, dados, agora=None, *, actor_id=None):
     setor=dados.get('setor')
+    exclusivo = dados.get("somente_epidemiologia") in (1, "1")
     if setor is not None and setor not in {'endemias','ambiental'}:
         raise ValueError('Setor inválido.')
     usuario = str(dados.get("usuario") or "").strip().lower()
@@ -84,6 +85,9 @@ def criar(target, dados, agora=None, *, actor_id=None):
     somente_laboratorio = (
         1 if str(dados.get("somente_laboratorio") or "0") == "1" else 0
     )
+    if exclusivo:
+        setor, nivel = "endemias", "visualizador"
+        acesso_laboratorio = somente_laboratorio = 0
     if somente_laboratorio:
         if setor=="ambiental":raise ValueError("O laboratório pertence ao setor de Endemias.")
         acesso_laboratorio = 1
@@ -100,7 +104,9 @@ def criar(target, dados, agora=None, *, actor_id=None):
         ator = _ator(conn, actor_id)
         if nivel not in permissoes.niveis_atribuiveis(ator):
             raise ValueError("Você não pode atribuir esse nível de acesso.")
-        id_agente = _id_agente_valido(conn, dados.get("id_agente"))
+        if exclusivo and not permissoes.permite(ator, "tecnica"):
+            raise ValueError("Só o superadmin pode criar contas da Vigilância Epidemiológica.")
+        id_agente = None if exclusivo else _id_agente_valido(conn, dados.get("id_agente"))
         novo_id = _insert_id(
             conn,
             """
@@ -122,6 +128,8 @@ def criar(target, dados, agora=None, *, actor_id=None):
         )
         if setor is not None:
             conn.execute('UPDATE usuarios SET setor=? WHERE id_usuario=?',(setor,novo_id))
+        if exclusivo:
+            conn.execute("UPDATE usuarios SET somente_epidemiologia=1 WHERE id_usuario=?", (novo_id,))
         conn.commit()
         return novo_id
     finally:
@@ -141,8 +149,7 @@ def editar(target, uid, campo, valor, usuario_atual_id=None):
         ator = _ator(conn, usuario_atual_id)
         row = conn.execute(
             """
-            SELECT usuario, nome, nivel, ativo, acesso_laboratorio,
-                   somente_laboratorio, id_agente
+            SELECT *
               FROM usuarios
              WHERE id_usuario=?
             """,
@@ -151,6 +158,7 @@ def editar(target, uid, campo, valor, usuario_atual_id=None):
         if not row:
             raise ValueError("Usuario nao encontrado.")
         anterior = dict(row)
+        anterior.pop("senha_hash", None)
         if campo=='setor':
             anterior['setor']=conn.execute('SELECT setor FROM usuarios WHERE id_usuario=?',(uid,)).fetchone()[0]
         if campo=='somente_laboratorio' and valor=='1':
@@ -159,6 +167,8 @@ def editar(target, uid, campo, valor, usuario_atual_id=None):
         if not permissoes.pode_gerenciar_conta(ator, anterior):
             raise ValueError("Esta conta é protegida contra alterações pelo seu perfil.")
 
+        if permissoes.epidemiologia_exclusiva(anterior) and campo not in {"ativo", "senha"}:
+            raise ValueError("A conta tem acesso exclusivo à Vigilância Epidemiológica.")
         if campo == "nivel" and valor in VALID_LEVELS:
             if valor not in permissoes.niveis_atribuiveis(ator):
                 raise ValueError("Você não pode atribuir esse nível de acesso.")
@@ -175,6 +185,8 @@ def editar(target, uid, campo, valor, usuario_atual_id=None):
                 "UPDATE usuarios SET ativo=? WHERE id_usuario=?",
                 (novo, uid),
             )
+            if novo == 0 and permissoes.epidemiologia_exclusiva(anterior):
+                conn.execute("DELETE FROM usuarios_sessoes WHERE usuario_id=?", (uid,))
         elif campo == "acesso_laboratorio" and valor in ("0", "1"):
             novo = int(valor)
             if novo == 0:
@@ -260,7 +272,7 @@ def resetar_senha(target, uid, nova_senha, *, actor_id=None):
         _bloquear_gestao(conn)
         ator = _ator(conn, actor_id)
         row = conn.execute(
-            "SELECT usuario, nome, nivel, ativo FROM usuarios WHERE id_usuario=?",
+            "SELECT * FROM usuarios WHERE id_usuario=?",
             (uid,),
         ).fetchone()
         if not row:
@@ -272,7 +284,7 @@ def resetar_senha(target, uid, nova_senha, *, actor_id=None):
             (auth.hash_senha(nova_senha), uid),
         )
         conn.commit()
-        return dict(row)
+        return {campo: row[campo] for campo in ("usuario", "nome", "nivel", "ativo")}
     finally:
         if close:
             conn.close()

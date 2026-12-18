@@ -1,4 +1,5 @@
 """Fronteira de setor independente do nivel; ativada explicitamente na implantacao."""
+from app_core import permissoes
 from flask import current_app, has_app_context, jsonify, render_template, request
 
 SETORES = ('endemias','ambiental','geo')
@@ -53,6 +54,8 @@ def atual():
 
 def pode_entrar(usuario, setor=None):
     setor = setor or atual()
+    if permissoes.epidemiologia_exclusiva(usuario):
+        return setor in (None, 'endemias')
     if setor is None:
         return True
     if setor == 'geo':
@@ -124,7 +127,7 @@ def permite_endpoint(endpoint):
     if blueprint in {'static','auth','ajuda','home','meteorologia','agenda','admin','controle_pessoal','processar'}:
         return True
     if setor=='endemias':
-        if endpoint in {"geovsatt.pacientes_dengue", "geovsatt.ficha_dengue", "geovsatt.imprimir_dengue"}:
+        if endpoint in permissoes.ENDPOINTS_DENGUE | {"geovsatt.padronizar_ubs_dengue", "geovsatt.imprimir_dengue_geo"}:
             return True
         return blueprint in {'epi','acoes_setor','bri','boletim_mensal','condominios','conta_ovos_sispncd',
             'consultas','exportacoes','formularios','laboratorio_lancamentos','liraa','mapa',
@@ -167,7 +170,7 @@ def configurar(app):
         raise ValueError('Setor invalido; nao iniciar area sem fronteira definida.')
     @app.before_request
     def fronteira():
-        if request.endpoint in {'static','auth.login','auth.esqueci_senha','auth.recuperar_senha','auth.logout'}:
+        if request.endpoint in {'static','auth.login','auth.login_epidemiologia','auth.esqueci_senha','auth.recuperar_senha','auth.logout'}:
             return None
         from app_core import auth,db
         user=auth.usuario_atual(lambda sql,p=(): db.query_one(db.configured_target(app.config),sql,p))

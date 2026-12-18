@@ -1,4 +1,4 @@
-{% extends 'base.html' %}
+{% extends ('dengue_portal_base.html' if EPIDEMIOLOGIA_EXCLUSIVA else 'base.html') %}
 {% block title %}Ficha de dengue{% endblock %}
 {% block page_title %}Ficha de dengue{% endblock %}
 {% macro campo(nome, rotulo, tipo='text', obrigatorio=false, lista=none) %}
@@ -10,12 +10,13 @@
 </div>
 {% endmacro %}
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dengue.css', v=APP_VERSION) }}">
 <section class="page-hero">
   <div><h1>{{ 'Ficha de dengue' if chave else 'Nova notificação de dengue' }}</h1></div>
   <a class="btn btn-outline" href="{{ url_for('geovsatt.pacientes_dengue') }}">Voltar às notificações</a>
 </section>
 {% if erro %}<p role="alert" class="alert alert-error">{{ erro }}</p>{% endif %}
-<form method="post" class="filter-card" autocomplete="off">
+<form method="post" class="filter-card dengue-ficha" autocomplete="off">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="revisao" value="{{ ficha.get('revisao', '') }}">
   <div class="filter-body open">
@@ -37,13 +38,23 @@
       {{ campo('telefone', 'Telefone', 'tel') }}
     </div></fieldset>
     <fieldset><legend>Endereço e bloqueio</legend><div class="filter-grid">
-      {{ campo('unidade', 'UBS de referência', lista='ficha-ubs') }}
+      <label class="f-g">Localidade do endereço<select id="ficha-localidade" name="id_localidade">
+        <option value="">Selecione a localidade</option>
+        {% for localidade in localidades %}<option value="{{ localidade.id_localidade }}" data-ubs="{{ localidade.ubs }}"{% if ficha.id_localidade|string == localidade.id_localidade|string %} selected{% endif %}>{{ localidade.nome }}</option>{% endfor %}
+      </select></label>
+      <label class="f-g">UBS de referência<select id="ficha-unidade" name="unidade" aria-describedby="dengue-ubs-sugestao">
+        <option value="">Selecione a UBS</option>
+        {% if ficha.unidade and ficha.unidade not in unidades %}<option value="{{ ficha.unidade }}" selected>{{ ficha.unidade }} · conferir</option>{% endif %}
+        {% for unidade in unidades %}<option{% if unidade == ficha.unidade %} selected{% endif %}>{{ unidade }}</option>{% endfor %}
+      </select><small id="dengue-ubs-sugestao" aria-live="polite"></small></label>
       {{ campo('endereco', 'Endereço') }}
       {{ campo('latitude', 'Latitude') }}
       {{ campo('longitude', 'Longitude') }}
       {{ campo('bloqueio', 'Situação do bloqueio', lista='ficha-bloqueios') }}
       {{ campo('data_bloqueio', 'Data do bloqueio', 'date') }}
-    </div></fieldset>
+    </div>
+    <label id="dengue-confirmar-ubs"><input type="checkbox" name="ubs_divergencia_confirmada" value="1"{% if ficha.ubs_divergencia_confirmada %} checked{% endif %}> Confirmar que a UBS selecionada atende o paciente mesmo sendo de outra localidade</label>
+    </fieldset>
     <fieldset><legend>Investigação</legend><div class="filter-grid">
       {{ campo('sintomas', 'Início dos sintomas', 'date') }}
       {{ campo('data_coleta', 'Data da coleta', 'date') }}
@@ -58,7 +69,6 @@
     <button type="submit" class="btn btn-primary">Salvar ficha</button>
   </div>
 </form>
-<datalist id="ficha-ubs">{% for unidade in unidades %}<option value="{{ unidade }}">{% endfor %}</datalist>
 <datalist id="ficha-sexos"><option value="FEM"><option value="MASC"><option value="Ignorado"></datalist>
 <datalist id="ficha-sim-nao"><option value="Sim"><option value="Não"></datalist>
 <datalist id="ficha-bloqueios"><option value="Aguarda confirmação"><option value="Realizado"><option value="Não realizado"><option value="Não se aplica"></datalist>
@@ -66,3 +76,5 @@
 <datalist id="ficha-contaminacoes"><option value="Autóctone"><option value="Importado"><option value="Não se aplica"></datalist>
 <datalist id="ficha-criterios"><option value="Laboratorial"><option value="Clínico-epidemiológico"></datalist>
 {% endblock %}
+
+{% block extra_js %}<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='js/dengue_ficha.js', v=APP_VERSION) }}" defer></script>{% endblock %}

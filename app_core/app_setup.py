@@ -173,8 +173,22 @@ def register_access_guards(app):
             return None
 
         endpoint = request.endpoint or ""
+        usuario = _usuario_atual_db()
+        if permissoes.epidemiologia_exclusiva(usuario):
+            from app_core import setores
+            if setores.atual() in (None, "endemias"):
+                if endpoint in {"auth.login", "home.page"}:
+                    return redirect(url_for("geovsatt.pacientes_dengue"))
+                if endpoint in {"static", "auth.login_epidemiologia", "auth.logout", "auth.minha_senha",
+                                "auth.termos", "auth.aceitar_termos", "auth.esqueci_senha", "auth.recuperar_senha"}:
+                    return None
+                if endpoint in permissoes.ENDPOINTS_DENGUE and request.path.startswith("/pacientes-dengue"):
+                    return None
+            if request.path.startswith("/api/"):
+                return jsonify({"erro": "Esta conta tem acesso exclusivo à Vigilância Epidemiológica."}), 403
+            return "Acesso exclusivo à Vigilância Epidemiológica.", 403
         if endpoint in {
-            "static", "auth.login", "auth.logout", "auth.minha_senha", "auth.termos",
+            "static", "auth.login", "auth.login_epidemiologia", "auth.logout", "auth.minha_senha", "auth.termos",
             "auth.aceitar_termos", "auth.esqueci_senha", "auth.recuperar_senha",
             "auth.presenca", "ajuda.api_ajuda",
         }:
@@ -182,12 +196,6 @@ def register_access_guards(app):
 
         from app_core import setores
         setor = setores.atual()
-        coluna_setor = "setor" if setor else "'endemias' AS setor"
-        usuario = db_core.query_one(
-            db_core.configured_target(current_app.config),
-            f"SELECT nivel, {coluna_setor}, somente_laboratorio FROM usuarios WHERE id_usuario=? AND ativo=1",
-            (session["uid"],),
-        )
         if permissoes.central_campo_exclusiva(usuario):
             if setor in {"endemias", "ambiental"} and (
                 not setores.pode_entrar(usuario) or not setores.permite_endpoint(request.endpoint)
@@ -331,6 +339,7 @@ def register_context_processors(app):
             AGENDA_TIPOS=work_types.AGENDA_TYPES,
             AGENDA_FORM_LABELS=work_types.AGENDA_FORM_LABELS,
             usuario_atual=usuario,
+            EPIDEMIOLOGIA_EXCLUSIVA=permissoes.epidemiologia_exclusiva(usuario),
             CENTRAL_CAMPO_EXCLUSIVA=permissoes.central_campo_exclusiva(usuario),
             tem_permissao=lambda capacidade: permissoes.permite(usuario, capacidade),
             pode_gerenciar_conta=lambda alvo: permissoes.pode_gerenciar_conta(usuario, alvo),

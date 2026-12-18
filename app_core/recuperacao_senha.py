@@ -15,13 +15,14 @@ VALIDADE_SEGUNDOS = 15 * 60
 ERRO_LINK = "Link inválido, expirado ou já utilizado. Solicite outro ao responsável pelo sistema."
 
 
-def url_publica(token, base="https://endemias.vsatt.com.br"):
+def url_publica(token, base="https://endemias.vsatt.com.br", *, epidemiologia=False):
     parsed = urlsplit(base)
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
             or parsed.path not in {"", "/"} or parsed.query or parsed.fragment):
         raise ValueError("Endereço de recuperação deve ser uma origem HTTPS configurada.")
     # Fragmento nao e enviado ao servidor, proxy, logs HTTP ou Referer.
-    return base.rstrip("/") + "/recuperar-senha#" + token
+    consulta = "?epidemiologia=1" if epidemiologia else ""
+    return base.rstrip("/") + "/recuperar-senha" + consulta + "#" + token
 
 
 def ensure_schema(conn):

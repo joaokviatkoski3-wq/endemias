@@ -1,6 +1,6 @@
 import logging
 
-from flask import Blueprint, jsonify, make_response, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, jsonify, make_response, redirect, render_template, request, session, url_for
 
 from app_core import audit
 from app_core import auth as auth_core
@@ -46,14 +46,33 @@ def _verificar_senha(senha_digitada, hash_armazenado):
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
-    if session.get("uid"):
+    return _entrar()
+
+
+@bp.route("/vigilancia-epidemiologica/login", methods=["GET", "POST"])
+def login_epidemiologia():
+    if setores.atual() not in (None, "endemias"):
+        abort(404)
+    resposta = make_response(_entrar(epidemiologia=True))
+    resposta.headers["Cache-Control"] = "private, no-store"
+    return resposta
+
+
+def _entrar(*, epidemiologia=False):
+    template = "epidemiologia_login.html" if epidemiologia else "login.html"
+    atual = bh.usuario_atual() if session.get("uid") else None
+    if atual and permissoes.epidemiologia_exclusiva(atual):
+        return redirect(url_for("geovsatt.pacientes_dengue"))
+    if atual and not epidemiologia:
         return redirect(url_for("home.page"))
+    if atual and epidemiologia:
+        return render_template(template, erro="Encerre a sessão atual antes de entrar com a conta exclusiva."), 403
     erro = None
     if request.method == "POST":
         usuario = request.form.get("usuario", "").strip()
         senha = request.form.get("senha", "")
         if len(usuario) > 150 or len(senha) > 1024:
-            return render_template("login.html", erro="Usuario ou senha incorretos."), 400
+            return render_template(template, erro="Usuario ou senha incorretos."), 400
         chave = _chave_login(usuario)
         chave_ip = "ip:" + auth_core.client_ip()
         if _login_bloqueado(chave) or auth_core.login_bloqueado_db(bh.get_db, chave_ip, limite=auth_core.LOGIN_MAX_POR_IP):
@@ -69,15 +88,18 @@ def login():
                 detalhes={"usuario": usuario},
             )
             return render_template(
-                "login.html",
+                template,
                 erro="Muitas tentativas incorretas. Aguarde alguns minutos e tente novamente.",
             ), 429
         u = bh.q1("SELECT * FROM usuarios WHERE usuario=? AND ativo=1", (usuario,))
         if u:
             ok, novo_hash = _verificar_senha(senha, u["senha_hash"])
-            if ok:
+            exclusivo = permissoes.epidemiologia_exclusiva(u)
+            if ok and exclusivo and not epidemiologia and setores.atual() in (None, "endemias"):
+                return redirect(url_for("auth.login_epidemiologia"), code=303)
+            if ok and epidemiologia == exclusivo:
                 if not setores.pode_entrar(u):
-                    return render_template('login.html',erro='Sua conta não possui acesso a este setor. Entre pelo endereço do seu setor.'),403
+                    return render_template(template,erro='Sua conta não possui acesso a este setor. Entre pelo endereço do seu setor.'),403
                 _limpar_login_falhas(chave)
                 session.clear()
                 session.permanent = True
@@ -108,7 +130,9 @@ def login():
                         pass
                 session['sessao_id'] = sessoes.criar(bh.db_target(), u)
                 dest = request.args.get("next", "")
-                if u.get("somente_laboratorio") and u.get("nivel") not in {"admin", "superadmin"}:
+                if epidemiologia:
+                    dest = url_for("geovsatt.pacientes_dengue")
+                elif u.get("somente_laboratorio") and u.get("nivel") not in {"admin", "superadmin"}:
                     dest = url_for("laboratorio_lancamentos.page")
                 elif permissoes.central_campo_exclusiva(u) and (not dest or not _url_segura(dest)):
                     dest = url_for("formularios_kobo.campo_offline")
@@ -127,7 +151,7 @@ def login():
             entidade="usuarios",
             detalhes={"usuario": usuario},
         )
-    return render_template("login.html", erro=erro)
+    return render_template(template, erro=erro)
 
 
 @bp.route("/esqueci-senha")
@@ -178,6 +202,7 @@ def recuperar_senha():
 @login_required
 def logout():
     # A revogacao e obrigatoria; se o banco falhar, nao anunciar logout concluido.
+    exclusivo = permissoes.epidemiologia_exclusiva(bh.usuario_atual())
     sessoes.revogar(bh.db_target())
     try:
         presenca_core.encerrar(bh.db_target(), bh.usuario_atual(), presenca_core.sessao_hash())
@@ -186,7 +211,7 @@ def logout():
         logging.warning("Nao foi possivel encerrar o indicador de presenca.")
     audit.registrar_evento(bh.get_db, "logout", entidade="usuarios", entidade_id=session.get("uid"))
     session.clear()
-    return redirect(url_for("auth.login"))
+    return redirect(url_for("auth.login_epidemiologia" if exclusivo or request.form.get("epidemiologia") == "1" else "auth.login"))
 
 
 @bp.route("/api/presenca", methods=["POST"])
@@ -250,4 +275,5 @@ def aceitar_termos():
                                erro="Leia o termo atual e marque a confirmação para continuar."), 400
     termos_uso.registrar(bh.db_target(), session["uid"])
     session["termo_aceito"] = termos_uso.VERSAO + ":" + termos_uso.HASH
-    return redirect(url_for("home.page"))
+    destino = "geovsatt.pacientes_dengue" if permissoes.epidemiologia_exclusiva(bh.usuario_atual()) else "home.page"
+    return redirect(url_for(destino))

@@ -1,0 +1,49 @@
+.dengue-portal { margin: 0; min-height: 100vh; background: var(--bg, #f2f6fa); color: var(--text); }
+.dengue-portal-top { display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 16px max(20px, calc((100% - 1320px) / 2)); background: var(--surface, white); border-bottom: 1px solid var(--border); }
+.dengue-portal-top > a { color: var(--text); text-decoration: none; }
+.dengue-portal-corpo { width: min(1320px, calc(100% - 40px)); margin: 28px auto; }
+.dengue-painel { display: grid; gap: 18px; }
+.dengue-cabecalho { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; padding: clamp(18px, 3vw, 32px); background: var(--surface, white); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-sm); }
+.dengue-cabecalho h1 { margin: 0; font-size: clamp(23px, 3vw, 34px); }
+.dengue-cabecalho p { margin: 5px 0 0; color: var(--text2, #425670); }
+.dengue-abas, .dengue-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dengue-abas { padding: 6px; background: var(--surface, white); border-radius: 12px; border: 1px solid var(--border); }
+.dengue-abas > a { padding: 8px 12px; border-radius: 7px; color: var(--text2, #425670); font-weight: 650; text-decoration: none; }
+.dengue-abas > a:hover, .dengue-abas > a[aria-current] { background: #e9f1ff; color: #173e88; }
+.dengue-filtros, .dengue-lista, .dengue-ficha fieldset { background: var(--surface, white); border-radius: 12px; border: 1px solid var(--border); min-width: 0; }
+.dengue-filtros summary { cursor: pointer; padding: 13px 16px; font-weight: 650; }
+.dengue-filtros form { padding: 0 16px 16px; }
+.dengue-grade-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 10px 14px; margin-bottom: 12px; }
+.dengue-grade-filtros .f-g { display: flex; flex-direction: column; gap: 5px; color: var(--text2, #425670); }
+.dengue-grade-filtros input, .dengue-grade-filtros select { width: 100%; min-height: 36px; }
+.dengue-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 14px; }
+.dengue-card { display: grid; gap: 12px; padding: 18px; min-height: 110px; text-decoration: none; color: #173c71; background: #eaf2ff; border: 1px solid #cbdcf9; border-radius: 12px; }
+.dengue-card strong { font-size: 32px; line-height: 1; }
+.dengue-card:hover { box-shadow: 0 4px 12px #11284a28; }
+.dengue-investigacao { background: #fff3d6; color: #6d460a; border-color: #eedca7; }
+.dengue-confirmado { background: #ffe8e7; color: #902b2a; border-color: #f2c7c5; }
+.dengue-revisao { background: #eeeafe; color: #54358d; border-color: #dacff6; }
+.dengue-lista { overflow: hidden; }
+.dengue-lista > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; }
+.dengue-lista h2 { font-size: 17px; margin: 0; }
+.dengue-lista table { min-width: 680px; }
+.dengue-lista small { color: var(--text2, #425670); }
+.dengue-tag { display: inline-block; padding: 4px 8px; border-radius: 8px; font-weight: 650; }
+.dengue-motivos { margin: 0; padding-left: 16px; }
+.dengue-ficha fieldset { margin: 0 0 16px; padding: 16px; }
+.dengue-ficha legend { padding: 0 8px; font-weight: 750; }
+.dengue-aviso { background: #fff3d6; color: #6d460a; padding: 12px 14px; border-radius: 8px; }
+.dengue-login { margin: 0; min-height: 100vh; padding: 20px; display: grid; place-items: center; background: #eff5fb; }
+.dengue-login-card { width: min(100%, 420px); border-radius: 16px; padding: clamp(20px, 5vw, 34px); background: white; box-shadow: 0 10px 36px #19395622; }
+.dengue-login-card h1 { font-size: 26px; margin: 12px 0 4px; }
+.dengue-login-card header p { color: #425670; margin: 0 0 22px; }
+.dengue-login-card form { display: grid; gap: 14px; margin-bottom: 16px; }
+.dengue-login-card button { justify-content: center; }
+.dengue-painel :focus-visible, .dengue-login-card :focus-visible { outline: 2px solid #2466bd; outline-offset: 3px; }
+@media(max-width: 560px) {
+    .dengue-portal-corpo { width: calc(100% - 24px); margin: 16px auto; }
+    .dengue-portal-top { padding: 12px; }
+    .dengue-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dengue-card { padding: 12px; }
+    .dengue-grade-filtros { grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); }
+}

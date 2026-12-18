@@ -1,4 +1,5 @@
 import csv
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from io import BytesIO, StringIO
 import json
@@ -6,6 +7,7 @@ from pathlib import Path
 import re
 import sqlite3
 
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from shapely.geometry import mapping
 
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, send_from_directory, stream_with_context, url_for
@@ -43,7 +45,7 @@ LIMITE_PACOTE_OFFLINE = 50 * 1024**2
 @bp.before_request
 def setor_do_mapa():
     setor = setores.atual()
-    if setor == "endemias" and request.endpoint in {"geovsatt.pacientes_dengue", "geovsatt.ficha_dengue", "geovsatt.imprimir_dengue"}:
+    if setor == "endemias" and request.endpoint in permissoes.ENDPOINTS_DENGUE | {"geovsatt.padronizar_ubs_dengue", "geovsatt.imprimir_dengue_geo"}:
         return
     if setor != "geo":
         abort(403)
@@ -76,13 +78,18 @@ def _colecao_camada(target, camada, usuario, parametros=None):
 
 
 def _localizador(target, usuario):
-    malha = geo.malha_bloqueios(target, _base_dir(), usuario)
+    if permissoes.epidemiologia_exclusiva(usuario):
+        malha = geo.quarteiroes(target, _base_dir(), incluir_rg=False, para_dengue=True)
+    else:
+        malha = geo.malha_bloqueios(target, _base_dir(), usuario)
     localizador = enderecos.Localizador(target, geo.BASES, malha, current_app.config["GEOVSATT_CNEFE_CSV"],
                                        bases_cartograficas_db=geo.bases_cartograficas.arquivo(_base_dir()))
     return malha, localizador
 
 
 def _acesso_dengue(usuario):
+    if permissoes.epidemiologia_exclusiva(usuario) and setores.atual() == "endemias":
+        return
     camada = _obter("dengue")
     if not camada["disponivel"] or not geo.pode_ver_camada(bh.db_target(), camada, usuario):
         abort(404)
@@ -111,8 +118,14 @@ def _dados_dengue(*, tolerar_base_indisponivel=False):
             abort(400, "Confira a configuração da base municipal de endereços.")
     try:
         registros = (caso for caso in casos if not ano or str(caso["ano"]) == ano)
+        parametros = request.args.to_dict()
+        unidade = pacientes.ubs_canonica(parametros.get("unidade")) if tolerar_base_indisponivel else ""
+        if unidade:
+            parametros.pop("unidade", None)
         selecionados = vigilancia.filtrar_dengue(
-            vigilancia.preparar_dengue(target, localizador, casos=registros), request.args)
+            vigilancia.preparar_dengue(target, localizador, casos=registros), parametros)
+        if unidade:
+            selecionados = [caso for caso in selecionados if pacientes.ubs_canonica(caso["unidade"]) == unidade]
     except ValueError:
         abort(400, "Confira o período informado.")
     total = len(selecionados)
@@ -131,21 +144,69 @@ def pacientes_dengue():
     usuario = bh.usuario_atual()
     _acesso_dengue(usuario)
     dados = _dados_dengue(tolerar_base_indisponivel=True)
-    gerencia = permissoes.gerencia(usuario)
-    conn = bh.get_db()
-    try:
+    gerencia = permissoes.gerencia(usuario) or permissoes.epidemiologia_exclusiva(usuario)
+    with closing(bh.get_db()) as conn:
+        localidades = pacientes.localidades_ubs(conn)
         fichas = {row["chave"]: dict(row) for row in conn.execute(
-            "SELECT chave,nome,bloqueio,encerrada,revisar_importacao FROM pacientes_dengue"
+            "SELECT chave,nome,bloqueio,encerrada,revisar_importacao,ubs_divergencia_confirmada FROM pacientes_dengue"
         )} if gerencia and db.table_exists(conn, "pacientes_dengue") else {}
-    finally:
-        conn.close()
-    numero = request.args.get("notificacao", "").strip()
-    situacao = request.args.get("resultado", "")
-    revisao = request.args.get("revisao") == "1"
-    dados["casos"] = [caso for caso in dados["casos"]
-                      if numero in caso["notificacao"] and (not situacao or caso["situacao"] == situacao)
-                      and (not revisao or caso["conflito"] or (fichas.get(caso["chave"]) or {}).get("revisar_importacao"))]
-    return render_template("pacientes_dengue.html", **dados, fichas=fichas, gerencia=gerencia)
+    for caso in dados["casos"]:
+        caso["ficha"] = fichas.get(caso["chave"], {})
+        caso["motivos"] = pacientes.pendencias(caso, caso["ficha"])
+        caso["unidade"] = pacientes.ubs_canonica(caso["unidade"]) or caso["unidade"]
+        caso["bloqueio"] = caso["ficha"].get("bloqueio") or ""
+    casos = dados.pop("casos")
+    resumo = {"notificacoes": len(casos), "investigacao": sum(c["situacao"] == "Suspeito ou em investigação" for c in casos),
+              "confirmados": sum(c["situacao"] == "Positivo ou confirmado" for c in casos),
+              "pendencias": sum(bool(c["motivos"]) for c in casos)}
+    abas = {"visao-geral": "Visão geral", "notificacoes": "Notificações", "pendencias": "Pendências", "bloqueios": "Bloqueios"}
+    aba = request.args.get("aba") or ("pendencias" if request.args.get("revisao") == "1" else "visao-geral")
+    if aba not in abas:
+        abort(404)
+    numero, situacao = request.args.get("notificacao", "").strip(), request.args.get("resultado", "")
+    casos = [c for c in casos if numero in c["notificacao"] and (not situacao or c["situacao"] == situacao)]
+    if aba == "pendencias":
+        casos = [c for c in casos if c["motivos"]]
+    if aba == "bloqueios":
+        try:
+            periodo = {"inicio": request.args.get("bloqueio_de", ""), "fim": request.args.get("bloqueio_ate", ""),
+                       "situacao": request.args.get("bloqueio", "")}
+            casos = list(vigilancia.filtrar((c for c in casos if c["bloqueio"] or c["data_bloqueio"]),
+                                          periodo, "data_bloqueio", "localidade", "bloqueio"))
+        except ValueError:
+            abort(400, "Confira o período do bloqueio.")
+    filtros = {k: request.args[k] for k in ("ano", "inicio", "fim", "unidade", "localidade") if k in request.args}
+    return render_template("pacientes_dengue.html", **dados, casos=casos, gerencia=gerencia,
+                           resumo=resumo, aba=aba, abas=abas, filtros=filtros, localidades=localidades,
+                           unidades_territoriais=sorted(pacientes.ubs_territoriais().values()),
+                           pode_padronizar=permissoes.permite(usuario, "tecnica"))
+
+
+@bp.route("/pacientes-dengue/padronizar-ubs", methods=["GET", "POST"])
+@login_required
+@superadmin
+def padronizar_ubs_dengue():
+    if setores.atual() != "endemias":
+        abort(404)
+    assinador = URLSafeTimedSerializer(current_app.secret_key, salt="dengue-padronizar-ubs")
+    with closing(bh.get_db()) as conn:
+        if request.method == "POST":
+            try:
+                dados = assinador.loads(request.form.get("previa", ""), max_age=1800)
+                if dados["usuario"] != bh.usuario_atual()["id_usuario"]:
+                    raise BadSignature("Conta diferente")
+            except BadSignature:
+                flash("A prévia expirou. Confira a lista atualizada antes de aplicar.", "erro")
+                return redirect(url_for("geovsatt.padronizar_ubs_dengue"), code=303)
+            alteradas, puladas = pacientes.aplicar_padronizacao(conn, dados["linhas"])
+            audit.registrar_evento(bh.get_db, "dengue_padronizar_ubs", "pacientes_dengue",
+                                   detalhes={"alteradas": len(alteradas), "puladas": puladas, "fichas": alteradas}, conn=conn)
+            conn.commit()
+            flash(f"{len(alteradas)} fichas atualizadas e {puladas} fichas ignoradas por alterações posteriores.", "sucesso")
+            return redirect(url_for("geovsatt.padronizar_ubs_dengue"), code=303)
+        linhas = pacientes.prever_padronizacao(conn)
+    previa = assinador.dumps({"usuario": bh.usuario_atual()["id_usuario"], "linhas": linhas})
+    return render_template("dengue_padronizar_ubs.html", linhas=linhas, previa=previa)
 
 
 @bp.route("/pacientes-dengue/novo", methods=["GET", "POST"])
@@ -155,7 +216,7 @@ def ficha_dengue(chave=None):
     if setores.atual() not in (None, "endemias"):
         abort(404)
     usuario = bh.usuario_atual()
-    if not permissoes.gerencia(usuario):
+    if not (permissoes.gerencia(usuario) or permissoes.epidemiologia_exclusiva(usuario)):
         abort(403)
     _acesso_dengue(usuario)
     conn = bh.get_db()
@@ -164,6 +225,7 @@ def ficha_dengue(chave=None):
         ficha = pacientes.ficha(conn, chave) if chave else {}
         if ficha is None:
             abort(404)
+        localidades = pacientes.localidades_ubs(conn)
         if request.method == "POST":
             try:
                 identificador = pacientes.salvar(conn, request.form, chave)
@@ -179,13 +241,23 @@ def ficha_dengue(chave=None):
                 return redirect(url_for("geovsatt.ficha_dengue", chave=identificador), code=303)
     finally:
         conn.close()
-    unidades = sorted({caso["unidade"] for caso in dengue.casos(bh.db_target()) if caso["unidade"]})
-    return render_template("paciente_dengue_ficha.html", ficha=ficha, chave=chave,
-                           erro=erro, unidades=unidades), (400 if erro else 200)
+    if chave and not ficha.get("id_localidade") and request.method == "GET":
+        try:
+            _, localizador = _localizador(bh.db_target(), usuario)
+            caso = next(vigilancia.preparar_dengue(bh.db_target(), localizador, chave), {})
+            nome_localidade = rg._norm(caso.get("localidade"))
+            candidatos = [localidade for localidade in localidades if rg._norm(localidade["nome"]) == nome_localidade]
+            if len(candidatos) == 1:
+                ficha["id_localidade"] = candidatos[0]["id_localidade"]
+        except (OSError, ValueError):
+            pass
+    ficha["unidade"] = pacientes.ubs_canonica(ficha.get("unidade")) or ficha.get("unidade", "")
+    return render_template("paciente_dengue_ficha.html", ficha=ficha, chave=chave, erro=erro,
+                           localidades=localidades, unidades=sorted(pacientes.ubs_territoriais().values())), (400 if erro else 200)
 
 
+@bp.get("/geovsatt/dengue/<chave>/mapa-bloqueio", endpoint="imprimir_dengue_geo")
 @bp.get("/pacientes-dengue/<chave>/mapa-bloqueio")
-@bp.get("/geovsatt/dengue/<chave>/mapa-bloqueio")
 @login_required
 def imprimir_dengue(chave):
     target, usuario = bh.db_target(), bh.usuario_atual()
@@ -205,7 +277,7 @@ def imprimir_dengue(chave):
         voltar=url_for("geovsatt.pacientes_dengue") if setores.atual() == "endemias" else (
             url_for("geovsatt.admin_catalogo", aba="dengue") if usuario["nivel"] == "superadmin" else url_for("geovsatt.page")),
         titulo="Mapa de bloqueio de dengue",
-        setor_titulo="Vigilância de Endemias",
+        setor_titulo="Vigilância Epidemiológica" if permissoes.epidemiologia_exclusiva(usuario) else "Vigilância de Endemias",
         referencia=[("Notificação", evento["notificacao"]), ("Data da notificação", evento["data_notificacao"]),
                     ("Localidade", evento["localidade"]), ("Quarteirão", evento["quarteirao"]),
                     ("Data de bloqueio", evento["data_bloqueio"])])

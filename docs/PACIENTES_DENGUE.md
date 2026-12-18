@@ -12,3 +12,25 @@ A migração `0066_pacientes_dengue.sql` cria a tabela de fichas. A aplicação 
 4. Na página, use o filtro **Somente registros para revisão** para conferir números repetidos e pendências de preenchimento. Fichas distintas com o mesmo número de notificação são preservadas e ficam sem ponto no mapa até resolver a colisão. Abas por UBS servem para comparação com a Geral.
 
 As fichas dispensam a atribuição ao ACS, as colunas de status e link de contato e os campos calculados da planilha. Celular e telefone permanecem para uso da equipe. A carga usa os valores da Geral e sinaliza datas opcionais inválidas, coordenadas inválidas ou incompletas e bloqueios realizados sem data.
+
+## Portal da Vigilância Epidemiológica
+
+A entrada fica em `/vigilancia-epidemiologica/login` no endereço de Endemias.
+Na Administração de Usuários, o superadmin cadastra uma conta individual e
+seleciona **Vigilância Epidemiológica**. A conta pode consultar, cadastrar e
+editar fichas de dengue, revisar pendências e imprimir o mapa de bloqueio.
+O acesso às demais páginas e APIs é bloqueado no servidor. Desativar a conta
+revoga suas sessões. Recuperação de senha e termos usam o fluxo do VSATT.
+
+Na versão 2.66.0, o cadastro apresenta Visão geral, Notificações, Pendências e
+Bloqueios. Os cards usam o recorte da consulta e abrem os registros correspondentes.
+A ficha distingue a localidade do endereço, a UBS de referência e a unidade
+notificadora. Ao selecionar a localidade, o formulário sugere a UBS do catálogo.
+Para uma referência diferente, selecione a unidade e confirme a exceção na ficha.
+
+Em **Pendências**, o superadmin pode abrir **Prévia de padronização de UBS**.
+A prévia lista grafias equivalentes da carga Geral de 2026 e expira em 30 minutos.
+A aplicação registra auditoria e ignora fichas que foram editadas após a prévia.
+Referências desconhecidas, divergências territoriais e questões das abas por UBS
+continuam disponíveis para conferência. A migração `0067_portal_epidemiologia.sql`
+adiciona os campos com valores iniciais compatíveis com os registros e contas atuais.

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends ('dengue_portal_base.html' if EPIDEMIOLOGIA_EXCLUSIVA else 'base.html') %}
 {% block title %}Minha Senha{% endblock %}
 {% block page_title %}Minha Senha{% endblock %}
 

@@ -420,6 +420,7 @@ def preparar_dengue(target, localizador, chave=None, *, casos=None):
                 row["localidade"] = props.get("Localidade_nome")
                 row["quarteirao"] = props.get("id_quart")
                 row["estado"] = "Localizado"
+        row["localidade"] = row.get("localidade_confirmada") or row.get("localidade")
         row["rotulo"] = f"Notificação {row['notificacao']}"
         row["id"] = row["chave"]
         yield row

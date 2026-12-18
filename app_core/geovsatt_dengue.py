@@ -135,7 +135,7 @@ def casos(target, chave=None):
         if not db.table_exists(conn, "geovsatt_dengue"):
             return []
         colunas = ", ".join(COLUNAS[:-1])
-        consulta = f"SELECT {colunas}, conflito, 0 AS cadastro_interno FROM geovsatt_dengue e WHERE ativo=1"
+        consulta = f"SELECT {colunas}, conflito, 0 AS cadastro_interno, NULL AS localidade_confirmada FROM geovsatt_dengue e WHERE ativo=1"
         if db.table_exists(conn, "pacientes_dengue"):
             consulta += f"""
                 AND NOT EXISTS (SELECT 1 FROM pacientes_dengue p WHERE p.ano=e.ano
@@ -144,7 +144,9 @@ def casos(target, chave=None):
                 SELECT {colunas}, CASE WHEN EXISTS (
                     SELECT 1 FROM pacientes_dengue outro WHERE outro.chave<>p.chave
                        AND outro.ano=p.ano AND outro.notificacao=p.notificacao
-                ) THEN 1 ELSE 0 END AS conflito, 1 AS cadastro_interno FROM pacientes_dengue p
+                ) THEN 1 ELSE 0 END AS conflito, 1 AS cadastro_interno,
+                    (SELECT l.nome FROM localidades l WHERE l.id_localidade=p.id_localidade) AS localidade_confirmada
+                FROM pacientes_dengue p
             """
         condicao, parametros = ("WHERE chave=?", (chave,)) if chave else ("", ())
         return [db.serialize_row(row) for row in conn.execute(f"""

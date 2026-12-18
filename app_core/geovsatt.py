@@ -389,14 +389,14 @@ def _caminhar_coordenadas(coordinates):
         yield from _caminhar_coordenadas(item)
 
 
-def _fonte_territorial(db_path, codigo, usuario):
-    if usuario is None:
+def _fonte_territorial(db_path, codigo, usuario, *, para_dengue=False):
+    if usuario is None and not para_dengue:
         return None
     try:
         camada = catalogo_core.obter(db_path, FONTES_TERRITORIAIS[codigo], BASES, incluir_dados=True)
     except catalogo_core.CamadaAusente:
         return None
-    if camada["id_versao"] and camada["tipo"] == "poligono" and pode_ver_camada(db_path, camada, usuario):
+    if camada["id_versao"] and camada["tipo"] == "poligono" and (para_dengue or pode_ver_camada(db_path, camada, usuario)):
         return json.loads(camada["geojson"])
     return None
 
@@ -453,8 +453,8 @@ def _vinculos_por_malha_anterior(db_path, base_dir, features, codigos):
             if len(ids) == 1 and confirmacoes[nome] >= 2}
 
 
-def quarteiroes(db_path, base_dir, *, incluir_rg=True, usuario=None):
-    data = _fonte_territorial(db_path, "quarteiroes", usuario)
+def quarteiroes(db_path, base_dir, *, incluir_rg=True, usuario=None, para_dengue=False):
+    data = _fonte_territorial(db_path, "quarteiroes", usuario, para_dengue=para_dengue)
     importada = data is not None
     if importada:
         codigos = _codigos_localidades(db_path)

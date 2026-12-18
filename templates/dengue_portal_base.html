@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Pacientes de dengue{% endblock %} · Vigilância Epidemiológica</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=APP_VERSION) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dengue.css', v=APP_VERSION) }}">
+</head>
+<body class="dengue-portal">
+  <header class="dengue-portal-top">
+    <a href="{{ url_for('geovsatt.pacientes_dengue') }}"><strong>Vigilância Epidemiológica</strong></a>
+    <div class="dengue-acoes">
+      <a class="btn btn-outline btn-sm" href="{{ url_for('auth.minha_senha') }}">Minha senha</a>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline btn-sm">Sair</button>
+      </form>
+    </div>
+  </header>
+  <main class="dengue-portal-corpo">
+    {% for categoria, mensagem in get_flashed_messages(with_categories=true) %}
+    <p class="dengue-aviso" role="status">{{ mensagem }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

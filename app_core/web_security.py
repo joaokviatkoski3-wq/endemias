@@ -16,7 +16,7 @@ from app_core import permissoes
 
 APP_ASSET_ENDPOINTS = {"static", "formularios.sw_js", "formularios.manifest", "formularios.manifest_campo",
                        "geovsatt.manifest_mapa", "geovsatt.worker_mapa", "geovsatt.mapa_offline"}
-PUBLIC_ENDPOINTS = APP_ASSET_ENDPOINTS | {"auth.login", "auth.logout", "auth.esqueci_senha", "auth.recuperar_senha"}
+PUBLIC_ENDPOINTS = APP_ASSET_ENDPOINTS | {"auth.login", "auth.login_epidemiologia", "auth.logout", "auth.esqueci_senha", "auth.recuperar_senha"}
 TERMS_ENDPOINTS = {"auth.termos", "auth.aceitar_termos", "auth.minha_senha", "auth.presenca"}
 
 

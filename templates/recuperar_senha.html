@@ -29,7 +29,7 @@
     {% else %}
       {% if erro %}<div class="erro" role="alert">{{ erro }}</div>{% endif %}
       <p id="sem-link" hidden>Abra o link completo entregue pelo administrador. Se ele expirou ou já foi usado, solicite outro.</p>
-      <form method="POST" action="{{ url_for('auth.recuperar_senha') }}" id="recuperar-form" hidden>
+      <form method="POST" action="{{ url_for('auth.recuperar_senha', epidemiologia=request.args.get('epidemiologia')) }}" id="recuperar-form" hidden>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="token" id="recuperacao-token" value="{{ token or '' }}">
         <p>Use uma senha com pelo menos 10 caracteres, diferente das que você utiliza em outros serviços.</p>
@@ -54,7 +54,7 @@
       })();
       </script>
     {% endif %}
-      <div class="voltar"><a href="{{ url_for('auth.login') }}">Voltar para entrar no sistema</a></div>
+      <div class="voltar"><a href="{{ url_for('auth.login_epidemiologia' if request.args.get('epidemiologia') == '1' else 'auth.login') }}">Voltar para entrar no sistema</a></div>
     </div>
   </div>
   <div class="footer">{{ APP_VERSION_LABEL.replace('Endemias', 'VSATT') if SETOR_ATUAL == 'ambiental' else APP_VERSION_LABEL }}{% include "_marca_ambiental_provisoria.html" %}</div>

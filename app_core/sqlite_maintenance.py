@@ -209,6 +209,9 @@ def ensure_schema_compatibility(db_path):
             migrations.append("visita_acs")
         if _ensure_acs_catalogo_table(conn):
             migrations.append("acs_catalogo")
+        if _table_exists(conn, "usuarios") and "somente_epidemiologia" not in _table_columns(conn, "usuarios"):
+            conn.execute("ALTER TABLE usuarios ADD COLUMN somente_epidemiologia INTEGER NOT NULL DEFAULT 0 CHECK(somente_epidemiologia IN (0,1))")
+            migrations.append("usuarios_epidemiologia")
         if _ensure_usuarios_agente_column(conn):
             migrations.append("usuarios_agente")
         if _ensure_superadmin(conn):

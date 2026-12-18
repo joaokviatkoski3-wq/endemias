@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -20,7 +21,7 @@ from PIL import Image
 from shapely.geometry import box, mapping, shape
 
 import app
-from app_core import auth, db, dominios, geovsatt_busca, geovsatt_openfreemap, liraa, liraa_kobo, registro_geografico, sessoes
+from app_core import auth, db, dominios, geovsatt_busca, geovsatt_openfreemap, liraa, liraa_kobo, registro_geografico, sessoes, usuarios
 from app_core import geovsatt, geovsatt_bloqueios, geovsatt_dengue, geovsatt_enderecos, ovitrampas_risco, pacientes_dengue
 from app_core.version import APP_VERSION
 from scripts.preparar_massa_web_teste import preparar
@@ -870,10 +871,10 @@ class GeoVSATTTests(unittest.TestCase):
         self.assertEqual(resp.json["features"][0]["geometry"]["coordinates"], [lon, lat])
         self.assertEqual(resp.json["features"][0]["properties"]["fonte_coordenadas"], "Google Sheets")
         endemias = self.client(self.endemias)
-        pacientes = endemias.get("/pacientes-dengue?ano=2026")
+        pacientes = endemias.get("/pacientes-dengue?ano=2026&aba=notificacoes")
         self.assertIn(b"Imprimir mapa de bloqueio", pacientes.data)
         self.assertNotIn(b"9001", pacientes.data)
-        historico = endemias.get("/pacientes-dengue?ano=2025")
+        historico = endemias.get("/pacientes-dengue?ano=2025&aba=notificacoes")
         self.assertIn(b"9001", historico.data)
         self.assertNotIn(b"Imprimir mapa de bloqueio", historico.data)
         self.assertEqual(cliente.get("/geovsatt/dengue/2025:9001/mapa-bloqueio").status_code, 404)
@@ -910,7 +911,7 @@ class GeoVSATTTests(unittest.TestCase):
         self.assertEqual(endemias.post(url, data=dados).status_code, 400)
         self.assertEqual(endemias.post(ficha_url, data=dados | {"revisao": "1", "resultado": "Descartado"}).status_code, 303)
         self.assertEqual(endemias.post(ficha_url, data=dados | {"revisao": "1"}).status_code, 400)
-        self.assertIn(dados["nome"].encode(), endemias.get("/pacientes-dengue?ano=2026").data)
+        self.assertIn(dados["nome"].encode(), endemias.get("/pacientes-dengue?ano=2026&aba=notificacoes").data)
         mapa = self.client().get("/api/geovsatt/camadas/dengue")
         self.assertEqual(mapa.status_code, 200)
         self.assertNotIn(dados["nome"].encode(), mapa.data)
@@ -943,6 +944,76 @@ class GeoVSATTTests(unittest.TestCase):
             self.assertTrue(ficha["numero_repetido"])
             self.assertIn("Bloqueio realizado sem data", ficha["revisar_importacao"])
             self.assertIn("Data da coleta inválida", ficha["revisar_importacao"])
+
+    def test_portal_epidemiologia_restringe_conta_no_servidor(self):
+        self._malha_vigilancia()
+        target = str(self.path)
+        senha = "Senha-de-teste-934"
+        uid = usuarios.criar(target, {"nome": "Epidemiologia fictícia", "usuario": "epificha",
+                             "senha": senha, "somente_epidemiologia": "1"}, actor_id=1)
+        client = self.endemias.test_client()
+        login = "/vigilancia-epidemiologica/login"
+        self.assertEqual(client.get(login).status_code, 200)
+        dados_login = {"usuario": "epificha", "senha": senha}
+        self.assertEqual(client.post("/login", data=dados_login).location, login)
+        self.assertEqual(client.post(login + "?next=/admin/usuarios", data=dados_login).location, "/pacientes-dengue")
+        portal = client.get("/pacientes-dengue?ano=2026")
+        self.assertEqual(portal.status_code, 200)
+        self.assertIn(b'Minha senha', portal.data)
+        self.assertNotIn(b'Ajuda do sistema', portal.data)
+        for rota in ("/relatorio-agente", "/admin/usuarios", "/api/geovsatt/catalogo", "/api/presenca",
+                     "/geovsatt/dengue/1/mapa-bloqueio", "/pacientes-dengue/padronizar-ubs"):
+            self.assertEqual(client.get(rota).status_code, 403, rota)
+        self.assertEqual(client.post("/admin/usuarios/criar", data={}).status_code, 403)
+        dados = {"nome": "Paciente fictício", "notificacao": "195",
+                 "data_notificacao": "2026-11-02", "resultado": "Confirmado",
+                 "latitude": "-25.31", "longitude": "-49.31", "endereco": "Rua de teste"}
+        resposta = client.post("/pacientes-dengue/novo", data=dados)
+        self.assertEqual(resposta.status_code, 303)
+        ficha = resposta.location
+        mapa = ficha.replace("/ficha", "/mapa-bloqueio")
+        self.assertEqual(client.get(mapa).status_code, 200)
+        self.assertEqual(client.post(ficha, data=dados | {"revisao": "1", "bloqueio": "Realizado"}).status_code, 303)
+        self.assertIn(b'Paciente fict', client.get("/pacientes-dengue?ano=2026&aba=bloqueios").data)
+        cookie = client.get_cookie(self.endemias.config["SESSION_COOKIE_NAME"])
+        self.assertEqual(client.post("/logout").location, login)
+        client.set_cookie(cookie.key, cookie.value)
+        self.assertEqual(client.get("/pacientes-dengue").status_code, 302)
+        self.assertEqual(client.post(login, data=dados_login).status_code, 302)
+        usuarios.editar(target, uid, "ativo", "0", usuario_atual_id=1)
+        self.assertEqual(client.get("/pacientes-dengue").status_code, 302)
+        with closing(db.connect(target)) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM usuarios_sessoes WHERE usuario_id=?", (uid,)).fetchone()[0], 0)
+
+    def test_ubs_dengue_previa_preserva_edicao_posterior(self):
+        target = str(self.path)
+        self.assertEqual(pacientes_dengue.ubs_canonica("ubs grasiela"), "UBS Graziela")
+        self.assertEqual(pacientes_dengue.ubs_canonica("Sem correspondência"), "")
+        caso = {"conflito": False, "cadastro_interno": True, "centro": (1, 2),
+                "unidade": "UBS Roma", "localidade": "Sede"}
+        self.assertIn("UBS de referência difere da localidade", pacientes_dengue.pendencias(caso, {}))
+        self.assertEqual(pacientes_dengue.pendencias(caso, {"ubs_divergencia_confirmada": 1}), [])
+        with closing(db.connect(target)) as conn:
+            geovsatt_enderecos.ensure_schema(conn)
+            conn.executemany("""INSERT INTO pacientes_dengue
+                (chave,ano,notificacao,nome,data_notificacao,unidade,importado) VALUES (?,?,?,?,?,?,1)""", (
+                ("a", 2026, "1", "Teste", "2026-01-01", "ubs grasiela"),
+                ("b", 2026, "2", "Teste", "2026-01-02", "ubs sede"),
+                ("c", 2026, "3", "Teste", "2026-01-03", "Ignorada"),
+            ))
+            conn.commit()
+        client = self.client(self.endemias)
+        url = "/pacientes-dengue/padronizar-ubs"
+        previa = client.get(url)
+        self.assertEqual(previa.status_code, 200)
+        assinatura = re.search(rb'name="previa" value="([^"]+)"', previa.data).group(1).decode()
+        with closing(db.connect(target)) as conn:
+            conn.execute("UPDATE pacientes_dengue SET unidade='UBS Roma', revisao=2 WHERE chave='b'")
+            conn.commit()
+        self.assertEqual(client.post(url, data={"previa": assinatura}).status_code, 303)
+        with closing(db.connect(target)) as conn:
+            self.assertEqual([r[0] for r in conn.execute("SELECT unidade FROM pacientes_dengue ORDER BY chave")],
+                             ["UBS Graziela", "UBS Roma", "Ignorada"])
 
     def _malha_vigilancia(self):
         area = box(-49.32, -25.32, -49.30, -25.30)

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Vigilância Epidemiológica | Acesso</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=APP_VERSION) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dengue.css', v=APP_VERSION) }}">
+</head>
+<body class="dengue-login">
+  <main class="dengue-login-card">
+    <header>
+      <img src="{{ url_for('static', filename='img/logo_endemias.png') }}" alt="" width="80">
+      <h1>Vigilância Epidemiológica</h1>
+      <p>Pacientes de dengue · Almirante Tamandaré</p>
+    </header>
+    {% if erro %}<p role="alert" class="dengue-aviso">{{ erro }}</p>{% endif %}
+    {% if EPIDEMIOLOGIA_EXCLUSIVA or not usuario_atual %}
+    <form method="post" action="{{ url_for('auth.login_epidemiologia') }}">
+      <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+      <div class="f-g"><label for="epi-usuario">Usuário</label><input id="epi-usuario" name="usuario" autocomplete="username" maxlength="150" required></div>
+      <div class="f-g"><label for="epi-senha">Senha</label><input id="epi-senha" name="senha" type="password" autocomplete="current-password" maxlength="1024" required></div>
+      <button class="btn btn-primary" type="submit">Entrar</button>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+      <input name="epidemiologia" type="hidden" value="1">
+      <button class="btn btn-primary" type="submit">Sair da sessão atual</button>
+    </form>
+    {% endif %}
+    <a href="{{ url_for('auth.esqueci_senha', epidemiologia=1) }}">Esqueci minha senha</a>
+  </main>
+</body>
+</html>

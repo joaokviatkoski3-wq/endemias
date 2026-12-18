@@ -715,6 +715,7 @@ def admin_criar_usuario():
                 "nivel": dados.get("nivel", "visualizador"),
                 "acesso_laboratorio": acesso_laboratorio,
                 "somente_laboratorio": somente_laboratorio,
+                "somente_epidemiologia": dados.get("somente_epidemiologia") == "1",
                 "id_agente": dados.get("id_agente") or None,
             },
         )
@@ -772,9 +773,9 @@ def admin_gerar_recuperacao(uid):
     if auth_core.login_bloqueado_db(bh.get_db, chave, limite=20):
         return jsonify({"erro": "Limite de links atingido. Aguarde 15 minutos."}), 429
     base = current_app.config.get("RECOVERY_BASE_URL", "https://endemias.vsatt.com.br")
+    target_user = bh.q1("SELECT * FROM usuarios WHERE id_usuario=?", (uid,))
     if current_app.config.get('SETORES_ENABLED'):
         from app_core import setores
-        target_user=bh.q1('SELECT * FROM usuarios WHERE id_usuario=?',(uid,))
         sector=(target_user or {}).get('setor','endemias') if (target_user or {}).get('nivel') not in {'admin','superadmin'} else setores.atual()
         base='https://'+sector+'.'+current_app.config['DOMINIO_BASE']
     try:
@@ -788,7 +789,7 @@ def admin_gerar_recuperacao(uid):
     except ValueError as exc:
         return jsonify({"erro": str(exc)}), 400
     auth_core.registrar_login_falha_db(bh.get_db, chave)
-    return jsonify({"ok": True, "url": recuperacao_senha.url_publica(token, base), "validade_minutos": 15})
+    return jsonify({"ok": True, "url": recuperacao_senha.url_publica(token, base, epidemiologia=bool((target_user or {}).get("somente_epidemiologia"))), "validade_minutos": 15})
 
 
 @bp.route("/admin/usuarios/<int:uid>/resetar-senha", methods=["POST"])
