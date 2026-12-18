@@ -401,16 +401,17 @@ def importar_coordenadas(target, conteudo, localizador, *, formato="csv", aplica
             "total_problemas": len(problemas)}
 
 
-def preparar_dengue(target, localizador, chave=None):
-    for row in dengue.casos(target, chave):
+def preparar_dengue(target, localizador, chave=None, *, casos=None):
+    for row in dengue.casos(target, chave) if casos is None else casos:
         row["situacao"] = dengue.situacao(row["resultado"])
         row["centro"] = None
         row["estado"] = "Notificação conflitante" if row["conflito"] else (
             "Endereço pendente de localização" if row["endereco"] else "Sem endereço")
-        if not row["conflito"]:
+        if localizador is not None and not row["conflito"]:
             coords = enderecos.ponto(row["latitude"], row["longitude"])
             props = localizador.validar(coords, aceitar_sem_quarteirao=True)
-            localizado = (coords, props, "Google Sheets") if props is not None else localizador.localizar(row["endereco"])
+            fonte = "Cadastro de dengue" if row.get("cadastro_interno") else "Google Sheets"
+            localizado = (coords, props, fonte) if props is not None else localizador.localizar(row["endereco"])
             if localizado:
                 row["centro"], props, row["fonte_coordenadas"] = localizado
             elif coords:
@@ -465,7 +466,7 @@ def camada_dengue(target, codigo, parametros, malha, localizador):
                 eventos.append(row)
     if codigo == DENGUE[2]:
         features = bloqueios.execucao(target, "dengue", eventos, malha, periodo=periodo, raio_mapa=raio)
-    return colecao(features, "Abas gerais de dengue do Google Sheets")
+    return colecao(features, "Registros de dengue do VSATT")
 
 
 def _pontos_aproximados(aproximaveis, localizador, malha, obter_logradouros):

@@ -1,0 +1,33 @@
+CREATE TABLE IF NOT EXISTS pacientes_dengue (
+    chave TEXT PRIMARY KEY,
+    ano INTEGER NOT NULL,
+    notificacao TEXT NOT NULL,
+    nome TEXT NOT NULL,
+    data_notificacao TEXT NOT NULL,
+    origem TEXT NOT NULL DEFAULT '',
+    unidade TEXT NOT NULL DEFAULT '',
+    endereco TEXT NOT NULL DEFAULT '',
+    resultado TEXT NOT NULL DEFAULT '',
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    ids TEXT NOT NULL DEFAULT '',
+    sexo TEXT NOT NULL DEFAULT '',
+    nascimento TEXT NOT NULL DEFAULT '',
+    celular TEXT NOT NULL DEFAULT '',
+    telefone TEXT NOT NULL DEFAULT '',
+    bloqueio TEXT NOT NULL DEFAULT '',
+    data_bloqueio TEXT NOT NULL DEFAULT '',
+    sintomas TEXT NOT NULL DEFAULT '',
+    data_coleta TEXT NOT NULL DEFAULT '',
+    realizou_coleta TEXT NOT NULL DEFAULT '',
+    contaminacao TEXT NOT NULL DEFAULT '',
+    encerrada TEXT NOT NULL DEFAULT '',
+    criterio TEXT NOT NULL DEFAULT '',
+    observacoes TEXT NOT NULL DEFAULT '',
+    revisar_importacao TEXT NOT NULL DEFAULT '',
+    notificacao_origem TEXT NOT NULL DEFAULT '',
+    importado INTEGER NOT NULL DEFAULT 0 CHECK (importado IN (0,1)),
+    revisao INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX IF NOT EXISTS idx_pacientes_dengue_notificacao ON pacientes_dengue (ano, notificacao);

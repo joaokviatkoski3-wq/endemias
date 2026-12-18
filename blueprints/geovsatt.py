@@ -10,7 +10,8 @@ from shapely.geometry import mapping
 
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, send_from_directory, stream_with_context, url_for
 
-from app_core import audit
+from app_core import audit, db, permissoes
+from app_core import pacientes_dengue as pacientes
 from app_core import blueprint_helpers as bh
 from app_core import geovsatt as geo
 from app_core import geovsatt_busca as busca
@@ -42,7 +43,7 @@ LIMITE_PACOTE_OFFLINE = 50 * 1024**2
 @bp.before_request
 def setor_do_mapa():
     setor = setores.atual()
-    if setor == "endemias" and request.endpoint in {"geovsatt.pacientes_dengue", "geovsatt.imprimir_dengue"}:
+    if setor == "endemias" and request.endpoint in {"geovsatt.pacientes_dengue", "geovsatt.ficha_dengue", "geovsatt.imprimir_dengue"}:
         return
     if setor != "geo":
         abort(403)
@@ -96,26 +97,30 @@ def page_dengue():
     }), code=303)
 
 
-def _dados_dengue():
+def _dados_dengue(*, tolerar_base_indisponivel=False):
     target, usuario = bh.db_target(), bh.usuario_atual()
+    casos = dengue.casos(target)
+    ano_atual = str(datetime.now().year)
+    anos = sorted({str(caso["ano"]) for caso in casos} | {ano_atual}, reverse=True)
+    ano = request.args.get("ano", ano_atual)
+    localizador = None
     try:
         _, localizador = _localizador(target, usuario)
-        casos = list(vigilancia.preparar_dengue(target, localizador))
-        anos = sorted({str(caso["ano"]) for caso in casos} | {str(datetime.now().year)}, reverse=True)
-        ano = request.args.get("ano", str(datetime.now().year))
-        selecionados = vigilancia.filtrar_dengue(
-            (caso for caso in casos if not ano or str(caso["ano"]) == ano), request.args)
     except (OSError, ValueError):
-        abort(400, "Confira o período e a configuração da base municipal de endereços.")
+        if not tolerar_base_indisponivel:
+            abort(400, "Confira a configuração da base municipal de endereços.")
+    try:
+        registros = (caso for caso in casos if not ano or str(caso["ano"]) == ano)
+        selecionados = vigilancia.filtrar_dengue(
+            vigilancia.preparar_dengue(target, localizador, casos=registros), request.args)
+    except ValueError:
+        abort(400, "Confira o período informado.")
     total = len(selecionados)
     pendentes = sum(not row["centro"] for row in selecionados)
     if request.args.get("pendentes") == "1":
         selecionados = [row for row in selecionados if not row["centro"]]
-    estado = dengue.estado(target)
-    desatualizada = estado and datetime.fromisoformat(estado["sincronizado_em"]) < datetime.now(timezone.utc) - timedelta(minutes=30)
-    return {"casos": selecionados, "sincronizacao": estado, "desatualizada": desatualizada,
-            "total": total, "pendentes": pendentes, "ano": ano, "anos": anos,
-            "configurado": dengue.configurado(current_app.config)}
+    return {"casos": selecionados, "total": total, "pendentes": pendentes, "ano": ano, "anos": anos,
+            "unidades": sorted({caso["unidade"] for caso in casos if caso["unidade"]})}
 
 
 @bp.get("/pacientes-dengue")
@@ -123,10 +128,60 @@ def _dados_dengue():
 def pacientes_dengue():
     if setores.atual() not in (None, "endemias"):
         abort(404)
-    _acesso_dengue(bh.usuario_atual())
-    dados = _dados_dengue()
-    dados["casos"] = [caso for caso in dados["casos"] if caso["situacao"] != "Negativo ou descartado" or caso["ano"] < 2026]
-    return render_template("pacientes_dengue.html", **dados)
+    usuario = bh.usuario_atual()
+    _acesso_dengue(usuario)
+    dados = _dados_dengue(tolerar_base_indisponivel=True)
+    gerencia = permissoes.gerencia(usuario)
+    conn = bh.get_db()
+    try:
+        fichas = {row["chave"]: dict(row) for row in conn.execute(
+            "SELECT chave,nome,bloqueio,encerrada,revisar_importacao FROM pacientes_dengue"
+        )} if gerencia and db.table_exists(conn, "pacientes_dengue") else {}
+    finally:
+        conn.close()
+    numero = request.args.get("notificacao", "").strip()
+    situacao = request.args.get("resultado", "")
+    revisao = request.args.get("revisao") == "1"
+    dados["casos"] = [caso for caso in dados["casos"]
+                      if numero in caso["notificacao"] and (not situacao or caso["situacao"] == situacao)
+                      and (not revisao or caso["conflito"] or (fichas.get(caso["chave"]) or {}).get("revisar_importacao"))]
+    return render_template("pacientes_dengue.html", **dados, fichas=fichas, gerencia=gerencia)
+
+
+@bp.route("/pacientes-dengue/novo", methods=["GET", "POST"])
+@bp.route("/pacientes-dengue/<chave>/ficha", methods=["GET", "POST"])
+@login_required
+def ficha_dengue(chave=None):
+    if setores.atual() not in (None, "endemias"):
+        abort(404)
+    usuario = bh.usuario_atual()
+    if not permissoes.gerencia(usuario):
+        abort(403)
+    _acesso_dengue(usuario)
+    conn = bh.get_db()
+    erro = None
+    try:
+        ficha = pacientes.ficha(conn, chave) if chave else {}
+        if ficha is None:
+            abort(404)
+        if request.method == "POST":
+            try:
+                identificador = pacientes.salvar(conn, request.form, chave)
+            except ValueError as exc:
+                conn.rollback()
+                erro = str(exc)
+                ficha |= request.form.to_dict()
+            else:
+                acao = "paciente_dengue_editado" if chave else "paciente_dengue_cadastrado"
+                audit.registrar_evento(bh.get_db, acao, "pacientes_dengue", identificador, conn=conn)
+                conn.commit()
+                flash("Ficha salva.", "sucesso")
+                return redirect(url_for("geovsatt.ficha_dengue", chave=identificador), code=303)
+    finally:
+        conn.close()
+    unidades = sorted({caso["unidade"] for caso in dengue.casos(bh.db_target()) if caso["unidade"]})
+    return render_template("paciente_dengue_ficha.html", ficha=ficha, chave=chave,
+                           erro=erro, unidades=unidades), (400 if erro else 200)
 
 
 @bp.get("/pacientes-dengue/<chave>/mapa-bloqueio")
@@ -154,20 +209,6 @@ def imprimir_dengue(chave):
         referencia=[("Notificação", evento["notificacao"]), ("Data da notificação", evento["data_notificacao"]),
                     ("Localidade", evento["localidade"]), ("Quarteirão", evento["quarteirao"]),
                     ("Data de bloqueio", evento["data_bloqueio"])])
-
-
-@bp.post("/geovsatt/dengue/sincronizar")
-@login_required
-@superadmin
-def sincronizar_dengue():
-    try:
-        resultado = dengue.sincronizar(bh.db_target(), current_app.config)
-    except ValueError as exc:
-        flash(str(exc), "erro")
-    else:
-        audit.registrar_evento(bh.get_db, "geovsatt_sincronizar_dengue", "dengue", detalhes={"total": resultado["total"]})
-        flash(f'{resultado["total"]} notificações no espelho anual.', "sucesso")
-    return redirect(url_for("geovsatt.admin_catalogo", aba="dengue"), code=303)
 
 
 @bp.get("/geovsatt/admin/coletas-tubo")

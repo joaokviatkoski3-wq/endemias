@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Ficha de dengue{% endblock %}
+{% block page_title %}Ficha de dengue{% endblock %}
+{% macro campo(nome, rotulo, tipo='text', obrigatorio=false, lista=none) %}
+<div class="f-g">
+  <label for="ficha-{{ nome }}">{{ rotulo }}</label>
+  <input id="ficha-{{ nome }}" name="{{ nome }}" type="{{ tipo }}" value="{{ ficha.get(nome) if ficha.get(nome) is not none else '' }}"
+         {% if obrigatorio %}required{% endif %}{% if lista %} list="{{ lista }}"{% endif %}
+         {% if tipo != 'date' %}maxlength="500"{% endif %}{% if nome == 'notificacao' %} inputmode="numeric"{% endif %}>
+</div>
+{% endmacro %}
+{% block content %}
+<section class="page-hero">
+  <div><h1>{{ 'Ficha de dengue' if chave else 'Nova notificação de dengue' }}</h1></div>
+  <a class="btn btn-outline" href="{{ url_for('geovsatt.pacientes_dengue') }}">Voltar às notificações</a>
+</section>
+{% if erro %}<p role="alert" class="alert alert-error">{{ erro }}</p>{% endif %}
+<form method="post" class="filter-card" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="revisao" value="{{ ficha.get('revisao', '') }}">
+  <div class="filter-body open">
+    {% if ficha.numero_repetido %}<p role="status">Este número aparece em mais de uma ficha do mesmo ano. Confira a notificação de origem.</p>{% endif %}
+    {% if ficha.revisar_importacao %}
+      <p><strong>Pendências da importação</strong></p>
+      <ul>{% for aviso in ficha.revisar_importacao.splitlines() %}<li>{{ aviso }}</li>{% endfor %}</ul>
+      <label><input type="checkbox" name="revisado" value="1"> Marcar pendências da importação como revisadas</label>
+    {% endif %}
+    <fieldset><legend>Notificação e paciente</legend><div class="filter-grid">
+      {{ campo('notificacao', 'Número da notificação', obrigatorio=true) }}
+      {{ campo('data_notificacao', 'Data da notificação', 'date', true) }}
+      {{ campo('origem', 'Unidade notificadora') }}
+      {{ campo('nome', 'Nome do paciente', obrigatorio=true) }}
+      {{ campo('ids', 'IDS') }}
+      {{ campo('nascimento', 'Data de nascimento', 'date') }}
+      {{ campo('sexo', 'Sexo', lista='ficha-sexos') }}
+      {{ campo('celular', 'Celular', 'tel') }}
+      {{ campo('telefone', 'Telefone', 'tel') }}
+    </div></fieldset>
+    <fieldset><legend>Endereço e bloqueio</legend><div class="filter-grid">
+      {{ campo('unidade', 'UBS de referência', lista='ficha-ubs') }}
+      {{ campo('endereco', 'Endereço') }}
+      {{ campo('latitude', 'Latitude') }}
+      {{ campo('longitude', 'Longitude') }}
+      {{ campo('bloqueio', 'Situação do bloqueio', lista='ficha-bloqueios') }}
+      {{ campo('data_bloqueio', 'Data do bloqueio', 'date') }}
+    </div></fieldset>
+    <fieldset><legend>Investigação</legend><div class="filter-grid">
+      {{ campo('sintomas', 'Início dos sintomas', 'date') }}
+      {{ campo('data_coleta', 'Data da coleta', 'date') }}
+      {{ campo('realizou_coleta', 'Realizou coleta', lista='ficha-sim-nao') }}
+      {{ campo('resultado', 'Resultado', lista='ficha-resultados') }}
+      {{ campo('contaminacao', 'Contaminação', lista='ficha-contaminacoes') }}
+      {{ campo('criterio', 'Critério', lista='ficha-criterios') }}
+      {{ campo('encerrada', 'Notificação encerrada', lista='ficha-sim-nao') }}
+    </div>
+    <div class="f-g"><label for="ficha-observacoes">Observações</label><textarea id="ficha-observacoes" name="observacoes" maxlength="8000" rows="4">{{ ficha.get('observacoes', '') }}</textarea></div>
+    </fieldset>
+    <button type="submit" class="btn btn-primary">Salvar ficha</button>
+  </div>
+</form>
+<datalist id="ficha-ubs">{% for unidade in unidades %}<option value="{{ unidade }}">{% endfor %}</datalist>
+<datalist id="ficha-sexos"><option value="FEM"><option value="MASC"><option value="Ignorado"></datalist>
+<datalist id="ficha-sim-nao"><option value="Sim"><option value="Não"></datalist>
+<datalist id="ficha-bloqueios"><option value="Aguarda confirmação"><option value="Realizado"><option value="Não realizado"><option value="Não se aplica"></datalist>
+<datalist id="ficha-resultados"><option value="Em investigação"><option value="Confirmado"><option value="Descartado"></datalist>
+<datalist id="ficha-contaminacoes"><option value="Autóctone"><option value="Importado"><option value="Não se aplica"></datalist>
+<datalist id="ficha-criterios"><option value="Laboratorial"><option value="Clínico-epidemiológico"></datalist>
+{% endblock %}

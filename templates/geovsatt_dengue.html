@@ -2,21 +2,8 @@
   <div class="gc-painel-cabecalho">
     <div>
       <h2>Notificações de dengue e pendências</h2>
-    {% if sincronizacao %}
-    <p>Última atualização <time datetime="{{ sincronizacao.sincronizado_em }}">{{ sincronizacao.sincronizado_em[:16]|replace('T', ' ') }} UTC</time>.</p>
-    {% if desatualizada %}<p role="status">A planilha está há mais de 30 minutos sem atualização no GeoVSATT.</p>{% endif %}
-    {% elif configurado %}
-    <p>Aguardando a primeira sincronização das abas anuais.</p>
-    {% else %}
-    <p>Integração com o Google Sheets em preparação.</p>
-    {% endif %}
+      <p>Notificações do cadastro de Endemias e histórico territorial.</p>
     </div>
-    {% if configurado %}
-    <form method="post" action="{{ url_for('geovsatt.sincronizar_dengue') }}">
-      <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
-      <button class="gc-primary" type="submit">Atualizar do Google Sheets</button>
-    </form>
-    {% endif %}
   </div>
   <div class="gc-metricas">
     <div><strong>{{ total }}</strong><span>Notificações</span></div>
@@ -37,7 +24,7 @@
     </form>
     <div class="gc-tabela" tabindex="0" aria-label="Notificações de dengue">
     <table>
-      <thead><tr><th>Aba</th><th>Notificação</th><th>Data</th><th>Localidade e quarteirão</th><th>Resultado</th><th>Localização</th><th>Bloqueio</th></tr></thead>
+      <thead><tr><th>Ano</th><th>Notificação</th><th>Data</th><th>Localidade e quarteirão</th><th>Resultado</th><th>Localização</th><th>Bloqueio</th></tr></thead>
       <tbody>
       {% for caso in casos %}
       <tr>

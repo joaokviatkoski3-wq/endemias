@@ -1,120 +1,17 @@
-"""Espelho local das abas anuais do Google Sheets usado pela vigilância."""
+"""Consulta territorial de dengue e compatibilidade com o espelho histórico."""
 
 from collections import defaultdict
 from datetime import datetime, timezone
-import base64
 from hashlib import sha256
-import json
-import logging
-from pathlib import Path
 import re
-from threading import Event, Thread
-import time
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
-
-from Cryptodome.Hash import SHA256
-from Cryptodome.PublicKey import RSA
-from Cryptodome.Signature import pkcs1_15
 
 from app_core import db, registro_geografico as rg
 from app_core.geovsatt_enderecos import ensure_schema, ponto
 
 
-ESCOPO = "https://www.googleapis.com/auth/spreadsheets.readonly"
-TOKEN_URL = "https://oauth2.googleapis.com/token"
 ANO = re.compile(r"20[0-9]{2}")
 COLUNAS = ("chave", "ano", "notificacao", "data_notificacao", "data_bloqueio", "origem",
            "unidade", "resultado", "endereco", "latitude", "longitude", "conflito")
-
-
-def configurado(config):
-    return bool(config.get("GEOVSATT_DENGUE_PLANILHA") and config.get("GEOVSATT_DENGUE_CREDENCIAL"))
-
-
-def iniciar(config):
-    """Executa uma leitura inicial e novas consultas a cada 15 minutos no Waitress."""
-    if not configurado(config):
-        return None
-    parar = Event()
-    target = db.configured_target(config)
-
-    def rotina():
-        while not parar.is_set():
-            try:
-                sincronizar(target, config)
-            except ValueError as exc:
-                logging.warning("GeoVSATT dengue: %s", exc)
-            except Exception as exc:
-                logging.error("GeoVSATT dengue: falha no espelho local (%s)", type(exc).__name__)
-            parar.wait(15 * 60)
-
-    Thread(target=rotina, name="geovsatt-dengue", daemon=True).start()
-    return parar
-
-
-def _b64(payload):
-    return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
-
-
-def _ler_json(req):
-    try:
-        with urlopen(req, timeout=25) as response:
-            conteudo = response.read(12 * 1024**2 + 1)
-        if len(conteudo) > 12 * 1024**2:
-            raise ValueError("Resposta do Google Sheets acima do tamanho esperado.")
-        dados = json.loads(conteudo)
-        if not isinstance(dados, dict):
-            raise ValueError("O Google Sheets retornou um formato inesperado.")
-        return dados
-    except HTTPError as exc:
-        raise ValueError(f"O Google retornou HTTP {exc.code}. Confira o acesso de leitura da conta de serviço.") from None
-    except (URLError, TimeoutError, json.JSONDecodeError):
-        raise ValueError("Não foi possível ler a resposta do Google Sheets.") from None
-
-
-def _token(credencial):
-    try:
-        conta = json.loads(Path(credencial).read_text(encoding="utf-8-sig"))
-        chave = RSA.import_key(conta["private_key"])
-        email = conta["client_email"]
-        if conta["type"] != "service_account" or not isinstance(email, str):
-            raise ValueError
-    except (OSError, KeyError, TypeError, ValueError, AttributeError):
-        raise ValueError("A credencial privada da conta de serviço do Google está inválida.") from None
-    agora = int(time.time())
-    claims = {"iss": email, "scope": ESCOPO, "aud": TOKEN_URL, "iat": agora, "exp": agora + 3600}
-    payload = _b64(b'{"alg":"RS256","typ":"JWT"}') + "." + _b64(json.dumps(claims).encode())
-    assertion = payload + "." + _b64(pkcs1_15.new(chave).sign(SHA256.new(payload.encode())))
-    resposta = _ler_json(Request(TOKEN_URL, data=urlencode({
-        "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": assertion
-    }).encode("ascii"), method="POST"))
-    if not resposta.get("access_token"):
-        raise ValueError("O Google não concedeu o acesso de leitura à planilha.")
-    return resposta["access_token"]
-
-
-def _abas(config):
-    planilha = config["GEOVSATT_DENGUE_PLANILHA"].strip()
-    if not re.fullmatch(r"[A-Za-z0-9_-]{10,200}", planilha) or not configurado(config):
-        raise ValueError("Configure o ID da planilha anual e o arquivo privado da conta de serviço.")
-    token = _token(config["GEOVSATT_DENGUE_CREDENCIAL"])
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-    url = "https://sheets.googleapis.com/v4/spreadsheets/" + planilha
-    info = _ler_json(Request(url + "?" + urlencode({"fields": "sheets(properties(title))"}),
-                             headers=headers))
-    anos = sorted(s["properties"]["title"] for s in info.get("sheets", [])
-                  if ANO.fullmatch(s["properties"]["title"]))
-    if not {"2025", "2026"}.issubset(anos):
-        raise ValueError("As abas gerais 2025 e 2026 devem estar disponíveis.")
-    params = [("valueRenderOption", "FORMATTED_VALUE")]
-    params.extend(("ranges", f"'{ano}'!A1:AZ") for ano in anos)
-    dados = _ler_json(Request(url + "/values:batchGet?" + urlencode(params), headers=headers))
-    faixas = dados.get("valueRanges", [])
-    if len(faixas) != len(anos):
-        raise ValueError("O Google retornou uma leitura incompleta das abas gerais.")
-    return {ano: faixa.get("values", []) for ano, faixa in zip(anos, faixas)}
 
 
 def _data(texto):
@@ -185,7 +82,8 @@ def ler_registros(abas):
     return registros
 
 
-def sincronizar(target, config, *, carregar=_abas):
+def sincronizar(target, config, *, carregar):
+    """Reproduz um espelho histórico a partir de dados fornecidos pelo chamador."""
     iniciado = datetime.now(timezone.utc).isoformat()
     registros = ler_registros(carregar(config))
     anos = {row["ano"] for row in registros}
@@ -236,10 +134,22 @@ def casos(target, chave=None):
     try:
         if not db.table_exists(conn, "geovsatt_dengue"):
             return []
-        condicao, parametros = (" AND chave=?", (chave,)) if chave else ("", ())
-        return [db.serialize_row(r) for r in conn.execute(
-            f"SELECT * FROM geovsatt_dengue WHERE ativo=1{condicao} ORDER BY data_notificacao DESC, notificacao",
-            parametros)]
+        colunas = ", ".join(COLUNAS[:-1])
+        consulta = f"SELECT {colunas}, conflito, 0 AS cadastro_interno FROM geovsatt_dengue e WHERE ativo=1"
+        if db.table_exists(conn, "pacientes_dengue"):
+            consulta += f"""
+                AND NOT EXISTS (SELECT 1 FROM pacientes_dengue p WHERE p.ano=e.ano
+                    AND (p.notificacao=e.notificacao OR p.notificacao_origem=e.notificacao AND e.notificacao<>''))
+                UNION ALL
+                SELECT {colunas}, CASE WHEN EXISTS (
+                    SELECT 1 FROM pacientes_dengue outro WHERE outro.chave<>p.chave
+                       AND outro.ano=p.ano AND outro.notificacao=p.notificacao
+                ) THEN 1 ELSE 0 END AS conflito, 1 AS cadastro_interno FROM pacientes_dengue p
+            """
+        condicao, parametros = ("WHERE chave=?", (chave,)) if chave else ("", ())
+        return [db.serialize_row(row) for row in conn.execute(f"""
+            SELECT * FROM ({consulta}) casos {condicao} ORDER BY data_notificacao DESC, notificacao
+        """, parametros)]
     finally:
         conn.close()
 

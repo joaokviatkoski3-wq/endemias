@@ -180,7 +180,7 @@ CAMADAS += tuple({
     "tipo": tipo, "disponivel": True, "visivel_inicial": False,
     "niveis_padrao": [] if codigo in vigilancia.DENGUE else ["admin"],
 } for codigo, nome, descricao, tipo in (
-    ("dengue", "Dengue · Notificações", "Casos localizados das abas gerais de dengue.", "ponto"),
+    ("dengue", "Dengue · Notificações", "Casos localizados do cadastro de dengue e do histórico.", "ponto"),
     ("dengue_bloqueios", "Dengue · Raios de bloqueio", "Raios dos endereços validados.", "poligono"),
     ("dengue_quarteiroes", "Dengue · Execução no raio", "Recortes dos quarteirões cruzados com visitas de bloqueio.", "poligono"),
     ("ovitrampas_bloqueios", "Ovitrampas · Raios de bloqueio", "Raios por leitura positiva no período.", "poligono"),

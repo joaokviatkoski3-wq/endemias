@@ -21,7 +21,7 @@ from shapely.geometry import box, mapping, shape
 
 import app
 from app_core import auth, db, dominios, geovsatt_busca, geovsatt_openfreemap, liraa, liraa_kobo, registro_geografico, sessoes
-from app_core import geovsatt, geovsatt_bloqueios, geovsatt_dengue, geovsatt_enderecos, ovitrampas_risco
+from app_core import geovsatt, geovsatt_bloqueios, geovsatt_dengue, geovsatt_enderecos, ovitrampas_risco, pacientes_dengue
 from app_core.version import APP_VERSION
 from scripts.preparar_massa_web_teste import preparar
 
@@ -893,6 +893,56 @@ class GeoVSATTTests(unittest.TestCase):
         self.assertEqual(cliente.get("/geovsatt/dengue/2026:113/mapa-bloqueio").status_code, 404)
         self.assertEqual(self.client(uid=3).get("/geovsatt/dengue/2026:112/mapa-bloqueio").status_code, 404)
         self.assertEqual(cliente.post("/api/geovsatt/pacote-offline", json={"camadas": ["dengue"]}).status_code, 403)
+
+    def test_ficha_dengue_interna_cria_edita_e_protege_dados_pessoais(self):
+        self._malha_vigilancia()
+        endemias = self.client(self.endemias)
+        url = "/pacientes-dengue/novo"
+        self.assertEqual(endemias.get(url).status_code, 200)
+        self.assertEqual(self.client().get(url).status_code, 404)
+        dados = {"nome": "Paciente sintético reservado", "notificacao": "82345",
+                 "data_notificacao": "2026-03-01", "resultado": "Confirmado",
+                 "latitude": "-25.31", "longitude": "-49.31", "endereco": "Rua de teste"}
+        resposta = endemias.post(url, data=dados)
+        self.assertEqual(resposta.status_code, 303)
+        ficha_url = resposta.location
+        self.assertIn(dados["nome"].encode(), endemias.get(ficha_url).data)
+        self.assertEqual(endemias.post(url, data=dados).status_code, 400)
+        self.assertEqual(endemias.post(ficha_url, data=dados | {"revisao": "1", "resultado": "Descartado"}).status_code, 303)
+        self.assertEqual(endemias.post(ficha_url, data=dados | {"revisao": "1"}).status_code, 400)
+        self.assertIn(dados["nome"].encode(), endemias.get("/pacientes-dengue?ano=2026").data)
+        mapa = self.client().get("/api/geovsatt/camadas/dengue")
+        self.assertEqual(mapa.status_code, 200)
+        self.assertNotIn(dados["nome"].encode(), mapa.data)
+        self.assertEqual(mapa.json["features"][0]["properties"]["situacao"], "Negativo ou descartado")
+
+    def test_carga_dengue_preserva_duas_fichas_com_numero_repetido(self):
+        campos = list(pacientes_dengue.CAMPOS_CSV.values())
+        arquivo = io.StringIO()
+        escritor = csv.DictWriter(arquivo, fieldnames=campos)
+        escritor.writeheader()
+        for nome in ("Sintético A", "Sintético B"):
+            escritor.writerow({"no notificacao": "9876", "nome": nome,
+                               "data notificacao": "02/01/2026", "bloqueio": "6- REALIZADO",
+                               "coleta sorologia": "data inválida"})
+        arquivo.seek(0)
+        registros = pacientes_dengue.ler_geral(arquivo)
+        with closing(db.connect(str(self.path))) as conn:
+            geovsatt_enderecos.ensure_schema(conn)
+            conn.execute("""INSERT INTO geovsatt_dengue (chave, ano, notificacao, conflito)
+                            VALUES ('2026:9876', 2026, '9876', 1)""")
+            conn.commit()
+            self.assertEqual(pacientes_dengue.importar(conn, registros), 2)
+            conn.commit()
+            self.assertEqual(pacientes_dengue.importar(conn, registros), 0)
+            conn.commit()
+            casos = geovsatt_dengue.casos(str(self.path))
+            self.assertEqual(len(casos), 2)
+            self.assertTrue(all(caso["conflito"] and "nome" not in caso for caso in casos))
+            ficha = pacientes_dengue.ficha(conn, casos[0]["chave"])
+            self.assertTrue(ficha["numero_repetido"])
+            self.assertIn("Bloqueio realizado sem data", ficha["revisar_importacao"])
+            self.assertIn("Data da coleta inválida", ficha["revisar_importacao"])
 
     def _malha_vigilancia(self):
         area = box(-49.32, -25.32, -49.30, -25.30)
