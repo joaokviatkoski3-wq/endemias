@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 from unittest import mock
 
-from app_core import formularios_kobo as core,formularios as forms,db
+from app_core import db, formularios as forms, formularios_kobo as core, sispncd
 
 
 def de_registro(tipo,record):
@@ -105,12 +105,16 @@ class ImportacaoInternaTests(unittest.TestCase):
         finally:conn.close()
 
     def test_larvas_se_vincula_a_coleta_interna(self):
-        self.apply('TB',{'Data':'2026-06-03','Hora':'08:00','Localidade':'Localidade Ficticia','Visita':'normal',
+        self.apply('TB',{'Data':'2026-06-03','Hora':'08:00','Localidade':'Localidade Ficticia',
+            'Visita':'normal','Quarteir_o':'1777',
             'group_jr1vc40':[{'N_mero_do_tubito':'777','C_digo_do_dep_sito':'B'}]})
         uid=self.apply('LARVAS',{'group_we1tn02/Numero_tubo':'777','group_we1tn02/Data_da_coleta':'2026-06-03',
             'group_we1tn02/Data_leitura':'2026-06-04','group_we1tn02/Nome_do_laboratorista':'Laboratorista Ficticio',
             'group_nr95y76/group_mw55v39/Aegypt_Larvas':'3'})
         self.assertTrue(uid)
+        ano, semana = sispncd.epidemiological_week_for_date('2026-06-03')
+        boletim = sispncd.sispncd(self.target, ano, semana, ['TB'])
+        self.assertIn(1777, boletim['laboratorio']['quarteiroes_aegypti_lista'])
 
     def test_falha_auditoria_nao_deixa_dados_parciais(self):
         before=db.scalar(self.target,'SELECT COUNT(*) FROM recolhimentos')

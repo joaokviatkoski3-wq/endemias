@@ -14,6 +14,19 @@ A pagina `/conta-ovos-sispncd` e independente e foi preservada. Ela continua
 responsavel pelas consultas TBO/Conta Ovos, pendencias de envio e consolidado
 SisPNCD.
 
+## Consolidação do SisPNCD
+
+- A consulta usa as visitas e os registros de BRI oficiais da semana e
+  localidade selecionadas, incluindo os novos formulários após oficialização.
+- Cada registro BRI soma um imóvel inspecionado, trabalhado e tratado. Um
+  imóvel extra explicitamente tratado também entra nas três contagens. A
+  carga inclui a do imóvel principal e a carga extra registrada. Os depósitos
+  ficam zerados e, na consulta exclusiva de BRI, a aba de laboratório fica oculta.
+- Nos resultados de laboratório, o quarteirão da visita tem prioridade. Em PE
+  sem quarteirão informado, a consulta usa o quarteirão do PE vinculado no
+  cadastro territorial. A positividade é consolidada por quarteirão e localidade,
+  e a marcação de ambas as espécies exige positividade das duas nesse território.
+
 ## Dados visiveis em Ovitrampas
 
 `/ovitrampas` concentra as informacoes de interesse operacional:

@@ -5,7 +5,8 @@ from decimal import Decimal
 from app_core import bri as bri_core
 from app_core import db as db_core
 from app_core import work_types
-from app_core.territorio import chave_territorial
+from app_core.normalizadores import normalizar_localidade
+from app_core.territorio import chave_territorial, quarteirao_canonico
 
 
 DEPOSIT_TYPES = ("A1", "A2", "B", "C", "D1", "D2", "E")
@@ -503,6 +504,9 @@ def sispncd(db_path, year, week, tipos, id_localidade=None):
         "quarteiroes_aegypti_lista": [],
         "quarteiroes_albopictus_lista": [],
         "quarteiroes_ambas_lista": [],
+        "quarteiroes_aegypti_detalhes": [],
+        "quarteiroes_albopictus_detalhes": [],
+        "quarteiroes_ambas_detalhes": [],
     }
 
     conn = db_core.connect(db_path)
@@ -684,12 +688,39 @@ def sispncd(db_path, year, week, tipos, id_localidade=None):
             params,
         ).fetchone()[0] or 0
 
-        _fill_laboratorio(conn, lab, where, params, kind_expr)
+        if visita_tipos:
+            _fill_laboratorio(conn, lab, where, params, kind_expr)
         if inclui_bri:
-            dados["bri"] = _bri_sispncd_stats(conn, data_inicio, data_fim, id_localidade)
-            if not visita_tipos:
-                dados["total_dias"] = dados["bri"]["dias"]
-                dados["total_agentes"] = dados["bri"]["agentes"]
+            bri = dados["bri"] = _bri_sispncd_stats(conn, data_inicio, data_fim, id_localidade)
+            imoveis_bri = bri["registros"] + bri["extras"]
+            dados["imoveis"]["pe"] += bri["pontos_estrategicos"]
+            dados["imoveis"]["outros"] += imoveis_bri - bri["pontos_estrategicos"]
+            dados["imoveis_inspecionados"] += imoveis_bri
+            dados["imoveis_tratados"] += imoveis_bri
+            if bri["registros"]:
+                dados["tratamentos"].append({
+                    "tipo": "Borrifação Residual Intradomiciliar (BRI)",
+                    "quantidade": 0,
+                    "carga": _number(bri["carga"]),
+                })
+            if visita_tipos:
+                bri_where, bri_params = _bri_where(data_inicio, data_fim, id_localidade)
+                dados["total_dias"] = conn.execute(f"""
+                    SELECT COUNT(*) FROM (SELECT v.data FROM visitas v WHERE {where}
+                    UNION SELECT b.data FROM bri_registros b WHERE {bri_where}) dias
+                """, params + bri_params).fetchone()[0]
+                dados["total_agentes"] = conn.execute(f"""
+                    SELECT COUNT(*) FROM (
+                        SELECT va.id_agente FROM visita_agentes va
+                          JOIN visitas v ON v.id_visita=va.id_visita WHERE {where}
+                        UNION SELECT ba.id_agente FROM bri_agentes ba
+                          JOIN bri_registros b ON b.id_bri=ba.id_bri WHERE {bri_where}
+                    ) agentes WHERE id_agente IS NOT NULL
+                """, params + bri_params).fetchone()[0]
+            else:
+                dados["total_dias"] = bri["dias"]
+                dados["total_agentes"] = bri["agentes"]
+        dados["imoveis_trabalhados"] = sum(dados["imoveis"].values())
     finally:
         conn.close()
 
@@ -829,9 +860,9 @@ def _bri_sispncd_stats(conn, data_inicio, data_fim, id_localidade=None):
                SUM(CASE WHEN b.sispncd IS NULL OR TRIM(b.sispncd)='' THEN 1 ELSE 0 END) AS pendentes_sispncd,
                COALESCE(SUM(COALESCE(b.quantidade_carga,0) + COALESCE(b.quantidade_carga_extra,0)), 0) AS carga,
                SUM(CASE WHEN b.destino_tratamento='Ovitrampa' THEN 1 ELSE 0 END) AS ovitrampas,
-               SUM(CASE WHEN b.destino_tratamento='Ponto Estratégico' THEN 1 ELSE 0 END) AS pontos_estrategicos,
+               SUM(CASE WHEN LOWER(TRIM(COALESCE(b.destino_tratamento,''))) IN ('ponto estratégico','ponto estrategico','pe') THEN 1 ELSE 0 END) AS pontos_estrategicos,
                SUM(CASE WHEN b.destino_tratamento='Outro' THEN 1 ELSE 0 END) AS outros,
-               SUM(CASE WHEN b.tratou_imovel_extra='Sim' THEN 1 ELSE 0 END) AS extras,
+               SUM(CASE WHEN LOWER(TRIM(COALESCE(b.tratou_imovel_extra,'')))='sim' THEN 1 ELSE 0 END) AS extras,
                COUNT(DISTINCT b.data) AS dias
           FROM bri_registros b
          WHERE {where}
@@ -874,20 +905,51 @@ def _sort_quarteiroes(values):
 
 
 def _quarteiroes_positivos(conn, where, params, condition):
-    rows = conn.execute(
-        f"""
-        SELECT DISTINCT v.quarteirao
+    vinculo = ""
+    fallback = "NULL"
+    localidade_id = "v.id_localidade"
+    if db_core.table_exists(conn, "pontos_estrategicos") and _has_column(conn, "visitas", "id_pe"):
+        codigo = (" OR (v.id_pe IS NULL AND p.codigo_pe=v.codigo_pe)"
+                  if _has_column(conn, "visitas", "codigo_pe") else "")
+        vinculo = f"""LEFT JOIN pontos_estrategicos p ON v.tipo='PE'
+            AND (p.id_pe=v.id_pe{codigo})
+            AND (v.id_localidade IS NULL OR p.id_localidade=v.id_localidade)"""
+        fallback = "p.quarteirao"
+        localidade_id = "COALESCE(v.id_localidade, p.id_localidade)"
+    localidade_nome = ("COALESCE(l.nome, v.localidade)"
+                       if _has_column(conn, "visitas", "localidade") else "l.nome")
+    rows = conn.execute(f"""
+        SELECT DISTINCT {localidade_id} AS id_localidade, {localidade_nome} AS localidade,
+                        v.quarteirao, {fallback} AS quarteirao_pe
           FROM visitas v
-          JOIN coletas c ON c.id_visita = v.id_visita
-          JOIN resultados_laboratorio rl ON rl.id_coleta = c.id_coleta
-         WHERE {where}
-           AND ({condition})
-           AND v.quarteirao IS NOT NULL
-           AND TRIM(CAST(v.quarteirao AS TEXT)) <> ''
-        """,
-        params,
-    ).fetchall()
-    return _sort_quarteiroes(row["quarteirao"] for row in rows)
+          JOIN coletas c ON c.id_visita=v.id_visita
+          JOIN resultados_laboratorio rl ON rl.id_coleta=c.id_coleta
+          {vinculo}
+          LEFT JOIN localidades l ON l.id_localidade={localidade_id}
+         WHERE {where} AND ({condition})
+    """, params)
+    quarteiroes = {}
+    for row in rows:
+        numero = quarteirao_canonico(row["quarteirao"])
+        if numero in (None, "0"):
+            numero = quarteirao_canonico(row["quarteirao_pe"])
+        if numero in (None, "0"):
+            continue
+        localidade = normalizar_localidade(row["localidade"])
+        chave = (row["id_localidade"] or (localidade or "").casefold(), numero)
+        quarteiroes[chave] = {
+            "quarteirao": int(numero) if numero.isascii() and numero.isdecimal() else numero,
+            "localidade": localidade,
+        }
+    return quarteiroes
+
+
+def _registrar_quarteiroes(lab, especie, quarteiroes):
+    detalhes = sorted(quarteiroes.values(), key=lambda item: (
+        str(item["localidade"] or ""), not isinstance(item["quarteirao"], int), item["quarteirao"]))
+    lab[f"quarteiroes_{especie}_detalhes"] = detalhes
+    lab[f"quarteiroes_{especie}_lista"] = _sort_quarteiroes({item["quarteirao"] for item in detalhes})
+    lab[f"quarteiroes_{especie}"] = len(detalhes)
 
 
 def _fill_laboratorio(conn, lab, where, params, kind_expr):
@@ -897,6 +959,7 @@ def _fill_laboratorio(conn, lab, where, params, kind_expr):
     }
     deposito_codigo_col = "c.codigo_deposito" if _has_column(conn, "coletas", "codigo_deposito") else None
     deposito_codigo = _deposit_code_sql("c.tipo_deposito", deposito_codigo_col)
+    positivos = {}
     for public_name, column_prefix in species.items():
         condition = _species_condition(column_prefix)
         lab[f"depositos_{public_name}"] = [
@@ -951,9 +1014,8 @@ def _fill_laboratorio(conn, lab, where, params, kind_expr):
         ).fetchone()
         lab[f"exemplares_{public_name}"] = dict(row)
 
-        quarteiroes = _quarteiroes_positivos(conn, where, params, condition)
-        lab[f"quarteiroes_{public_name}_lista"] = quarteiroes
-        lab[f"quarteiroes_{public_name}"] = len(quarteiroes)
+        positivos[public_name] = _quarteiroes_positivos(conn, where, params, condition)
+        _registrar_quarteiroes(lab, public_name, positivos[public_name])
 
     outras_condition = _species_condition("outra")
     for row in conn.execute(
@@ -985,8 +1047,5 @@ def _fill_laboratorio(conn, lab, where, params, kind_expr):
     ).fetchone()
     lab["exemplares_outras"] = dict(row)
 
-    ambas = _sort_quarteiroes(
-        set(lab["quarteiroes_aegypti_lista"]) & set(lab["quarteiroes_albopictus_lista"])
-    )
-    lab["quarteiroes_ambas_lista"] = ambas
-    lab["quarteiroes_ambas"] = len(ambas)
+    aegypti, albopictus = positivos["aegypti"], positivos["albopictus"]
+    _registrar_quarteiroes(lab, "ambas", {chave: aegypti[chave] for chave in aegypti.keys() & albopictus.keys()})

@@ -25,6 +25,7 @@
 }
 [data-theme="dark"] .read-only-note { background:rgba(251,191,36,.12); }
 .empty-inline { color:var(--text3); font-size:12px; padding:18px; text-align:center; }
+#tab-sispncd.sis-somente-bri [data-deposito], #tab-sispncd.sis-somente-bri [data-laboratorio] { display: none; }
 .sispncd-actions { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
 .sispncd-actions .f-g { min-width:190px; }
 .pending-panel {
@@ -142,15 +143,15 @@ td.value-positive {
   </div>
 
   <div class="tabs-bar">
-    <button class="tab-btn active" type="button" onclick="openSisTab('sis-dados', this)">Dados gerais</button>
-    <button class="tab-btn" type="button" onclick="openSisTab('sis-lab', this)">Laboratorio</button>
+    <button id="sis-aba-dados" class="tab-btn active" type="button" onclick="openSisTab('sis-dados', this)">Dados gerais</button>
+    <button data-laboratorio class="tab-btn" type="button" onclick="openSisTab('sis-lab', this)">Laboratório</button>
   </div>
 
   <div id="sis-dados" class="sis-pane active">
     <div class="metric-grid">
-      <div class="metric"><div class="metric-label">Quarteiroes TB/TBO</div><div class="metric-value" id="sis-total-quarteiroes">0</div></div>
+      <div class="metric" data-laboratorio><div class="metric-label">Quarteirões TB/TBO</div><div class="metric-value" id="sis-total-quarteiroes">0</div></div>
       <div class="metric"><div class="metric-label">Imoveis inspecionados</div><div class="metric-value" id="sis-imoveis-inspecionados">0</div></div>
-      <div class="metric"><div class="metric-label">Coletas</div><div class="metric-value" id="sis-total-coletas">0</div></div>
+      <div class="metric" data-laboratorio><div class="metric-label">Coletas</div><div class="metric-value" id="sis-total-coletas">0</div></div>
       <div class="metric"><div class="metric-label">Agentes</div><div class="metric-value" id="sis-total-agentes">0</div></div>
       <div class="metric"><div class="metric-label">Dias trabalhados</div><div class="metric-value" id="sis-total-dias">0</div></div>
     </div>
@@ -159,6 +160,7 @@ td.value-positive {
       <div class="chart-card">
         <h2 class="subsection-title"><img src="/static/icons/casas.svg" alt="" class="icon-svg"> Imoveis trabalhados</h2>
         <div class="metric-grid">
+          <div class="metric"><div class="metric-label">Total</div><div class="metric-value" id="sis-imoveis-trabalhados">0</div></div>
           <div class="metric"><div class="metric-label">Residencia</div><div class="metric-value" id="sis-imoveis-residencia">0</div></div>
           <div class="metric"><div class="metric-label">Comercio</div><div class="metric-value" id="sis-imoveis-comercio">0</div></div>
           <div class="metric"><div class="metric-label">TB</div><div class="metric-value" id="sis-imoveis-tb">0</div></div>
@@ -177,7 +179,7 @@ td.value-positive {
     </div>
 
     <div class="split-grid">
-      <div class="chart-card">
+      <div class="chart-card" data-deposito>
         <h2 class="subsection-title"><img src="/static/icons/balde.svg" alt="" class="icon-svg"> Depositos inspecionados</h2>
         <div class="metric-grid" style="margin-bottom:10px;">
           <div class="metric"><div class="metric-label">Total</div><div class="metric-value" id="sis-total-depositos-inspecionados">0</div></div>
@@ -188,18 +190,18 @@ td.value-positive {
         <h2 class="subsection-title"><img src="/static/icons/comprimido.svg" alt="" class="icon-svg"> Tratamento</h2>
         <div class="metric-grid">
           <div class="metric"><div class="metric-label">Imoveis tratados</div><div class="metric-value" id="sis-imoveis-tratados">0</div></div>
-          <div class="metric"><div class="metric-label">Depositos eliminados</div><div class="metric-value" id="sis-total-eliminados">0</div></div>
-          <div class="metric"><div class="metric-label">Depósitos tratados</div><div class="metric-value" id="sis-total-tratados">0</div></div>
+          <div class="metric" data-deposito><div class="metric-label">Depósitos eliminados</div><div class="metric-value" id="sis-total-eliminados">0</div></div>
+          <div class="metric" data-deposito><div class="metric-label">Depósitos tratados</div><div class="metric-value" id="sis-total-tratados">0</div></div>
         </div>
         <div class="table-scroll"><table>
-          <thead><tr><th>Tipo</th><th>Depósitos tratados</th><th>Carga</th></tr></thead>
+          <thead><tr><th>Tipo</th><th data-deposito>Depósitos tratados</th><th>Carga</th></tr></thead>
           <tbody id="sis-tratamentos-body"></tbody>
         </table></div>
       </div>
     </div>
   </div>
 
-  <div id="sis-lab" class="sis-pane">
+  <div id="sis-lab" class="sis-pane" data-laboratorio>
     <div class="split-grid">
       <div class="chart-card">
         <h2 class="subsection-title"><img src="/static/icons/mosquito.svg" alt="" class="icon-svg"> Depositos com Aedes aegypti</h2>
@@ -390,9 +392,15 @@ async function salvarSisPNCD() {
 function renderSisPNCD(d) {
   const g = d.dados_gerais || {};
   const lab = d.laboratorio || {};
+  const somenteBri = d.tipos?.length === 1 && d.tipos[0] === 'BRI';
+  document.getElementById('tab-sispncd').classList.toggle('sis-somente-bri', somenteBri);
+  if (somenteBri && document.getElementById('sis-lab').classList.contains('active')) {
+    openSisTab('sis-dados', document.getElementById('sis-aba-dados'));
+  }
   document.getElementById('sis-periodo').textContent = `${fmtDate(d.data_inicio)} a ${fmtDate(d.data_fim)}`;
   setText('sis-total-quarteiroes', g.total_quarteiroes);
   setText('sis-imoveis-inspecionados', g.imoveis_inspecionados);
+  setText('sis-imoveis-trabalhados', g.imoveis_trabalhados);
   setText('sis-total-coletas', g.total_coletas);
   setText('sis-total-agentes', g.total_agentes);
   setText('sis-total-dias', g.total_dias);
@@ -410,16 +418,18 @@ function renderSisPNCD(d) {
     <div class="metric"><div class="metric-label">${k.toUpperCase()}</div><div class="metric-value${Number(deps[k] || 0) > 0 ? ' value-positive' : ''}">${fmtNum(deps[k] || 0)}</div></div>
   `).join('');
 
-  const tratamentos = (g.tratamentos || []).map(r => `<tr><td>${escapeHtml(r.tipo)}</td>${valueCell(r.quantidade)}${valueCell(r.carga_kg)}</tr>`);
-  document.getElementById('sis-tratamentos-body').innerHTML = tableRows(tratamentos, 'Sem tratamentos no periodo.', 3);
+  const tratamentos = (g.tratamentos || []).map(r => `<tr><td>${escapeHtml(r.tipo)}</td>${somenteBri ? '' : valueCell(r.quantidade)}${valueCell(r.carga ?? r.carga_kg)}</tr>`);
+  document.getElementById('sis-tratamentos-body').innerHTML = tableRows(tratamentos, 'Sem tratamentos no período.', somenteBri ? 2 : 3);
 
   renderDepositTable('sis-dep-aegypti-body', lab.depositos_aegypti || []);
   renderDepositTable('sis-dep-albopictus-body', lab.depositos_albopictus || []);
   renderSpeciesKindTable(lab);
   renderExemplares(lab);
-  setListText('sis-quarteiroes-aegypti', lab.quarteiroes_aegypti_lista);
-  setListText('sis-quarteiroes-albopictus', lab.quarteiroes_albopictus_lista);
-  setListText('sis-quarteiroes-ambas', lab.quarteiroes_ambas_lista);
+  for (const especie of ['aegypti', 'albopictus', 'ambas']) {
+    const detalhes = lab[`quarteiroes_${especie}_detalhes`];
+    const valores = detalhes?.map(q => q.localidade ? `${q.quarteirao} · ${q.localidade}` : q.quarteirao);
+    setListText(`sis-quarteiroes-${especie}`, valores ?? lab[`quarteiroes_${especie}_lista`]);
+  }
 }
 
 function renderDepositTable(id, rows) {

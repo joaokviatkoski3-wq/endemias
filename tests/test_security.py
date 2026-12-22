@@ -6445,7 +6445,14 @@ class MainApisSmokeTests(unittest.TestCase):
                     ) VALUES
                         ('bri1', NULL, '2026-05-24', 1, 'Centro', 'Ovitrampa', 10, 0, 'nova', '2026-05-24T08:00:00'),
                         ('bri2', '', '2026-05-25', 1, 'Centro', 'Ponto Estratégico', 20, 5, 'nova', '2026-05-25T08:00:00'),
-                        ('bri3', '0000/0000', '2026-05-26', 1, 'Centro', 'Outro', 30, 0, 'nova', '2026-05-26T08:00:00');
+                        ('bri3', '0000/0000', '2026-05-26', 1, 'Centro', 'Outro', 30, 0, 'legada', '2026-05-26T08:00:00');
+                    UPDATE bri_registros SET tratou_imovel_extra=' Sim ', depositos_tratados_extra=9
+                     WHERE id_bri='bri2';
+                    INSERT INTO visitas VALUES
+                      ('pve1', 'PVE', '2026-05-24', 10, 'Centro', 1, 'Residência', 'Normal', '0123/2026', 1);
+                    INSERT INTO visita_agentes VALUES ('pve1', 7), ('pve1', 12);
+                    INSERT INTO bri_agentes (id_bri, id_agente) VALUES ('bri1', 7), ('bri2', 8);
+                    INSERT INTO depositos_inspecionados VALUES ('pve1', 'B', 3, 0, 0, NULL);
                 """)
                 conn.commit()
             finally:
@@ -6453,6 +6460,7 @@ class MainApisSmokeTests(unittest.TestCase):
 
             pendencias = sispncd_core.pendencias_envio(str(db_path))
             consulta = sispncd_core.sispncd(str(db_path), 2026, 21, ["BRI"], id_localidade=1)
+            misto = sispncd_core.sispncd(str(db_path), 2026, 21, ["BRI", "PVE"], id_localidade=1)
             resultado = sispncd_core.salvar_sispncd(str(db_path), 2026, 21, ["BRI"], "0456/2026", id_localidade=1)
 
             conn = sqlite3.connect(db_path)
@@ -6466,6 +6474,22 @@ class MainApisSmokeTests(unittest.TestCase):
         self.assertEqual(grupos_bri[0]["semana"], 21)
         self.assertEqual(consulta["dados_gerais"]["bri"]["registros"], 3)
         self.assertEqual(consulta["dados_gerais"]["bri"]["pendentes_sispncd"], 2)
+        dados = consulta["dados_gerais"]
+        self.assertEqual(dados["imoveis_inspecionados"], 4)
+        self.assertEqual(dados["imoveis_trabalhados"], 4)
+        self.assertEqual(dados["imoveis_tratados"], 4)
+        self.assertEqual(dados["imoveis"]["pe"], 1)
+        self.assertEqual(dados["imoveis"]["outros"], 3)
+        self.assertEqual(dados["total_depositos_inspecionados"], 0)
+        self.assertEqual(dados["total_tratados"], 0)
+        self.assertEqual(dados["tratamentos"], [{
+            "tipo": "Borrifação Residual Intradomiciliar (BRI)", "quantidade": 0, "carga": 65,
+        }])
+        self.assertEqual(consulta["laboratorio"]["quarteiroes_aegypti_lista"], [])
+        self.assertEqual(misto["dados_gerais"]["total_dias"], 3)
+        self.assertEqual(misto["dados_gerais"]["total_agentes"], 3)
+        self.assertEqual(misto["dados_gerais"]["imoveis_inspecionados"], 5)
+        self.assertEqual(misto["dados_gerais"]["total_depositos_inspecionados"], 3)
         self.assertEqual(resultado["atualizados"], 2)
         self.assertEqual(resultado["bri_atualizados"], 2)
         self.assertEqual(valores["bri1"], "0456/2026")
@@ -6740,11 +6764,30 @@ class MainApisSmokeTests(unittest.TestCase):
                         ('c2', 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0),
                         ('c3', 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0);
                 """)
+                conn.executescript("""
+                    ALTER TABLE visitas ADD COLUMN id_pe INTEGER;
+                    ALTER TABLE visitas ADD COLUMN codigo_pe TEXT;
+                    CREATE TABLE pontos_estrategicos (
+                        id_pe INTEGER PRIMARY KEY, codigo_pe TEXT, id_localidade INTEGER, quarteirao INTEGER
+                    );
+                    INSERT INTO localidades VALUES (2, 'São Venâncio');
+                    INSERT INTO pontos_estrategicos VALUES (7, 'PE-0007', 1, 111), (8, 'PE-0008', 2, 111);
+                    INSERT INTO visitas (
+                        id_visita, tipo, data, quarteirao, id_localidade, visita, id_pe, codigo_pe
+                    ) VALUES
+                        ('pe1', 'PE', '2026-05-11', NULL, 1, 'Normal', 7, NULL),
+                        ('pe2', 'PE', '2026-05-12', 0, 2, 'Normal', NULL, 'PE-0008'),
+                        ('pe3', 'PE', '2026-05-13', 112, 2, 'Normal', 8, 'PE-0008');
+                    INSERT INTO coletas VALUES ('pec1', 'pe1', 'B'), ('pec2', 'pe2', 'B'), ('pec3', 'pe3', 'B');
+                    INSERT INTO resultados_laboratorio (id_coleta, aegypt_larvas, albopictus_larvas) VALUES
+                        ('pec1', 1, 0), ('pec2', 0, 1), ('pec3', 1, 1);
+                """)
                 conn.commit()
             finally:
                 conn.close()
 
             consulta = sispncd_core.sispncd(str(db_path), 2026, 19, ["PVE"], id_localidade=1)
+            laboratorio_pe = sispncd_core.sispncd(str(db_path), 2026, 19, ["PE"])["laboratorio"]
 
         self.assertEqual(consulta["dados_gerais"]["imoveis_tratados"], 2)
         self.assertEqual(consulta["dados_gerais"]["total_tratados"], 5)
@@ -6755,6 +6798,15 @@ class MainApisSmokeTests(unittest.TestCase):
         self.assertEqual(consulta["laboratorio"]["quarteiroes_aegypti_lista"], [10, 12])
         self.assertEqual(consulta["laboratorio"]["quarteiroes_albopictus_lista"], [11, 12])
         self.assertEqual(consulta["laboratorio"]["quarteiroes_ambas_lista"], [12])
+        self.assertEqual(laboratorio_pe["quarteiroes_aegypti_detalhes"], [
+            {"quarteirao": 111, "localidade": "Graziela"},
+            {"quarteirao": 112, "localidade": "São Venâncio"},
+        ])
+        self.assertEqual(laboratorio_pe["quarteiroes_albopictus_detalhes"], [
+            {"quarteirao": 111, "localidade": "São Venâncio"},
+            {"quarteirao": 112, "localidade": "São Venâncio"},
+        ])
+        self.assertEqual(laboratorio_pe["quarteiroes_ambas_lista"], [112])
 
     def test_sispncd_pendencias_continuam_clicaveis_sem_espelho_conta_ovos(self):
         client = _client_logado()
