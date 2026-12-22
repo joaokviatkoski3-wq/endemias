@@ -1,7 +1,24 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 18/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 22/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
+
+## SisPNCD em produção
+
+A versão **2.66.1**, release `68fc3638`, foi ativada em 22/12/2026.
+O SisPNCD soma os imóveis e a carga dos registros BRI, com depósitos zerados.
+Os quarteirões positivos de PE usam o quarteirão do cadastro vinculado quando
+ele está ausente na visita. Os 59 testes focados passaram, incluindo a
+oficialização dos formulários e a leitura de laboratório no boletim.
+
+A ativação conferiu os backups, preservou as 132 tabelas, validou as entradas
+e restabeleceu a automação Kobo, sem migração. A conferência em leitura da
+versão ativa retornou o quarteirão 1077, em São Venâncio, positivo para
+*Aedes aegypti* no lançamento 0456/2026. Na semana 40/2026, o BRI retornou
+seis imóveis, carga 7 e zero depósitos tratados.
+[Regras do SisPNCD](CONTA_OVOS_INTERFACE.md). Relatórios em
+`C:/ProgramData/EndemiasWeb/ativacao-sispncd2661-resultado.json` e
+`C:/VSATT-Temporarios/verificacao-sispncd2661.json`.
 
 ## Portal da Vigilância Epidemiológica em produção
 
