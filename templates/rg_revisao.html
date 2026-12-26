@@ -10,7 +10,6 @@
 .rgr-status.enviado{background:rgba(245,158,11,.16);color:#b45309;}
 .rgr-status.aprovado{background:rgba(34,197,94,.12);color:#15803d;}
 .rgr-status.oficializado{background:rgba(22,101,52,.12);color:#166534;}
-.rgr-status.devolvido{background:rgba(239,68,68,.14);color:#b91c1c;}
 .rgr-status.rascunho{background:rgba(148,163,184,.18);color:#475569;}
 @media(max-width:720px){.rgr-linha{grid-template-columns:1fr 1fr;}.rgr-linha .f-g.obs{grid-column:1/-1;}}
 </style>{% endblock %}
@@ -30,7 +29,6 @@
         <option value="enviado">Enviado</option>
         <option value="em_revisao">Em revisão</option>
         <option value="aprovado">Aprovado</option>
-        <option value="devolvido">Devolvido</option>
         <option value="oficializado">Oficializado</option>
       </select>
       <button class="btn btn-outline" type="button" onclick="carregarLista()"><img src="/static/icons/busca.svg" alt="" class="icon-svg"> Atualizar</button>
@@ -49,13 +47,11 @@
     <div class="chart-title"><img src="/static/icons/editar.svg" alt="" class="icon-svg"> <span id="rgr-editor-titulo"></span></div>
     <div class="rgr-actions">
       <button class="btn btn-outline" type="button" id="rgr-editar" onclick="salvarRevisao('em_revisao')">Salvar alterações</button>
-      <button class="btn btn-outline" type="button" id="rgr-devolver" onclick="salvarRevisao('devolvido')">Devolver</button>
       <button class="btn btn-primary" id="rgr-aprovar" type="button" onclick="salvarRevisao('aprovado')"><img src="/static/icons/check.svg" alt="" class="icon-svg"> Aprovar</button>
       <button class="btn btn-primary" type="button" id="rgr-oficializar" onclick="oficializar()" style="display:none;"><img src="/static/icons/salvar.svg" alt="" class="icon-svg"> Oficializar no sistema</button>
     </div>
   </div>
   <div style="padding:14px;">
-    <div class="f-g" id="rgr-motivo-wrap" style="display:none;margin-bottom:10px;"><label>Motivo da devolução</label><input id="rgr-motivo"></div>
     <p id="rgr-data"></p>
     <div id="rgr-linhas"></div>
     <div style="margin-top:10px;"><button class="btn btn-outline" type="button" onclick="adicionarLinha()"><img src="/static/icons/salvar.svg" alt="" class="icon-svg"> Adicionar imóvel</button></div>
@@ -66,7 +62,7 @@
 {% block extra_js %}<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 const rgrStatus = {
   rascunho:'Rascunho', enviado:'Enviado', em_revisao:'Em revisão',
-  aprovado:'Aprovado', oficializado:'Oficializado', devolvido:'Devolvido',
+  aprovado:'Aprovado', oficializado:'Oficializado', devolvido:'Em revisão',
 };
 const rgrTipos = {R:'Residência',C:'Comércio',O:'Outros',TB:'Terreno baldio',PE:'Ponto estratégico',A:'Pendente',REF:'Referência'};
 let rgrAtual = null;
@@ -115,13 +111,12 @@ async function abrirForm(id){
   const p = f.payload || {};
   rgrAtual.linhas = Array.isArray(p.linhas) ? p.linhas.map(l => ({...l})) : [];
   document.getElementById('rgr-editor-titulo').textContent = `Formulário #${f.id_formulario} — ${p.localidade || ''} · Q. ${p.quarteirao || ''}`;
-  document.getElementById('rgr-data').textContent = `Responsável pelo envio: ${f.agente_nome || '—'} · Data da atualização: ${p.data_atualizacao || '—'}`;
+  document.getElementById('rgr-data').textContent = `Responsável pelo envio: ${f.agente_nome || '—'} · Data da atualização: ${p.data_atualizacao || '—'}`
+    + (f.motivo_devolucao ? ' · Devolução anterior: ' + f.motivo_devolucao : '');
   document.getElementById('rgr-editor').hidden = false;
   const oficializavel = f.status === 'aprovado';
   document.getElementById('rgr-oficializar').style.display = oficializavel ? '' : 'none';
-  document.getElementById('rgr-devolver').style.display = (f.status === 'enviado' || f.status === 'em_revisao') ? '' : 'none';
   document.getElementById('rgr-editar').hidden = document.getElementById('rgr-aprovar').hidden = !['enviado','em_revisao','aprovado'].includes(f.status);
-  document.getElementById('rgr-motivo-wrap').style.display = 'none';
   renderLinhas();
 }
 
@@ -150,21 +145,15 @@ function renderLinhas(){
 
 async function salvarRevisao(decisao){
   if (!rgrAtual) return;
-  const input=document.getElementById('rgr-motivo');
-  if(decisao==='devolvido'&&!input.value.trim()){
-    document.getElementById('rgr-motivo-wrap').style.display='';
-    input.focus();return;
-  }
-  if (decisao!=='em_revisao' && !(await confirmacaoDupla(decisao === 'devolvido'
-    ? 'Devolver este RG ao agente? Os dados atuais serão preservados para ele continuar a atualização.'
-    : 'Aprovar este RG para oficialização?'))) return;
-  try{
-    await api(`/api/formularios/${rgrAtual.id_formulario}/revisar`, 'POST', {payload:{...rgrAtual.payload, linhas:rgrAtual.linhas}, decisao, motivo:decisao==='devolvido'?input.value.trim():null,etag:rgrAtual.etag});
-    toast(decisao === 'em_revisao' ? 'Alterações salvas.' : decisao === 'aprovado' ? 'Formulário aprovado.' : 'Formulário devolvido.', 'success');
-    if(decisao!=='devolvido')await abrirForm(rgrAtual.id_formulario);
-    else {rgrAtual=null;document.getElementById('rgr-editor').hidden=true;}
+  if (decisao === 'aprovado' && !await confirmacaoDupla('Aprovar este RG para oficialização?')) return;
+  try {
+    await api(`/api/formularios/${rgrAtual.id_formulario}/revisar`, 'POST', {
+      payload:{...rgrAtual.payload, linhas:rgrAtual.linhas}, decisao, etag:rgrAtual.etag
+    });
+    toast(decisao === 'em_revisao' ? 'Alterações salvas.' : 'Formulário aprovado.', 'success');
+    await abrirForm(rgrAtual.id_formulario);
     rgRevisaoAtualizou();
-  }catch(error){
+  } catch(error) {
     toast(error.message,'error');
   }
 }

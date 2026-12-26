@@ -6,12 +6,6 @@
   const $=id=>document.getElementById(id), store=window.RGCampoOffline;
   const context=JSON.parse($('rgc-contexto').textContent), owner=Number(document.querySelector('meta[name="offline-user"]')?.content);
   const piloto=root.dataset.piloto==='1';
-  const retorno = window.CampoOffline?.retornoVisitas?.();
-  if (retorno) {
-    const voltar = $('rgc-voltar-campo');
-    voltar.href = retorno.voltar;
-    voltar.textContent = 'Voltar a Minhas visitas';
-  }
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const quadra=value=>/^\d+$/.test(String(value).trim())?String(value).trim().padStart(4,'0'):String(value).trim();
   const key=p=>`${p.id_localidade}:${quadra(p.quarteirao)}`;
@@ -59,7 +53,7 @@
   function label(row){
     if(row.erro)return 'Precisa de atenção';
     if(row.pendente_envio)return row.status==='enviado'?'Aguardando envio para revisão':'Rascunho aguardando envio';
-    return ({oficializado:'Aplicado ao RG',aprovado:'Aprovado',em_revisao:'Em revisão',devolvido:'Devolvido para correção',enviado:'Recebido para revisão',rascunho:'Rascunho recebido'})[row.servidor_status||row.status]||'Recebido pelo sistema';
+    return ({oficializado:'Aplicado ao RG',aprovado:'Aprovado',em_revisao:'Em revisão',devolvido:'Em revisão',enviado:'Recebido para revisão',rascunho:'Rascunho recebido'})[row.servidor_status||row.status]||'Recebido pelo sistema';
   }
   async function summary(){
     await localRows();
@@ -159,8 +153,8 @@
       message('Este RG aguarda envio. Sincronize antes de iniciar outro levantamento.');
       await view('envios');return;
     }
-    if(old&&!old.pendente_envio&&['enviado','aprovado','oficializado','em_revisao'].includes(old.servidor_status||old.status)){
-      message('Este quarteirão já tem um formulário recebido para revisão. Acompanhe-o em Envios; solicite devolução para corrigir.');await view('envios');return;
+    if(old&&!old.pendente_envio&&['enviado','aprovado','oficializado','em_revisao','devolvido'].includes(old.servidor_status||old.status)){
+      message('Este quarteirão já tem um formulário recebido para revisão. Acompanhe-o em Envios; informe à administração se houver algo a corrigir.');await view('envios');return;
     }
     state.current={ref,base:old?.payload._base_rg??ref.base,uuid:old?.uuid||crypto.randomUUID(),revisao:old?.revisao||0,dispositivo:old?.dispositivo,
       imoveis:old?editorFrom(old.payload):[newHouse()],agentes:old?.payload.agentes_ids||[context.agente?.id_agente].filter(Boolean),
@@ -234,12 +228,7 @@
     const warning=$('rgc-envio-erro');warning.hidden=true;
     try{validate();}catch(error){warning.textContent=error.message;warning.hidden=false;return;}
     if(!await confirmacaoDupla('Enviar '+state.current.imoveis.length+' imóvel(is)? A aprovação substituirá todos os imóveis deste quarteirão.'))return;
-    const uuid = state.current.uuid;
     await flush('enviado');if(state.saveError)return;await view('envios');await sync();
-    if (retorno && state.rows.some(row => row.uuid === uuid && row.servidor_id === retorno.envio
-        && !row.pendente_envio && row.servidor_status === 'enviado')) {
-      location.replace(retorno.confirmado);
-    }
   }
   async function syncBody(){
     if(state.current&&(state.dirty||state.saving))await flush();if(state.saveError)return;
@@ -370,11 +359,7 @@
         else message('RG indisponível. Confira a conta e as referências deste aparelho.',true);
         return;
       }
-      const correcao = retorno && state.rows.find(row => row.servidor_id === retorno.envio
-        && row.servidor_status === 'devolvido');
-      if (correcao && state.refs.some(ref => key(ref) === key(correcao.payload))) {
-        await open(correcao);
-      } else if (new URLSearchParams(location.search).get('aba') === 'envios') {
+      if (new URLSearchParams(location.search).get('aba') === 'envios') {
         await view('envios');
       }
     }catch(e){

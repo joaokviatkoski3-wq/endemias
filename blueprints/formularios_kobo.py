@@ -95,7 +95,7 @@ def contexto_recente(tipo):
         return jsonify({'valores': {}, 'enviado_em': None})
     row = bh.q1("""SELECT payload_json, enviado_em FROM formularios
         WHERE tipo_formulario=? AND usuario_id=? AND enviado_em IS NOT NULL
-          AND status IN ('enviado','em_revisao','devolvido','aprovado','oficializado')
+          AND status IN ('enviado','em_revisao','aprovado','oficializado')
         ORDER BY enviado_em DESC, id_formulario DESC LIMIT 1""", (core.KIND_PREFIX + tipo, user()['id_usuario']))
     if not row:
         return jsonify({'valores': {}, 'enviado_em': None})
@@ -481,7 +481,7 @@ def aceitar(tipo,ident):
     body=request.get_json(silent=True) or {}
     if not isinstance(body,dict):raise ValueError('Revisão inválida.')
     payload={key: value for key,value in row['payload'].items() if key!='_captura_campo'}
-    return decidir_revisao(tipo,ident,row,{**body,'payload':payload,'decisao':'aprovado','correcoes':[]},rapida=True)
+    return decidir_revisao(tipo,ident,row,{**body,'payload':payload,'decisao':'aprovado'},rapida=True)
 
 
 def campos_coletivos(definition, payload):
@@ -584,17 +584,20 @@ def decidir_revisao(tipo,ident,row,body,rapida=False,simular=False):
         definition['responsavel']=original
         formulario_campo.conferir_responsavel(definition,payload)
     else:payload.pop('responsavel',None)
-    payload['correcoes']=formulario_fluxo.correcoes(definition,body.get('correcoes',[]))
-    if decision=='aprovado':payload['correcoes']=[]
-    publicar=decision in ('aprovado','em_revisao')
-    preparar(definition,payload,row['payload'],publicar=publicar)
-    core.validar(definition,payload,publicar=publicar)
+    if decision not in ('aprovado','em_revisao'):
+        raise ValueError('A gestão pode salvar alterações ou aceitar o envio.')
+    if 'correcoes' in row['payload']:
+        payload['correcoes']=row['payload']['correcoes']
+    else:
+        payload.pop('correcoes',None)
+    preparar(definition,payload,row['payload'],publicar=True)
+    core.validar(definition,payload,publicar=True)
     if simular:return
     def event(conn):
         audit.registrar_evento(bh.get_db,'formulario_interno_revisado',entidade='formularios',entidade_id=ident,detalhes={'tipo':tipo,'decisao':decision},conn=conn)
     if decision=='aprovado' and (rapida or definition.get('campo_v2')) and tipo!='PE_CADASTRO':
         return gravar(tipo,ident,{**row,'payload':payload},definition,aprovacao=body['etag'])
-    forms.revisar(bh.db_target(),ident,payload,decision,user(),motivo=body.get('motivo'),esperado=body.get('etag'),auditar=event)
+    forms.revisar(bh.db_target(),ident,payload,decision,user(),esperado=body.get('etag'),auditar=event)
     return jsonify({'ok':True})
 
 

@@ -8,7 +8,7 @@ from app_core.formularios import versao
 
 SITUACOES = {
     "pendentes": "Pendentes", "enviado": "Enviado",
-    "em_revisao": "Em revisão", "aprovado": "Aprovado", "devolvido": "Devolvido",
+    "em_revisao": "Em revisão", "aprovado": "Aprovado",
     "oficializado": "Registrado", "todos": "Todos os envios",
 }
 POR_PAGINA = 30

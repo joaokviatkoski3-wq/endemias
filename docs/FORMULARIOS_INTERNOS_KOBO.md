@@ -264,10 +264,29 @@ com usuário, data e valores anterior e novo na tabela formularios_edicoes.
 
 O RG permanece individual devido à substituição integral de quarteirões.
 A aprovação de uma proposta de PE não cadastra automaticamente o ponto.
-A retirada da devolução está prevista para a etapa 3.
+O fluxo de correção após a etapa 3 está descrito abaixo.
 
 Antes da ativação, aplicar a migração PostgreSQL 0068 e atualizar a versão
 dos recursos da aplicação. A tabela contém dados de campo e deve permanecer
 restrita. A migração não foi aplicada à produção durante o desenvolvimento.
 Para regressão, execute em cópia de trabalho isolada com Playwright e Edge
 `python -B scripts/testar_revisao_lote.py` e os testes de formulários.
+
+## Etapa 3 — correções pela administração
+
+Em **Formulários → Revisão**, a gestão pode editar e salvar a ficha em
+revisão ou aceitar o envio. Quando for necessário confirmar um dado com o
+agente, a ficha fica em revisão enquanto a equipe conversa. Os agentes
+acompanham o andamento em **Minhas visitas**. Falhas de transmissão e
+validação no aparelho continuam disponíveis para correção.
+
+A migração PostgreSQL 0069 move fichas devolvidas para **Em revisão** e
+registra os dados da devolução anterior no histórico administrativo. Fichas,
+motivos e orientações anteriores são preservados. Recebimentos repetidos
+da mesma revisão ainda recebem confirmação. Novas alterações do agente em
+uma ficha sob revisão são recusadas. Uma correção antiga que esteja apenas
+no aparelho continua armazenada ali e precisa ser conferida com a gestão.
+
+A migração segue a 0068 e deve acompanhar a implantação da branch. A revisão
+em lote, a conferência individual do RG e os retornos de agenda continuam
+disponíveis.

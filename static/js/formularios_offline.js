@@ -415,24 +415,7 @@
     })();
     try{return await syncPromise;}finally{syncPromise=null;}
   }
-  function retornoVisitas(){
-    const params = new URLSearchParams(location.search);
-    const retorno = params.get('retorno');
-    const envio = Number(params.get('envio'));
-    if (!retorno?.startsWith('/') || !Number.isSafeInteger(envio) || envio < 1) return null;
-    try {
-      const destino = new URL(retorno, location.origin);
-      if (destino.origin !== location.origin || destino.pathname !== '/formularios/campo-offline/minhas-visitas') return null;
-      destino.hash = '';
-      destino.searchParams.delete('reenviado');
-      const voltar = destino.pathname + destino.search;
-      destino.searchParams.set('reenviado', '1');
-      return {envio, voltar, confirmado: destino.pathname + destino.search};
-    } catch {
-      return null;
-    }
-  }
-  window.CampoOffline={pacote,renovarValidade,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta,mosaicoOrtofoto};
+  window.CampoOffline={pacote,renovarValidade,listar,obter,salvar,sync,apagarRascunho,rgConsulta,mosaicoOrtofoto};
   if(!root)return;
   const usuario=Number(root.dataset.usuario),notice=document.getElementById('campo-offline-status');
   const actions=[...root.querySelectorAll('button')];

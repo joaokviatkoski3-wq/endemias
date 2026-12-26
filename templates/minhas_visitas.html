@@ -17,9 +17,6 @@
               aria-expanded="false" aria-controls="campo-visitas-filtros">
         <img class="icon-svg" src="/static/icons/busca.svg" alt=""> <span id="campo-visitas-filtros-rotulo">Filtros</span>
       </button>
-      <button class="btn btn-outline" id="campo-visitas-devolvidos" type="button" aria-pressed="false">
-        Ver devolvidos <span id="campo-visitas-devolvidos-total" class="campo-visitas-contagem" hidden></span>
-      </button>
     </div>
     <form class="campo-visitas-filtros" id="campo-visitas-filtros" data-csrf="{{ csrf_token() }}" hidden>
       <label class="campo-visitas-busca">Buscar visita
@@ -64,7 +61,6 @@
   </details>
   <section class="campo-visitas-historico" aria-labelledby="campo-visitas-historico-titulo">
     <h2 id="campo-visitas-historico-titulo">Histórico</h2>
-    <p id="campo-visitas-confirmacao" class="campo-visitas-confirmacao" role="status" hidden>Diário reenviado para revisão.</p>
     <p id="campo-visitas-status" role="status">Carregando suas visitas…</p>
     <div id="campo-visitas-totais" class="campo-visitas-totais"></div>
     <ul class="campo-visitas-lista" id="campo-visitas-itens"></ul>

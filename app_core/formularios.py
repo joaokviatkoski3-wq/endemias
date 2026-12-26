@@ -160,22 +160,20 @@ def salvar(target, tipo, payload, usuario, uuid_cliente=None, status=STATUS_ENVI
                 if campo_protocolo.conferir(existente, metadata):
                     conn.commit()
                     return existente["id_formulario"]
-                if existente["tipo_formulario"] != tipo or existente["status"] not in (STATUS_RASCUNHO, STATUS_ENVIADO, STATUS_DEVOLVIDO):
+                if existente["tipo_formulario"] != tipo or existente["status"] not in (STATUS_RASCUNHO, STATUS_ENVIADO):
                     raise campo_protocolo.ConflitoCampo("Formulario em revisao ou oficializado nao pode ser sobrescrito.")
                 if tipo == "rg_atualizacao":
                     anterior = json.loads(existente["payload_json"])
                     if "_base_rg" in anterior:
                         stored["_base_rg"] = anterior["_base_rg"]
                         payload_json = json.dumps(stored, ensure_ascii=False)
-                estado = (STATUS_DEVOLVIDO if status == STATUS_RASCUNHO
-                          and existente["status"] == STATUS_DEVOLVIDO else status)
                 result = conn.execute(
                     """UPDATE formularios
                           SET payload_json=?, status=?, agente_nome=COALESCE(?, agente_nome),
                               enviado_em=COALESCE(enviado_em, ?)
                         WHERE id_formulario=? AND usuario_id=?
-                          AND status IN ('rascunho','enviado','devolvido')""",
-                    (payload_json, estado, agente_nome, agora if status==STATUS_ENVIADO else None, existente["id_formulario"], usuario.get("id_usuario")),
+                          AND status IN ('rascunho','enviado')""",
+                    (payload_json, status, agente_nome, agora if status==STATUS_ENVIADO else None, existente["id_formulario"], usuario.get("id_usuario")),
                 )
                 if result.rowcount != 1:
                     raise campo_protocolo.ConflitoCampo("Formulario alterado durante o envio. Recarregue e confira.")
@@ -267,10 +265,10 @@ def obter(target, id_formulario):
             conn.close()
 
 
-def revisar(target, id_formulario, payload, decisao, usuario, motivo=None, *, esperado=None,
+def revisar(target, id_formulario, payload, decisao, usuario, *, esperado=None,
             auditar=None, transacao_externa=False):
-    """Admin corrige o payload e decide aprovar/devolver."""
-    if decisao not in (STATUS_APROVADO, STATUS_DEVOLVIDO, STATUS_EM_REVISAO):
+    """A gestão corrige os dados e mantém em revisão ou aprova."""
+    if decisao not in (STATUS_APROVADO, STATUS_EM_REVISAO):
         raise ValueError("Decisão inválida.")
     if not isinstance(payload, dict):
         raise ValueError("Payload inválido.")
@@ -300,6 +298,10 @@ def revisar(target, id_formulario, payload, decisao, usuario, motivo=None, *, es
         original = json.loads(row["payload_json"] or "{}")
         if "_base_rg" in original:
             reviewed["_base_rg"] = original["_base_rg"]
+        if "correcoes" in original:
+            reviewed["correcoes"] = original["correcoes"]
+        else:
+            reviewed.pop("correcoes", None)
         metadata = original.get(campo_protocolo.META)
         reviewed.pop(campo_protocolo.META, None)
         if metadata:
@@ -322,7 +324,7 @@ def revisar(target, id_formulario, payload, decisao, usuario, motivo=None, *, es
         cur = conn.execute(
             """UPDATE formularios
                   SET payload_json=?, status=?, revisado_por_usuario_id=?,
-                      revisado_por_nome=?, revisado_em=?, motivo_devolucao=?
+                      revisado_por_nome=?, revisado_em=?
                 WHERE id_formulario=? AND status<>?""",
             (
                 json.dumps(reviewed, ensure_ascii=False),
@@ -330,7 +332,6 @@ def revisar(target, id_formulario, payload, decisao, usuario, motivo=None, *, es
                 usuario.get("id_usuario"),
                 usuario.get("nome") or usuario.get("usuario") or None,
                 _now(),
-                motivo or None,
                 id_formulario,
                 STATUS_OFICIALIZADO,
             ),

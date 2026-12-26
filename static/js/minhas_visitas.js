@@ -12,10 +12,6 @@
   const situacoes = new Map(Array.from(form.elements.status.options, o => [o.value, o.text]));
   const rg = 'rg_atualizacao';
   const inicio = new URLSearchParams(location.search);
-  const chavePosicao = 'campo-minhas-visitas-posicao-' + owner;
-  const areasRolagem = [document.scrollingElement, root.closest('.app'), root.closest('.page')].filter(Boolean);
-  let restaurarPosicao = inicio.get('reenviado') === '1';
-  $('confirmacao').hidden = !restaurarPosicao;
   for (const campo of filtros) form.elements[campo].value = (privados.includes(campo) ? null : inicio.get(campo)) || '';
   let pagina = Math.max(Number.parseInt(inicio.get('pagina'), 10) || 1, 1);
   let controle;
@@ -145,23 +141,9 @@
     if (ficha.childElementCount) corpo.append(ficha);
     if (item.href) {
       const label = item.tipo === rg ? 'Abrir envios de RG'
-        : item.status === 'devolvido' ? 'Corrigir diário'
         : item.status === 'rascunho' || item.status === 'corrigir' ? 'Continuar diário' : 'Abrir diário';
       const link = elemento('a', label, 'campo-visita-editar');
       link.href = item.href;
-      if (item.status === 'devolvido' && item.id != null) {
-        const destino = new URL(item.href, location.origin);
-        const origem = location.pathname + location.search;
-        destino.searchParams.set('envio', item.id);
-        destino.searchParams.set('retorno', origem);
-        link.href = destino.pathname + destino.search;
-        link.addEventListener('click', () => {
-          try {
-            const posicoes = areasRolagem.map(area => area.scrollTop);
-            sessionStorage.setItem(chavePosicao, JSON.stringify({origem, posicoes}));
-          } catch { /* Os filtros e a página continuam preservados pela URL. */ }
-        });
-      }
       corpo.append(link);
     }
     return li;
@@ -226,7 +208,6 @@
     const url = new URLSearchParams(params);
     privados.forEach(key => url.delete(key));
     history.replaceState(null, '', location.pathname + (url.size ? '?' + url : ''));
-    $('devolvidos').setAttribute('aria-pressed', String(status === 'devolvido'));
     const ativos = Object.values(filtrosAtuais).filter(Boolean).length;
     $('filtros-rotulo').textContent = ativos ? 'Filtros (' + ativos + ')' : 'Filtros';
     limparResultados();
@@ -235,8 +216,8 @@
       $('status').textContent = 'A data inicial deve ser anterior ou igual à data final.';
       return;
     }
-    const corresponde = (item, ignorarSituacao = false) => atividades.has(item.tipo)
-      && (!tipo || item.tipo === tipo) && (ignorarSituacao || !status || item.status === status)
+    const corresponde = (item) => atividades.has(item.tipo)
+      && (!tipo || item.tipo === tipo) && (!status || item.status === status)
       && (!inicio || item.data >= inicio) && (!fim || item.data <= fim) && correspondeBusca(item, busca)
       && normalizar(item.localidade).includes(normalizar(filtrosAtuais.localidade))
       && normalizar(item.tipo_imovel).includes(normalizar(filtrosAtuais.imovel))
@@ -255,17 +236,14 @@
       if (!servidor && privados.some(key => filtrosAtuais[key])) {
         throw Error('Conecte-se para filtrar por morador, número do tubo ou situação do imóvel.');
       }
-      const copia = pacote?.minhas_visitas;
+      const guardado = pacote?.minhas_visitas;
+      const copia = guardado && {...guardado, itens:guardado.itens.map(item =>
+        item.status==='devolvido'?{...item,status:'em_revisao'}:item)};
       const idsBaixados = new Set((copia?.itens || []).filter(item => !item.origem).map(item => item.id));
       const noAparelho = await locais(pacote, Boolean(servidor), idsBaixados, corresponde);
       if (signal.aborted) return;
 
       const baixados = (copia?.itens || []).filter(item => corresponde(item));
-      const devolvidos = servidor?.devolvidos ?? (copia?.itens || []).filter(item =>
-        item.status === 'devolvido' && corresponde(item, true)).length;
-      const contador = $('devolvidos-total');
-      contador.hidden = !devolvidos;
-      contador.textContent = devolvidos ? String(devolvidos) : '';
       const porPagina = servidor?.por_pagina || 20;
       const total = servidor?.total ?? baixados.length;
       const ultima = Math.max(1, Math.ceil(total / porPagina));
@@ -280,7 +258,7 @@
       $('itens').replaceChildren(...exibidos.map(card));
       const totais = servidor?.totais || {
         visitas: baixados.filter(item => item.status === 'oficializado' && ![rg, 'kobo_PE_CADASTRO'].includes(item.tipo)).length,
-        revisao: baixados.filter(item => ['enviado','em_revisao','devolvido','aprovado'].includes(item.status)
+        revisao: baixados.filter(item => ['enviado','em_revisao','aprovado'].includes(item.status)
           && ![rg, 'kobo_PE_CADASTRO'].includes(item.tipo)).length,
         coletas: baixados.filter(item => item.status === 'oficializado').reduce((soma, item) => soma + (item.quantidade_coletas || 0), 0),
       };
@@ -303,21 +281,8 @@
       $('pagina').textContent = 'Página ' + pagina + ' de ' + ultima;
       $('anterior').disabled = pagina <= 1;
       $('proxima').disabled = pagina >= ultima;
-      if (restaurarPosicao) {
-        restaurarPosicao = false;
-        try {
-          const posicao = JSON.parse(sessionStorage.getItem(chavePosicao) || 'null');
-          sessionStorage.removeItem(chavePosicao);
-          if (posicao?.origem === location.pathname + location.search && Array.isArray(posicao.posicoes)) {
-            requestAnimationFrame(() => areasRolagem.forEach((area, indice) => {
-              area.scrollTo({top: posicao.posicoes[indice], behavior: 'instant'});
-            }));
-          }
-        } catch { /* A lista continua acessível na página preservada. */ }
-      }
     } catch (error) {
       if (!signal.aborted) {
-        $('devolvidos-total').hidden = true;
         $('status').textContent = error.message || 'Não foi possível consultar as visitas.';
       }
     }
@@ -348,11 +313,6 @@
     form.elements.fim.value = dataLocal(fim);
     form.requestSubmit();
   }));
-  $('devolvidos').addEventListener('click', () => {
-    form.elements.status.value = form.elements.status.value === 'devolvido' ? '' : 'devolvido';
-    pagina = 1;
-    carregar();
-  });
   $('limpar').addEventListener('click', () => {
     form.reset();
     pagina = 1;
@@ -369,8 +329,6 @@
     bloqueado = true;
     controle?.abort();
     limparResultados();
-    $('devolvidos-total').hidden = true;
-    $('confirmacao').hidden = true;
     $('status').textContent = 'Entre novamente na sua conta para consultar as visitas.';
   });
   carregar();

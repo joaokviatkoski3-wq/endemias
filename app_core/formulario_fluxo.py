@@ -1,20 +1,7 @@
-"""Retornos e revisão dirigida, conservados no envelope do formulário (sem DDL)."""
+"""Acompanhamento e retornos conservados no formulário."""
 from datetime import date,datetime,time,timedelta
 import json
-import re
 from app_core import db,formularios as forms,formularios_kobo as core,permissoes,setores
-
-
-def correcoes(tree,items):
-    if not isinstance(items,list) or len(items)>100:raise ValueError('Até 100 apontamentos de revisão.')
-    fields={n['path']:n for n in core.percorrer(tree['nodes']) if 'children' not in n}
-    result=[]
-    for item in items:
-        if not isinstance(item,dict) or item.get('campo') not in fields:raise ValueError('Campo de correção inválido.')
-        text=str(item.get('mensagem') or '').strip()
-        if not text or len(text)>500:raise ValueError('Explique a correção em até 500 caracteres.')
-        result.append({'campo':item['campo'],'mensagem':text})
-    return result
 
 
 def validar_acompanhamento(conn,value,original=None):

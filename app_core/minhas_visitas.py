@@ -18,7 +18,6 @@ SITUACOES = {
     "corrigir": "Falha no envio",
     "enviado": "Enviado para revisão",
     "em_revisao": "Em revisão",
-    "devolvido": "Devolvido",
     "aprovado": "Aprovado",
     "oficializado": "Registrado",
 }
@@ -79,11 +78,11 @@ def _diarios(conn, ident, tipos, status):
     params = [ident, *tipos]
     where = ""
     if status:
-        where = " AND status IN (?, 'devolvido')"
+        where = " AND status=?"
         params.append(status)
     rows = conn.execute(
         f"""SELECT id_formulario, tipo_formulario, status, criado_em, enviado_em,
-                   motivo_devolucao, payload_json, uuid_cliente
+                   payload_json, uuid_cliente
             FROM formularios
             WHERE usuario_id=? AND tipo_formulario IN ({marcas}){where}
             ORDER BY id_formulario DESC""", params)
@@ -115,7 +114,6 @@ def _diarios(conn, ident, tipos, status):
             "quarteirao": resumo.get("quadra"),
             "logradouro": logradouro,
             "endereco": resumo.get("endereco"),
-            "motivo": row["motivo_devolucao"] if row["status"] == "devolvido" else None,
             "href": href,
         }
 
@@ -308,7 +306,6 @@ def pesquisar(target, usuario, args, *, copia=False):
             itens = [item for item in diarios if corresponde(item)]
         finally:
             conn.close()
-    devolvidos = sum(item["status"] == "devolvido" for item in itens)
     if status:
         itens = [item for item in itens if item["status"] == status]
     totais = {
@@ -328,7 +325,7 @@ def pesquisar(target, usuario, args, *, copia=False):
         if copia:
             for campo in ("motivo", "href", "endereco", "situacao_imovel", "morador", "observacoes", "coletas"):
                 item.pop(campo, None)
-    return {"itens": visiveis, "total": len(itens), "devolvidos": devolvidos, "totais": totais,
+    return {"itens": visiveis, "total": len(itens), "totais": totais,
             "pagina": pagina, "por_pagina": tamanho}
 
 

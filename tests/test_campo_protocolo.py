@@ -92,7 +92,7 @@ class CampoProtocoloTests(unittest.TestCase):
     def test_revisao_preserva_recibo_remove_editor_antigo(self):
         ident = self.save({**self.data, "_editor": {"lados": []}})
         item = f.obter(self.target, ident)
-        f.revisar(self.target, ident, item["payload"], "devolvido", self.user)
+        f.revisar(self.target, ident, item["payload"], "em_revisao", self.user, esperado=f.versao(item))
         reviewed = f.obter(self.target, ident)["payload"]
         self.assertNotIn("_editor", reviewed)
         self.assertEqual(reviewed[p.META], item["payload"][p.META])

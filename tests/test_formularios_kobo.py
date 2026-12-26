@@ -213,28 +213,27 @@ class ApiFormularioTests(unittest.TestCase):
         self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
         id_bri = forms.salvar(str(self.f.path), "kobo_BRI", self.payload, {"id_usuario": 5},
                              uuid_cliente=str(uuid4()), status="enviado")
-        self.f.sql("UPDATE formularios SET status='devolvido', motivo_devolucao=? WHERE id_formulario=?",
+        self.f.sql("UPDATE formularios SET status='em_revisao', motivo_devolucao=? WHERE id_formulario=?",
                    ("Confira a carga.", id_bri))
         outro = forms.salvar(str(self.f.path), "kobo_BRI", self.payload, {"id_usuario": 1},
                             uuid_cliente=str(uuid4()), status="enviado")
-        self.f.sql("UPDATE formularios SET status='devolvido' WHERE id_formulario=?", (outro,))
+        self.f.sql("UPDATE formularios SET status='em_revisao' WHERE id_formulario=?", (outro,))
 
         response = self.client.get(url, query_string={"inicio": "2026-06-03", "fim": "2026-06-03",
-                                                       "tipo": "kobo_BRI", "status": "devolvido"})
+                                                       "tipo": "kobo_BRI", "status": "em_revisao"})
         self.assertEqual(response.status_code, 200)
         self.assertIn("no-store", response.headers["Cache-Control"])
         item, = response.json["itens"]
-        self.assertEqual((item["id"], item["data"], item["motivo"]), (id_bri, "2026-06-03", "Confira a carga."))
-        self.assertEqual(response.json["devolvidos"], 1)
+        self.assertEqual((item["id"], item["data"], item.get("motivo")), (id_bri, "2026-06-03", None))
         for busca in ("ENVIO #" + str(id_bri), "00042", "Quarteirão 0042", "Rua Ficticia"):
-            consulta = self.client.get(url, query_string={"busca": busca, "status": "devolvido"})
+            consulta = self.client.get(url, query_string={"busca": busca, "status": "em_revisao"})
             self.assertEqual([row["id"] for row in consulta.json["itens"]], [id_bri], busca)
         bairro = self.client.get(url, query_string={"busca": "qualquer outra rua"})
-        self.assertEqual((bairro.json["total"], bairro.json["devolvidos"]), (0, 0))
+        self.assertEqual(bairro.json["total"], 0)
         self.assertEqual(item["href"], f"/formularios/kobo/BRI?envio={id_bri}")
         self.assertEqual(self.client.get(f"/api/formularios/kobo/BRI/{outro}").status_code, 404)
         self.assertEqual(self.client.get(url, query_string={"inicio": "2026-06-04",
-                                                            "status": "devolvido"}).json["total"], 0)
+                                                            "status": "em_revisao"}).json["total"], 0)
         self.assertEqual(self.client.get(url + "?inicio=2026-06-05&fim=2026-06-03").status_code, 400)
         oficiais = self.client.get(url + "?status=oficializado").json["itens"]
         self.assertEqual({row["id"] for row in oficiais},
@@ -243,8 +242,7 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertEqual(oficial["endereco"], "Rua Ficticia, 10")
         self.assertEqual(oficial["situacao_imovel"], "normal")
         consulta = self.client.get(url, query_string={"busca": "QUADRA 0001", "tipo": "kobo_TB", "status": "oficializado"})
-        self.assertEqual((consulta.json["total"], consulta.json["devolvidos"]), (1, 0))
-        self.assertEqual(self.client.get(url + "?status=oficializado").json["devolvidos"], 1)
+        self.assertEqual(consulta.json["total"], 1)
         self.f.sql("UPDATE visitas SET data='2026-06-01 12:00:00' WHERE id_visita='ficticio-visitas'")
         self.assertEqual(self.client.get(url + "?tipo=kobo_TB&inicio=2026-06-01&fim=2026-06-01").json["total"], 1)
         uuid_tb = str(uuid4())
@@ -406,22 +404,29 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertEqual(self.f.client("ambiental", 1).post(url, json={"recorte": [-49.4,-25.4,-49.3,-25.3]}).status_code, 403)
         self.assertEqual(self.f.client("endemias", 2).post(url, json={"recorte": [-49.4,-25.4,-49.3,-25.3]}).status_code, 403)
 
-    def test_minhas_visitas_mantem_devolucao_ate_o_reenvio(self):
-        resposta = self.send()
-        self.assertEqual(resposta.status_code, 200, resposta.json)
-        ident = resposta.json["id"]
-        self.f.sql("UPDATE formularios SET status='devolvido' WHERE id_formulario=?", (ident,))
+    def test_migracao_recoloca_ficha_na_gestao_preservando_historico(self):
+        from pathlib import Path
+        ident = self.send().json["id"]
         original = self.client.get(f"/api/formularios/kobo/BRI/{ident}").json
-        captura = original["captura"]
-        campos = {**original["payload"], "values": {**original["payload"]["values"], "group_pt6ft99/N_mero": "8"}}
-        for revisao, status in ((2, "rascunho"), (3, "enviado")):
-            resposta = self.client.post("/api/formularios/kobo/BRI", json={
-                "usuario": 5, "uuid": original["uuid"], "status": status, "payload": campos,
-                "captura": {"versao": 1, "revisao": revisao, "dispositivo": captura["dispositivo"]},
-            })
-            self.assertEqual(resposta.status_code, 200, resposta.json)
-            dados = self.client.get("/api/formularios/campo/minhas-visitas?status=devolvido").json
-            self.assertEqual(dados["devolvidos"], 1 if status == "rascunho" else 0)
+        self.f.sql("UPDATE formularios SET status='devolvido', motivo_devolucao='Conferir número' WHERE id_formulario=?", (ident,))
+        script = (Path(__file__).resolve().parents[1] /
+                  "migrations/postgresql/0069_formularios_devolvidos_em_revisao.sql").read_text(encoding="utf-8")
+        conn = __import__("sqlite3").connect(self.f.path)
+        try:
+            conn.executescript(script.replace("json_build_object", "json_object").replace("::text",""))
+        finally:
+            conn.close()
+        migrado = self.client.get(f"/api/formularios/kobo/BRI/{ident}").json
+        self.assertEqual(migrado["status"],"em_revisao")
+        self.assertEqual(migrado["motivo"],"Conferir número")
+        self.assertEqual(migrado["captura"],original["captura"])
+        self.assertEqual(migrado["payload"],original["payload"])
+        resposta = self.client.post("/api/formularios/kobo/BRI", json={
+            "usuario": 5, "uuid": original["uuid"], "status": "enviado", "payload": original["payload"],
+            "captura": {"versao": 1, "revisao": 2, "dispositivo": original["captura"]["dispositivo"]}})
+        self.assertEqual(resposta.status_code,409)
+        self.assertEqual(self.revisar_envio(ident).status_code,200)
+        self.assertEqual(forms.obter(str(self.f.path), ident)["motivo_devolucao"],"Conferir número")
 
     def test_minhas_visitas_pagina_sem_perder_o_historico(self):
         for _ in range(22):
@@ -708,19 +713,15 @@ class ApiFormularioTests(unittest.TestCase):
             'payload':saved['payload'],'etag':saved['etag'],'decisao':decision,
             'motivo':'Conferir os campos','correcoes':correcoes or []})
 
-    def test_correcao_por_campo_permanece_no_rascunho_e_nao_aceita_campo_falso(self):
-        ident=self.send().json['id']
-        bad=self.revisar_envio(ident,'devolvido',[{'campo':'nao_existe','mensagem':'Corrigir'}])
-        self.assertEqual(bad.status_code,400)
-        notes=[{'campo':'group_rb5ho54/Quantidade_de_carga','mensagem':'Confira a carga do registro.'}]
-        self.assertEqual(self.revisar_envio(ident,'devolvido',notes).status_code,200)
-        saved=self.client.get(f'/api/formularios/kobo/BRI/{ident}').json
-        self.assertEqual(saved['payload']['correcoes'],notes)
-        saved['payload']['correcoes']=[]
-        response=self.client.post('/api/formularios/kobo/BRI',json={'usuario':5,'uuid':saved['uuid'],
-            'status':'rascunho','payload':saved['payload'],'captura':{'versao':1,'revisao':2,'dispositivo':saved['captura']['dispositivo']}})
-        self.assertEqual(response.status_code,200,response.json)
-        self.assertEqual(forms.obter(str(self.f.path),ident)['payload']['correcoes'],notes)
+    def test_bloqueia_novas_devolucoes_pelas_apis_e_remove_os_controles(self):
+        ident = self.send().json["id"]
+        self.assertEqual(self.revisar_envio(ident,"devolvido").status_code,400)
+        self.assertEqual(forms.obter(str(self.f.path),ident)["status"],"enviado")
+        rg = forms.salvar(str(self.f.path),"rg_atualizacao",{},{"id_usuario":5})
+        self.assertEqual(self.client.post(f"/api/formularios/{rg}/revisar",json={"decisao":"devolvido"}).status_code,400)
+        for url in ("/formularios?aba=revisao", "/formularios/kobo/BRI/revisao", "/formularios/rg-revisao",
+                    "/formularios/campo-offline/minhas-visitas"):
+            self.assertNotRegex(self.client.get(url).text, r"Ver devolvidos|>Devolver|value=\x22devolvido\x22")
 
     def test_rascunho_atualizado_nao_e_marcado_como_enviado(self):
         from app_core import campo_protocolo

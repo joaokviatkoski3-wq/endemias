@@ -9,15 +9,9 @@
   let schema,current,busy=false,dirty=false,seq=0,listRequest=0,geoRequest=0,geoTimer;
   let localPack=null,referenceCatalog=null,deviceLocked=false;
   const fieldStore=window.CampoOffline;
-  const retorno = !review ? fieldStore?.retornoVisitas?.() : null;
-  if (retorno) {
-    $('fk-voltar-campo').href = retorno.voltar;
-    $('fk-voltar-campo').textContent = 'Voltar a Minhas visitas';
-  }
   function urlEnvio(id) {
     const params = new URLSearchParams({envio:id});
     if (embedded) params.set('embutido', '1');
-    if (retorno?.envio === id) params.set('retorno', retorno.voltar);
     return location.pathname + '?' + params;
   }
   const useLocal=()=>Boolean(fieldStore && localPack && !deviceLocked && (localPack.validade>Date.now() || navigator.onLine));
@@ -63,7 +57,7 @@
   }
   let autoTimer,autoFlight=null,pendingSave=null,pendingSerial=0,editSerial=0,saveBlocked=false;
   const saveMessage=text=>$('fk-save-status').textContent=text;
-  function editable(){return current&&!review&&!deviceLocked&&['novo','rascunho','devolvido'].includes(current.status);}
+  function editable(){return current&&!review&&!deviceLocked&&['novo','rascunho'].includes(current.status);}
   function scheduleSave(delay=useLocal()?450:1800){clearTimeout(autoTimer);if(editable()&&dirty&&!busy&&!saveBlocked)autoTimer=setTimeout(()=>autoSave(),delay);}
   async function saveDevice(statusName){
     if(!useLocal() || current.id)throw Error('Prepare o aparelho com internet ou sincronize pela Central de campo.');
@@ -107,7 +101,6 @@
       if(current!==active)return true;
       if(current.status==='novo')current.apagavel=true;
       current.id=receipt.id;current.captura.revisao=receipt.revisao;
-      if(current.status!=='devolvido')current.status='rascunho';
       history.replaceState(null,'',urlEnvio(receipt.id));
       pendingSave=null;dirty=serial!==editSerial;
       saveMessage(dirty?'Há novas alterações aguardando gravação.':'Rascunho salvo no servidor às '+new Date().toLocaleTimeString('pt-BR'));
@@ -115,7 +108,7 @@
     }catch(e){if(e.http&&e.http<500)pendingSave=null;if(e.http===409)saveBlocked=true;saveMessage('Não foi possível confirmar o salvamento. '+e.message);return false;}finally{autoFlight=null;if(current===active){visibility();if(dirty)scheduleSave(30000);}}})();
     return autoFlight;
   }
-  const states={rascunho:'Rascunho',fila:'Na fila deste aparelho',enviado:'Enviado para revisão',em_revisao:'Em revisão',devolvido:'Devolvido para correção',aprovado:'Aprovado',oficializado:'Aplicado aos registros oficiais'};
+  const states={rascunho:'Rascunho',fila:'Na fila deste aparelho',enviado:'Enviado para revisão',em_revisao:'Em revisão',devolvido:'Em revisão',aprovado:'Aprovado',oficializado:'Aplicado aos registros oficiais'};
   function rascunhoAbertoApagavel(){
     return current?.status==='rascunho'&&!review&&!deviceLocked&&(current.id
       ? current.apagavel&&navigator.onLine : current.localVersion&&useLocal());
@@ -261,7 +254,7 @@
         const type=suggested?'text':n.kind==='date'?'date':n.kind==='time'?'time':n.kind==='integer'||n.kind==='decimal'?'number':'text';
         control=(suggested?`<select class="fk-pick" data-suggestion="${id}" aria-label="Sugestões de ${esc(n.label)}" hidden><option value="">Selecione uma sugestão ou digite abaixo</option></select>`:'')+`<input id="${id}" ${binding} type="${type}" ${type==='number'?`min="0" step="${n.kind==='integer'?'1':'any'}"`:''} value="${esc(value)}" ${suggested?`data-geo="${n.geo}" inputmode="${n.geo==='quarteirao'?'numeric':'text'}"`:''} ${n.somente_digitos?'inputmode="numeric" pattern="[0-9]+" maxlength="40"':'maxlength="4000"'} autocomplete="off">${suggested?'<small>Escolha uma sugestão ou digite. Se não houver opções, a digitação continua disponível.</small>':''}`;
       }
-      return `<div class="fk-field fk-node" ${attrs}><label id="${id}-label" for="${id}">${esc(n.label)} <span class="fk-required" aria-label="obrigatório" hidden>*</span></label>${control}${n.hint?`<small>${esc(n.hint)}</small>`:''}${review?`<label class="fk-correction-label">Orientação de correção<textarea data-correction="${esc(n.path)}" maxlength="500" rows="2">${esc((current.payload.correcoes||[]).find(c=>c.campo===n.path)?.mensagem||'')}</textarea></label>`:(current.payload.correcoes||[]).filter(c=>c.campo===n.path).map(c=>`<p class="fk-correction">Correção solicitada: ${esc(c.mensagem)}</p>`).join('')}</div>`;
+      return `<div class="fk-field fk-node" ${attrs}><label id="${id}-label" for="${id}">${esc(n.label)} <span class="fk-required" aria-label="obrigatório" hidden>*</span></label>${control}${n.hint?`<small>${esc(n.hint)}</small>`:''}</div>`;
     }).join('')+'</div>';
   }
   function visibility(){
@@ -282,7 +275,7 @@
       }
     });
     const locked=deviceLocked || (!navigator.onLine && fieldStore && !useLocal()) ||
-      (review?!['enviado','em_revisao','aprovado'].includes(current.status):['fila','enviado','em_revisao','aprovado','oficializado'].includes(current.status));
+      (review?!['enviado','em_revisao','aprovado'].includes(current.status):['fila','enviado','em_revisao','devolvido','aprovado','oficializado'].includes(current.status));
     $('fk-novo').hidden=review||(emSequencia()&&current.status==='novo');
     $('fk-novo').disabled=busy||deviceLocked;$('fk-listar').disabled=busy||deviceLocked||!navigator.onLine;
     if($('fk-apagar')){
@@ -307,7 +300,7 @@
     $('fk-agenda-vinculo').textContent=flow.agenda?'Atividade vinculada à agenda: #'+flow.agenda+' · '+flow.ocorrencia:'';
     $('fk-situacao').textContent=(states[current.status]||'Novo preenchimento')+(current.motivo?' · '+current.motivo:'');
   }
-  function render(){const notes=current.payload.correcoes||[];$('fk-correcao-resumo').hidden=!notes.length;$('fk-correcao-resumo').innerHTML='<strong>Orientações da revisão</strong>'+notes.map(c=>`<p>${esc(all(schema.nodes).find(n=>n.path===c.campo)?.label||c.campo)}: ${esc(c.mensagem)}</p>`).join('');const proposal=current.payload.acompanhamento?.retorno||{};$('fk-retorno-data').value=proposal.data||'';$('fk-retorno-hora').value=proposal.hora||'';$('fk-retorno-nota').value=proposal.observacao||'';seq=0;$('fk-campos').innerHTML=draw(schema.nodes);$('fk-editor').hidden=false;visibility();scheduleGeo();}
+  function render(){const notes=review?[...(current.motivo?[{campo:'Devolução anterior',mensagem:current.motivo}]:[]),...(current.payload.correcoes||[])]:[];$('fk-correcao-resumo').hidden=!notes.length;$('fk-correcao-resumo').innerHTML='<strong>Histórico da revisão</strong>'+notes.map(c=>`<p>${esc(all(schema.nodes).find(n=>n.path===c.campo)?.label||c.campo)}: ${esc(c.mensagem)}</p>`).join('');const proposal=current.payload.acompanhamento?.retorno||{};$('fk-retorno-data').value=proposal.data||'';$('fk-retorno-hora').value=proposal.hora||'';$('fk-retorno-nota').value=proposal.observacao||'';seq=0;$('fk-campos').innerHTML=draw(schema.nodes);$('fk-editor').hidden=false;visibility();scheduleGeo();}
   function initial(nodes,flat){for(const n of nodes){if(n.kind==='begin_repeat')continue;if(n.children)initial(n.children,flat);else if(n.default!==''&&n.default!==undefined&&!String(n.default).includes('${'))flat[n.path]=String(n.default);}}
   async function fresh(recarregarEsquema=false){
     if(!schema||busy||autoFlight||deviceLocked)return;
@@ -355,7 +348,7 @@
     if(schema.versao!==current.payload.versao){
       schema=await api(base+'/esquema?envio='+encodeURIComponent(id));
     }
-    if(!review&&['rascunho','devolvido'].includes(current.status)&&!current.payload.responsavel)current.payload.responsavel=schema.responsavel;dirty=false;render();history.replaceState(null,'',urlEnvio(id));
+    if(!review&&current.status==='rascunho'&&!current.payload.responsavel)current.payload.responsavel=schema.responsavel;dirty=false;render();history.replaceState(null,'',urlEnvio(id));
     status('Envio carregado do servidor.');
   }
   async function apagarRascunho(id=null,versao=null){
@@ -466,10 +459,6 @@
           if(receipt.revisao!==revision||!receipt.id)throw Error('Revisão não confirmada. Preserve a tela e confira os envios.');
           dirty=false;current.captura.revisao=revision;
           if(envio&&sequencia)usarContexto(contextoDaVisita(current.payload.fim));
-          if (envio && retorno?.envio === receipt.id) {
-            location.replace(retorno.confirmado);
-            return;
-          }
           mensagem=envio?'Visita enviada para revisão.':'Rascunho salvo em Meus envios.';
           if(!sequencia)await open(receipt.id);
         }
@@ -488,9 +477,10 @@
         if(name==='retorno')await api(base+'/'+current.id+'/confirmar-retorno','POST',{});
         else if(name==='aplicar')await api(base+'/'+current.id+'/oficializar','POST',{});
         else{
-          const motivo=name==='devolver'?prompt('Motivo da devolução:'):null;
-          if(name==='devolver'&&!motivo?.trim())return;
-          await api(base+'/'+current.id+'/revisar','POST',{payload:current.payload,etag:current.etag,correcoes:[...$('fk-campos').querySelectorAll('[data-correction]')].filter(el=>el.value.trim()).map(el=>({campo:el.dataset.correction,mensagem:el.value.trim()})).filter((c,i,arr)=>arr.findIndex(x=>x.campo===c.campo)===i),decisao:name==='aprovar'?'aprovado':name==='editar'?'em_revisao':'devolvido',registrar:embedded,motivo});
+          await api(base+'/'+current.id+'/revisar','POST',{
+            payload:current.payload, etag:current.etag,
+            decisao:name==='aprovar'?'aprovado':'em_revisao', registrar:embedded
+          });
         }
         dirty=false;
         if(embedded)window.parent.postMessage({type:'revisao-alterada'},location.origin);
@@ -541,7 +531,6 @@
       current.payload.acompanhamento.retorno=day?{data:day,hora:$('fk-retorno-hora').value,observacao:$('fk-retorno-nota').value}:null;
       dirty=true;editSerial++;saveMessage('Alterações ainda não salvas.');scheduleSave();return;
     }
-    if(event.target.hasAttribute('data-correction')){dirty=true;editSerial++;return;}
     const control=event.target.closest('[data-field]');if(!control||!current)return;
     const raw=data(control.dataset.group,Number(control.dataset.index));
     const changed=all(schema.nodes).find(n=>n.path===control.dataset.path);

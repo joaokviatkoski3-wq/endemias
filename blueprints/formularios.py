@@ -246,7 +246,6 @@ def api_revisar(id_formulario):
             payload.get("payload") or {},
             payload.get("decisao"),
             usuario,
-            motivo=payload.get("motivo"),
             esperado=payload.get("etag"),
         )
     except campo_protocolo.ConflitoCampo as exc:

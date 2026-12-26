@@ -108,6 +108,17 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         page.goto(url+"/formularios/rg-campo")
         expect(page.locator("#rgc-conexao")).to_contain_text("Conectado ao sistema")
         expect(page.locator("[data-view=preparar]")).to_have_count(0)
+        ident = db.scalar(str(dbpath), "SELECT id_formulario FROM formularios WHERE status='enviado'")
+        original = formularios.obter(str(dbpath), ident)
+        edicao = original["payload"]
+        edicao["linhas"][0]["numero"] = "57"
+        formularios.revisar(str(dbpath), ident, edicao, formularios.STATUS_EM_REVISAO,
+                            {"id_usuario":1,"nome":"Gestor fictício"}, esperado=formularios.versao(original))
+        page.goto(url+"/formularios/rg-campo?aba=envios")
+        expect(page.locator("#rgc-envios")).to_contain_text("Em revisão")
+        page.goto(url+"/formularios/campo-offline/minhas-visitas")
+        expect(page.get_by_role("button", name="Ver devolvidos")).to_have_count(0)
+        expect(page.locator(".campo-visita-situacao").get_by_text("Em revisão", exact=True)).to_be_visible()
         assert not errors, errors
         browser.close()
     server.close()

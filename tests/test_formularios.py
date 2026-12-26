@@ -53,7 +53,7 @@ class FormulariosTests(unittest.TestCase):
         self.assertEqual(len(f.listar(self.target, usuario=self.agente)), 1)
         self.assertEqual(len(f.listar(self.target, usuario=self.admin)), 2)
 
-    def test_revisar_aprova_e_devolve(self):
+    def test_revisar_aprova_e_bloqueia_devolucao(self):
         novo_id = f.salvar(self.target, "rg_atualizacao", {"linhas": []}, self.agente)
         f.revisar(self.target, novo_id, {"linhas": [{"logradouro": "Rua X"}]}, f.STATUS_APROVADO, self.admin)
         item = f.obter(self.target, novo_id)
@@ -61,9 +61,9 @@ class FormulariosTests(unittest.TestCase):
         self.assertEqual(item["payload"]["linhas"][0]["logradouro"], "Rua X")
         self.assertEqual(item["revisado_por_nome"], "Admin")
 
-        f.revisar(self.target, novo_id, {"linhas": []}, f.STATUS_DEVOLVIDO, self.admin, motivo="conferir lado")
-        self.assertEqual(f.obter(self.target, novo_id)["status"], f.STATUS_DEVOLVIDO)
-        self.assertEqual(f.obter(self.target, novo_id)["motivo_devolucao"], "conferir lado")
+        with self.assertRaises(ValueError):
+            f.revisar(self.target, novo_id, {"linhas": []}, f.STATUS_DEVOLVIDO, self.admin)
+        self.assertEqual(f.obter(self.target, novo_id)["status"], f.STATUS_APROVADO)
 
     def test_nao_revisa_formulario_oficializado(self):
         novo_id = f.salvar(self.target, "rg_atualizacao", {}, self.agente)
