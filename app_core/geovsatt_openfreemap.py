@@ -6,6 +6,7 @@ from gzip import GzipFile
 from http.client import HTTPException
 from io import BytesIO
 import json
+import hashlib
 from math import asinh, floor, pi, radians, tan
 import re
 from threading import BoundedSemaphore
@@ -123,14 +124,20 @@ def _estilo_e_recursos(recorte, zoom=ZOOM_FINAL):
     return local, arquivos, len(tiles)
 
 
-def transmitir(recorte, limite, *, zoom=ZOOM_FINAL):
+def transmitir(recorte, limite, *, zoom=ZOOM_FINAL, versao_local=None):
     """Cada linha é independente, com confirmação final após todos os recursos."""
     serializar = lambda dados: json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
     try:
         # Envia os cabeçalhos enquanto o leitor monta o plano no fornecedor.
         yield serializar({"preparando": True})
         estilo, arquivos, total_mosaicos = _estilo_e_recursos(recorte, zoom)
-        inicio = serializar({"estilo": estilo, "recorte": recorte, "total": len(arquivos), "mosaicos": total_mosaicos})
+        # O plano inclui URLs publicadas dos mosaicos, estilo e recorte.
+        versao = hashlib.sha256(serializar([estilo, arquivos])).hexdigest()
+        if versao_local == versao:
+            yield serializar({"reutilizar": versao})
+            return
+        inicio = serializar({"estilo": estilo, "recorte": recorte, "total": len(arquivos),
+                             "mosaicos": total_mosaicos, "versao": versao})
         saldo = min(limite, MAX_BYTES) - len(inicio)
         if saldo < 0:
             raise ValueError("O pacote está cheio. Selecione menos camadas para baixar a base.")

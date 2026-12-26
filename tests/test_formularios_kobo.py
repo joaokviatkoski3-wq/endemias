@@ -394,6 +394,25 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertIn('campo-agenda', pagina.get_data(as_text=True))
         self.assertIn('/formularios/campo-offline/agenda', self.client.get('/formularios/campo-offline').get_data(as_text=True))
 
+    def test_openfreemap_reutiliza_o_plano_completo_e_detecta_publicacao_nova(self):
+        from app_core import geovsatt_openfreemap as base
+
+        recorte = [-49.5, -25.5, -49.4, -25.4]
+        estilo = {"version": 8}
+        plano = [("tile/9/1/2", "/planet/primeira/9/1/2.pbf", True)]
+        with mock.patch.object(base, "_estilo_e_recursos", return_value=(estilo, plano, 1)) as origem, \
+                mock.patch.object(base, "_recurso", return_value=b"mosaico") as baixar:
+            inicial = list(map(json.loads, base.transmitir(recorte, base.MAX_BYTES)))
+            versao = inicial[1]["versao"]
+            self.assertEqual(baixar.call_count, 1)
+            igual = list(map(json.loads, base.transmitir(recorte, base.MAX_BYTES, versao_local=versao)))
+            self.assertEqual(igual[-1], {"reutilizar": versao})
+            self.assertEqual(baixar.call_count, 1)
+            origem.return_value = (estilo, [("tile/9/1/2", "/planet/nova/9/1/2.pbf", True)], 1)
+            novo = list(map(json.loads, base.transmitir(recorte, base.MAX_BYTES, versao_local=versao)))
+            self.assertNotEqual(novo[1]["versao"], versao)
+            self.assertEqual(baixar.call_count, 2)
+
     def test_base_offline_campo_exige_permissao_e_valida_recorte(self):
         url = "/api/formularios/campo/mapa-ovitrampas/openfreemap"
         self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
@@ -503,6 +522,28 @@ class ApiFormularioTests(unittest.TestCase):
             self.assertIn('rg_campo_offline.js', cliente.get('/formularios/campo-offline').text)
             refs = cliente.get("/api/formularios/rg/referencias").json
             self.assertIn("1:0001", refs["rg"]["versoes"])
+
+    def test_preparacao_reutiliza_componentes_e_envia_so_quarteirao_alterado(self):
+        url = "/api/formularios/kobo/pacote-offline"
+        inicial = self.client.get(url, query_string={"partes": "1"}).json
+        with mock.patch("app_core.campo_release.APP_VERSION", "9.9.9"):
+            atual = self.client.get(url, query_string={"partes": "1", **inicial["versoes"]}).json
+        self.assertEqual(atual["release"]["versao"], "9.9.9")
+        self.assertEqual(atual["versoes"], inicial["versoes"])
+        self.assertNotIn("esquemas", atual)
+        self.assertNotIn("minhas_visitas", atual)
+
+        rg = "/api/formularios/campo/rg/pacote-offline"
+        original = self.client.get(rg).json
+        base = {k: original[k] for k in ("assinaturas", "versao")}
+        self.assertTrue(self.client.post(rg, json=base).json["inalterado"])
+        self.f.sql("UPDATE registro_geografico_imoveis SET observacao='Revisado' WHERE id_imovel=1")
+        diferenca = self.client.post(rg, json=base).json
+        self.assertEqual(set(diferenca["linhas"]), {"1"})
+        self.assertEqual(diferenca["linhas"]["1"][0]["observacao"], "Revisado")
+        self.f.sql("DELETE FROM registro_geografico_imoveis WHERE id_quarteirao=1")
+        vazio = self.client.post(rg, json=base).json
+        self.assertEqual(vazio["linhas"]["1"], [])
 
     def test_pacote_offline_dos_diarios_permitidos_por_conta_e_setor(self):
         route = '/api/formularios/kobo/pacote-offline'

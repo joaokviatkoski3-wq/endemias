@@ -109,22 +109,50 @@
       const consulta=tx.objectStore('rg_consulta');
       tx.oncomplete=()=>resolve();
       tx.onabort=tx.onerror=()=>reject(tx.error||Error('Não foi possível guardar o pacote neste aparelho.'));
-      try{
-        consulta.delete(IDBKeyRange.bound([usuario,0],[usuario,Number.MAX_SAFE_INTEGER]));
+      const gravar=()=>{
+        const intervalo=IDBKeyRange.bound([usuario,0],[usuario,Number.MAX_SAFE_INTEGER]);
         if(rg){
-          consulta.put({usuario,id:0,validade,baixado_em:new Date().toISOString(),blocos:rg.blocos});
+          if(rg.copia){
+            const ids=new Set(rg.blocos.map(bloco=>bloco.id));
+            for(const bloco of rg.copia.blocos){
+              if(!ids.has(bloco.id))consulta.delete([usuario,bloco.id]);
+            }
+          }else consulta.delete(intervalo);
+          consulta.put({usuario,id:0,validade,baixado_em:new Date().toISOString(),blocos:rg.blocos,
+            etag:rg.etag,versao:rg.versao,assinaturas:rg.assinaturas});
           for(const bloco of rg.blocos){
+            if(!Object.hasOwn(rg.linhas,bloco.id))continue;
             consulta.put({usuario,id:bloco.id,validade,linhas:rg.linhas[bloco.id]});
           }
         }
+        if(data.rg_consulta&&(!rg||rg.copia)){
+          const cursor=consulta.openCursor(intervalo);
+          cursor.onsuccess=()=>{
+            const item=cursor.result;
+            if(item){item.update({...item.value,validade});item.continue();}
+          };
+        }else if(!data.rg_consulta)consulta.delete(intervalo);
         const pacotes=tx.objectStore('pacotes');
-        if(data.ortofoto)tx.objectStore('ortofoto_referencias').put({usuario,ortofoto:data.ortofoto});
-        const anterior=pacotes.get(usuario);
-        anterior.onsuccess=()=>pacotes.put({...data,validade,base_openfreemap:data.base_openfreemap ?? anterior.result?.base_openfreemap,agenda:data.agenda ?? anterior.result?.agenda});
-      }catch(e){
-        tx.abort();
-        reject(e);
-      }
+        if(data.ortofoto){
+          const referencias=tx.objectStore('ortofoto_referencias');
+          const pedido=referencias.get(usuario);
+          pedido.onsuccess=()=>{
+            const pendente=pedido.result?.pendente;
+            referencias.put({usuario,ortofoto:data.ortofoto,
+              pendente:pendente?.copia===data.ortofoto.copia?null:pendente});
+          };
+        }
+        pacotes.put({...data,validade});
+      };
+      if(rg?.copia){
+        const atual=consulta.get([usuario,0]);
+        atual.onsuccess=()=>{
+          if(atual.result?.versao!==rg.copia.versao){
+            tx.abort();
+            reject(Error('O RG foi atualizado em outra aba. Confira novamente a preparação.'));
+          }else gravar();
+        };
+      }else gravar();
     });
   }
   function intervaloOrtofoto(usuario,copia){
@@ -159,33 +187,52 @@
         return {orto:{...copia,...orto},nova:false};
       }
     }
-    const copia=crypto.randomUUID();
-    let apos='',total=0,tipo='';
+    let pendente=referencia?.pendente;
+    if(pendente&&(String(pendente.versao)!==String(orto.versao)||
+        await operation('ortofoto','readonly',store=>store.count(intervaloOrtofoto(usuario,pendente.copia)))!==pendente.total)){
+      await limparOrtofoto(usuario,pendente.copia);
+      pendente=null;
+      await operation('ortofoto_referencias','readwrite',store=>store.put({usuario,ortofoto:referencia?.ortofoto}));
+    }
+    const copia=pendente?.copia||crypto.randomUUID();
+    let apos=pendente?.apos||'', total=pendente?.total||0, tipo=pendente?.tipo||'';
+    if(pendente && !apos)return {orto:{...orto,copia,tipo,total},nova:true};
+    if(total)progresso('Retomando ortofoto a partir de '+total+' mosaicos…');
     try{
       do{
+        if(blocked)throw Error('Reabra a Central de campo com a sua conta.');
         const params=new URLSearchParams();
         if(apos)params.set('apos',apos);
         const lote=await json('/api/formularios/campo/mapa-ovitrampas/ortofoto/'+orto.versao+'/pacote?'+params,null,null,90000);
-        if(!Array.isArray(lote.mosaicos) || !Number.isInteger(lote.total) || lote.total<1 || !lote.mosaicos.length)
+        if(blocked)throw Error('A conta mudou. Reabra a Central de campo.');
+        const recebido=total+(lote.mosaicos?.length||0);
+        if(!Array.isArray(lote.mosaicos) || !Number.isInteger(lote.total) || !lote.mosaicos.length ||
+            recebido>lote.total || (lote.proximo ? lote.proximo===apos || recebido===lote.total : recebido!==lote.total))
           throw Error('A cópia da ortofoto veio incompleta.');
         const db=await database();
         await new Promise((resolve,reject)=>{
-          const tx=db.transaction('ortofoto','readwrite'),store=tx.objectStore('ortofoto');
-          for(const [z,x,y,imagem] of lote.mosaicos){
-            const binario=atob(imagem), bytes=new Uint8Array(binario.length);
-            for(let i=0;i<binario.length;i++)bytes[i]=binario.charCodeAt(i);
-            store.put({usuario,copia,z,x,y,imagem:new Blob([bytes],{type:lote.tipo})});
-          }
+          const tx=db.transaction(['ortofoto','ortofoto_referencias'],'readwrite'),store=tx.objectStore('ortofoto');
           tx.oncomplete=resolve;
           tx.onabort=tx.onerror=()=>reject(tx.error||Error('Não foi possível guardar a ortofoto.'));
+          try{
+            for(const [z,x,y,imagem] of lote.mosaicos){
+              const binario=atob(imagem), bytes=new Uint8Array(binario.length);
+              for(let i=0;i<binario.length;i++)bytes[i]=binario.charCodeAt(i);
+              store.put({usuario,copia,z,x,y,imagem:new Blob([bytes],{type:lote.tipo})});
+            }
+            const referencias=tx.objectStore('ortofoto_referencias');
+            referencias.put({usuario,ortofoto:referencia?.ortofoto,pendente:{
+              versao:orto.versao,copia,apos:lote.proximo,total:recebido,tipo:lote.tipo
+            }});
+          }catch(error){tx.abort();reject(error);}
         });
         total+=lote.mosaicos.length; tipo=lote.tipo; apos=lote.proximo;
         progresso('Baixando ortofoto offline · '+total+' de '+lote.total+' mosaicos');
-        if(total>lote.total || (!apos && total!==lote.total))throw Error('A cópia da ortofoto veio incompleta.');
       }while(apos);
+      if(!await copiaOrtofotoCompleta(usuario,{copia,total}))
+        throw Error('A cópia da ortofoto veio incompleta. Tente reparar a ortofoto.');
       return {orto:{...orto,copia,tipo,total},nova:true};
     }catch(error){
-      await limparOrtofoto(usuario,copia).catch(()=>{});
       if(error?.name==='QuotaExceededError')throw Error('Espaço insuficiente para baixar a ortofoto neste aparelho.');
       throw error;
     }
@@ -254,37 +301,100 @@
     if(result.usuario!==usuario || !result.offline)throw Error('Entre novamente na mesma conta para sincronizar.');
     return result;
   }
-  async function prepare(usuario, progresso){
+  async function atualizarComponente(url,usuario,copia,validar,timeout=90000){
+    const response=await fetch(url,{
+      cache:'no-store', redirect:'error', signal:AbortSignal.timeout(timeout),
+      headers:copia?.etag?{'If-None-Match':copia.etag}:{}
+    });
+    if(response.status===304 && copia?.etag)return copia;
+    if(!response.ok)throw Error('Não foi possível atualizar a cópia offline.');
+    const dados=await response.json();
+    if(dados?.usuario!==usuario || !validar(dados))throw Error('Cópia offline incompleta.');
+    return {...dados,etag:response.headers.get('ETag')};
+  }
+  async function atualizarPartes(url,usuario,copia,nomes,timeout=25000){
+    const params=new URLSearchParams({partes:'1'});
+    for(const nome of nomes){
+      if(copia?.versoes?.[nome] && copia[nome]!=null)params.set(nome,copia.versoes[nome]);
+    }
+    const atual=await json(url+'?'+params,null,null,timeout);
+    if(atual.usuario!==usuario)throw Error('Confira a conta e a versão do servidor.');
+    for(const nome of nomes){
+      if(atual[nome]==null && params.get(nome) && atual.versoes?.[nome]===params.get(nome))atual[nome]=copia[nome];
+    }
+    return atual;
+  }
+  async function prepare(usuario, progresso, componente='todos'){
     if(!window.isSecureContext || !navigator.serviceWorker)throw Error('Abra o sistema pelo endereço HTTPS.');
-    const data=await json('/api/formularios/kobo/pacote-offline');
-    if(data.usuario!==usuario || !data.esquemas)throw Error('Confira a conta e a versão do servidor.');
-    let rg=null;
-    let ortofotoPreparada=null;
+    if(blocked)throw Error('Reabra a Central de campo com a sua conta.');
+    const anterior=await pacoteSalvo(usuario);
+    const data=await atualizarPartes('/api/formularios/kobo/pacote-offline',usuario,anterior,
+      ['esquemas','referencias','minhas_visitas']);
+    if(!data.esquemas)throw Error('Confira a conta e a versão do servidor.');
+    if(!anterior||anterior.release?.versao!==data.release.versao)componente='todos';
+    const inclui=nome=>componente==='todos'||componente===nome;
+    let rg=null, ortofotoPreparada=null;
     if(data.rg_consulta){
-      rg=await json('/api/formularios/campo/rg/pacote-offline',null,null,90000);
-      if(rg.usuario!==usuario || !Array.isArray(rg.blocos)
-          || rg.blocos.some(bloco=>!Array.isArray(rg.linhas?.[bloco.id]))){
-        throw Error('A cópia do Registro Geográfico veio incompleta. Tente preparar novamente.');
-      }
+      const indice=await operation('rg_consulta','readonly',store=>store.get([usuario,0]));
+      const registros=indice?.blocos?.length ?? -1;
+      const quantidade=await operation('rg_consulta','readonly',store=>store.count(
+        IDBKeyRange.bound([usuario,0],[usuario,Number.MAX_SAFE_INTEGER])));
+      const copia=quantidade===registros+1&&indice?indice:null;
+      data.rg_baixado=Boolean(copia);
+      if(inclui('rg')){
+        try{
+          const url='/api/formularios/campo/rg/pacote-offline';
+          const base=copia?.assinaturas&&copia?.versao?copia:null;
+          if(base){
+            const atual=await json(url,{assinaturas:base.assinaturas,versao:base.versao},
+              document.querySelector('[name="csrf-token"]').content,90000);
+            if(atual.usuario!==usuario)throw Error('Confira a conta do RG.');
+            if(!atual.inalterado){
+              if(!Array.isArray(atual.blocos)||!atual.assinaturas||!atual.linhas||atual.blocos.some(bloco=>
+                !atual.assinaturas[bloco.id] || !(Array.isArray(atual.linhas[bloco.id])||
+                  atual.assinaturas[bloco.id]===base.assinaturas[bloco.id])))
+                throw Error('Cópia do RG incompleta.');
+              rg={...atual,copia:base};
+            }
+          }else{
+            rg=await atualizarComponente(url,usuario,null,dados=>Array.isArray(dados.blocos)&&
+              dados.blocos.every(bloco=>Array.isArray(dados.linhas?.[bloco.id])));
+          }
+          data.rg_baixado=true;
+        }catch{
+          data.aviso_rg=copia?'RG mantido na versão anterior.':'RG ainda indisponível offline.';
+        }
+      }else data.aviso_rg=anterior.aviso_rg;
     }
     if(data.mapa_ovitrampas_disponivel){
-      try{
-        const ano=new Date().getFullYear();
-        const anos=[ano-1,ano,ano+1];
-        const agendas=await Promise.all(anos.map(item=>json('/api/formularios/campo/agenda?ano='+item)));
-        if(agendas.some((item,i)=>item.usuario!==usuario || item.ano!==anos[i] || !Array.isArray(item.eventos)))
-          throw Error('Agenda incompleta.');
-        data.agenda=agendas;
-      }catch{
-        data.aviso_agenda='A agenda offline não foi atualizada. Prepare novamente com internet.';
-      }
+      data.agenda=anterior?.agenda;
+      const ano=new Date().getFullYear();
+      const anos=[ano-1,ano,ano+1];
+      if(inclui('agenda')){
+        let falhas=0;
+        data.agenda=(await Promise.all(anos.map(async item=>{
+          const copia=anterior?.agenda?.find(a=>a.ano===item);
+          try{
+            return await atualizarComponente('/api/formularios/campo/agenda?ano='+item,usuario,copia,
+              dados=>dados.ano===item&&Array.isArray(dados.eventos),25000);
+          }catch{falhas++;return copia;}
+        }))).filter(Boolean);
+        if(falhas)data.aviso_agenda='Parte da agenda não pôde ser atualizada.';
+      }else data.aviso_agenda=anterior.aviso_agenda;
+
+      data.mapa_ovitrampas=anterior?.mapa_ovitrampas;
+      data.base_openfreemap=anterior?.base_openfreemap;
+      if(inclui('mapa')){
+        try{
+          const camadas=['ruas','quarteiroes','ovitrampas'];
+          const dados=await atualizarPartes('/api/formularios/campo/mapa-ovitrampas',usuario,data.mapa_ovitrampas,camadas,90000);
+          if(!camadas.every(key=>Array.isArray(dados[key]?.features)))throw Error('Mapa incompleto.');
+          data.mapa_ovitrampas=dados;
+        }catch{data.aviso_mapa='Camadas municipais não atualizadas.';}
+      }else data.aviso_mapa=anterior.aviso_mapa;
     }
-    if(data.mapa_ovitrampas_disponivel){
-      const mapa=await json('/api/formularios/campo/mapa-ovitrampas',null,null,90000);
-      if(mapa.usuario!==usuario || !['ruas','quarteiroes','ovitrampas'].every(key=>Array.isArray(mapa[key]?.features))){
-        throw Error('O mapa de ovitrampas veio incompleto. Tente preparar novamente.');
-      }
-      data.mapa_ovitrampas=mapa;
+    const mapa=data.mapa_ovitrampas;
+    if(mapa && inclui('mapa')){
       const recorte=[Infinity, Infinity, -Infinity, -Infinity];
       function incluir(coordenadas){
         if(typeof coordenadas[0]!=='number') { coordenadas.forEach(incluir); return; }
@@ -299,11 +409,15 @@
         const margem=.005;
         const area=recorte.map((v,i)=>v + (i<2 ? -margem : margem));
         try{
-          progresso('Baixando o mapa OpenFreeMap do município…');
+          progresso('Conferindo a versão do OpenFreeMap…');
+          const anteriorBase=data.base_openfreemap;
+          const valida=anteriorBase?.versao&&anteriorBase.total>0&&
+            Object.keys(anteriorBase.recursos||{}).length===anteriorBase.total;
+          const copia=valida?anteriorBase:null;
           const resposta=await fetch('/api/formularios/campo/mapa-ovitrampas/openfreemap',{
             method:'POST', cache:'no-store', redirect:'manual',
             headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('[name="csrf-token"]').content},
-            body:JSON.stringify({recorte:area, automatico:true}),
+            body:JSON.stringify({recorte:area, automatico:true, versao_local:copia?.versao}),
             signal:AbortSignal.timeout(180000)
           });
           if(!resposta.ok || !resposta.body) throw Error('OpenFreeMap indisponível.');
@@ -311,7 +425,7 @@
           const {lerBaseVetorial}=await import('/static/js/geovsatt_dados_offline.mjs?v='+versao);
           data.base_openfreemap=await lerBaseVetorial(resposta.body,50000000,(atual,total)=>{
             progresso('Baixando mapa offline · '+atual+' de '+total+' arquivos');
-          });
+          },copia);
         }catch{
           data.aviso_openfreemap='O OpenFreeMap não foi renovado. Tente preparar novamente com internet.';
         }
@@ -319,12 +433,22 @@
 
     }
     if(data.mapa_ovitrampas_disponivel){
-      progresso('Preparando a ortofoto offline…');
-      ortofotoPreparada=await baixarOrtofoto(usuario,progresso);
-      data.ortofoto=ortofotoPreparada.orto;
-      if(!data.ortofoto)data.aviso_ortofoto='Ortofoto indisponível para esta conta.';
+      const guardada=anterior?.ortofoto;
+      data.ortofoto=guardada;
+      if(inclui('ortofoto')){
+        progresso('Conferindo a ortofoto offline…');
+        try {
+          ortofotoPreparada=await baixarOrtofoto(usuario,progresso);
+          data.ortofoto=ortofotoPreparada.orto;
+          if(!data.ortofoto)data.aviso_ortofoto='Ortofoto indisponível para esta conta.';
+        } catch(error) {
+          data.ortofoto=await copiaOrtofotoCompleta(usuario,guardada)?guardada:null;
+          data.aviso_ortofoto=error.message;
+        }
+      }else data.aviso_ortofoto=anterior.aviso_ortofoto;
+      if(!inclui('mapa'))data.aviso_openfreemap=anterior.aviso_openfreemap;
     }
-    try {
+    {
       const script='/sw.js?v='+encodeURIComponent(data.release.versao);
       const registration=await navigator.serviceWorker.register(script,{updateViaCache:'none'});
       await registration.update();
@@ -360,20 +484,18 @@
           clearTimeout(timer);channel.port1.close();
           if(receipt.erro)reject(Error(receipt.erro));else resolve(receipt.validade);
         };
-        active.postMessage({type:'PREPARAR_CAMPO',user:usuario},[channel.port2]);
+        const contexto=data.versoes?.esquemas&&data.versoes?.referencias
+          ? data.versoes.esquemas+':'+data.versoes.referencias : null;
+        active.postMessage({type:'PREPARAR_CAMPO',user:usuario,contexto},[channel.port2]);
       });
       if ((await json('/api/formularios/kobo/versao-offline')).usuario !== usuario) {
         throw Error('A conta mudou. Reabra a Central de campo.');
       }
-      blocked=false;
-      const anterior=await pacoteSalvo(usuario);
+      if(blocked)throw Error('A conta mudou. Reabra a Central de campo.');
       await guardarPreparacao(data,validade,rg);
       if(navigator.locks && ortofotoPreparada?.nova && anterior?.ortofoto?.copia!==data.ortofoto.copia)
         await limparOrtofoto(usuario,anterior?.ortofoto?.copia).catch(()=>{});
       return {...data,validade};
-    } catch(error) {
-      if(ortofotoPreparada?.nova)await limparOrtofoto(usuario,ortofotoPreparada.orto.copia).catch(()=>{});
-      throw error;
     }
   }
   async function sync(usuario,uuid=null){
@@ -524,13 +646,33 @@
   }
   function ready(current){
     const versao=current.release?.versao;
-    notice.textContent='Pronto para uso offline até '+new Date(current.validade).toLocaleString('pt-BR')
-      +(versao?' · versão '+versao:'')+'.'
-      +(current.aviso_openfreemap?' '+current.aviso_openfreemap:'')
-      +(current.aviso_agenda?' '+current.aviso_agenda:'')
-      +(current.aviso_ortofoto?' '+current.aviso_ortofoto:'')
-      +(current.mapa_ovitrampas_disponivel && !current.ortofoto && !current.aviso_ortofoto
-        ?' Prepare novamente para baixar a ortofoto offline.':'');
+    const componentes=[
+      ['Diários',Boolean(current.esquemas)],
+      ['Minhas visitas',Boolean(current.minhas_visitas)]
+    ];
+    if(current.rg_consulta)componentes.push(['Registro Geográfico',current.rg_baixado,current.aviso_rg]);
+    if(current.mapa_ovitrampas_disponivel){
+      componentes.push(
+        ['Agenda',current.agenda?.length===3,current.aviso_agenda],
+        ['Camadas municipais e ovitrampas',Boolean(current.mapa_ovitrampas),current.aviso_mapa],
+        ['OpenFreeMap',Boolean(current.base_openfreemap),current.aviso_openfreemap],
+        ['Ortofoto 2023',Boolean(current.ortofoto),current.aviso_ortofoto]
+      );
+    }
+    const parcial=componentes.some(([,disponivel,aviso])=>!disponivel||aviso);
+    notice.textContent=(parcial?'Preparação offline parcial. Acesso válido até ':'Pronto para uso offline até ')
+      +new Date(current.validade).toLocaleString('pt-BR')+(versao?' · versão '+versao:'')+'.';
+    const lista=document.getElementById('campo-offline-componentes');
+    if(lista){
+      lista.replaceChildren(...componentes.map(([nome,disponivel,aviso])=>{
+        const item=document.createElement('li');
+        item.textContent=nome+' · '+(aviso|| (disponivel?'Disponível':'Verifique a preparação'));
+        return item;
+      }));
+      lista.hidden=false;
+    }
+    const reparo=document.getElementById('campo-offline-reparo');
+    if(reparo)reparo.hidden=false;
   }
   async function checkUpdate(){
     if(blocked||running||!navigator.onLine)return;
@@ -538,7 +680,7 @@
       const current=await pacoteSalvo(usuario);
       if(!current)return;
       const renovado=await renovarValidade(usuario).catch(()=>null);
-      if(renovado)ready(renovado);
+      if(renovado&&!running)ready(renovado);
       const desde=current.release?.versao||'';
       const latest=await json('/api/formularios/kobo/versao-offline?controle_popup=1&desde='+encodeURIComponent(desde));
       if(latest.usuario!==usuario||blocked||running)return;
@@ -573,20 +715,36 @@
       }
     }catch{ /* A preparação vigente continua disponível durante falhas de consulta. */ }
   }
-  const download=()=>run(async()=>{
+  async function atualizarEspaco(){
+    const alvo=document.getElementById('campo-offline-espaco');
+    if(!alvo||!navigator.storage?.estimate)return;
+    try{
+      const {quota,usage}=await navigator.storage.estimate();
+      if(!Number.isFinite(quota)||!Number.isFinite(usage))return;
+      const disponivel=Math.floor(Math.max(0,quota-usage)/1_000_000);
+      alvo.textContent='Espaço disponível estimado pelo navegador · '+disponivel.toLocaleString('pt-BR')+' MB';
+      if(root.dataset.rgConsulta==='1'&&disponivel<350)
+        alvo.textContent+=' · Uma cópia nova da ortofoto pode precisar de cerca de 300 MB.';
+    }catch{alvo.textContent='';}
+  }
+  atualizarEspaco();
+  const download=(evento)=>run(async()=>{
     if(updateDialog?.open)updateDialog.close();
     notice.textContent=root.dataset.rgConsulta==='1'
       ? 'Preparando a Central, os diários e o Registro Geográfico…'
       : 'Preparando a Central de campo e os diários…';
-    const executar=()=>prepare(usuario, mensagem=>{notice.textContent=mensagem;});
+    const componente=evento?.currentTarget?.dataset.reparo||'todos';
+    const executar=()=>prepare(usuario, mensagem=>{notice.textContent=mensagem;},componente);
     const current=navigator.locks ? await navigator.locks.request('endemias-preparar-'+usuario,executar) : await executar();
     updateButton.hidden=true;
     updateIndicator.hidden=true;
     ready(current);
+    atualizarEspaco();
     if(document.documentElement.dataset.versao!==current.release.versao)location.reload();
   });
   document.getElementById('campo-offline-preparar').onclick=download;
   if(updateDialog) document.getElementById('campo-offline-atualizar').onclick=download;
+  for(const button of root.querySelectorAll('[data-reparo]'))button.onclick=download;
   const openUpdate=()=>updateDialog ? updateDialog.showModal() : download();
   updateButton.onclick=openUpdate;
   const syncStatus=document.getElementById('campo-sync-status')||notice;
@@ -606,6 +764,10 @@
   document.getElementById('campo-offline-sincronizar').onclick=()=>transmitirTudo(true);
   window.addEventListener('campo-bloqueado',()=>{
     syncStatus.textContent='';
+    const lista=document.getElementById('campo-offline-componentes');
+    if(lista){lista.hidden=true;lista.replaceChildren();}
+    const reparo=document.getElementById('campo-offline-reparo');
+    if(reparo)reparo.hidden=true;
     if(updateDialog?.open)updateDialog.close();
     updateButton.hidden=true;updateIndicator.hidden=true;homeList.replaceChildren();atualizarContagem(0);notice.textContent='Entre novamente na sua conta da Central de campo.';
   });

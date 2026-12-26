@@ -1,5 +1,6 @@
 """Ensaio em navegador com conta comum, SQLite descartável e mapas simulados."""
 import json, os, sys, tempfile, threading
+from urllib.parse import parse_qs, urlsplit
 from pathlib import Path
 from contextlib import closing
 
@@ -69,11 +70,64 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         expect(page.locator("#sidebarMobileOpen")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         home = page.url
-        page.route("**/openfreemap", lambda r: r.fulfill(status=503, body=""))
-        page.route("**/ortofoto", lambda r: r.fulfill(body="null", content_type="application/json"))
-        page.locator("#campo-dispositivo summary").click()
+        transferencias = {"inicio": 0, "restante": 0, "base": 0, "reuso": 0}
+        versao_base = "a" * 64
+        estados_rg = []
+        estados_agenda = []
+        estados_mapa = []
+        page.on("response", lambda r: estados_rg.append(r.json()) if r.url.endswith("/rg/pacote-offline") and r.ok else None)
+        page.on("response", lambda r: estados_mapa.append(r.json()) if "/mapa-ovitrampas?partes=1" in r.url and r.ok else None)
+        page.on("response", lambda r: estados_agenda.append(r.status) if "/campo/agenda?ano=" in r.url else None)
+
+        def base_offline(rota):
+            if rota.request.post_data_json.get("versao_local") == versao_base:
+                transferencias["reuso"] += 1
+                eventos = [{"reutilizar": versao_base}]
+            else:
+                transferencias["base"] += 1
+                eventos = [{"estilo": {"version": 8}, "recorte": rota.request.post_data_json["recorte"],
+                            "total": 1, "versao": versao_base},
+                           {"chave": "tile/9/1/2", "dados": "AA=="}, {"concluido": True}]
+            rota.fulfill(content_type="application/x-ndjson", body="".join(json.dumps(evento)+"\n" for evento in eventos))
+
+        def ortofoto_offline(rota):
+            cursor = parse_qs(urlsplit(rota.request.url).query).get("apos")
+            if cursor:
+                transferencias["restante"] += 1
+                if transferencias["restante"] == 1:
+                    return rota.fulfill(status=503, json={"erro": "Interrupção simulada"})
+            else:
+                transferencias["inicio"] += 1
+            rota.fulfill(json={"mosaicos": [[12, 1, 3 if cursor else 2, "AA=="]], "total": 2,
+                               "tipo": "image/jpeg", "proximo": None if cursor else "12/1/2"})
+
+        page.route("**/openfreemap", base_offline)
+        page.route("**/ortofoto", lambda rota: rota.fulfill(json={"id": "ortofoto-teste", "versao": 13}))
+        page.route("**/ortofoto/13/pacote?*", ortofoto_offline)
+        page.locator("#campo-dispositivo > summary").click()
+        page.click("#campo-offline-preparar")
+        expect(page.locator("#campo-offline-status")).to_contain_text("Preparação offline parcial", timeout=30000)
+        expect(page.locator("#campo-offline-componentes")).to_contain_text("Interrupção simulada")
+        pack = page.evaluate("""async()=> (await (await caches.match('/__endemias_campo_user')).json()).pack""")
+        page.locator("#campo-offline-reparo summary").click()
+        page.click('[data-reparo="ortofoto"]')
+        expect(page.locator("#campo-offline-status")).to_contain_text("Pronto para uso offline", timeout=30000)
+        assert transferencias == {"inicio": 1, "restante": 2, "base": 1, "reuso": 0}, transferencias
+        assert len(estados_rg) == 1
+        assert page.evaluate("""async()=> (await (await caches.match('/__endemias_campo_user')).json()).pack""")==pack
         page.click("#campo-offline-preparar")
         expect(page.locator("#campo-offline-status")).to_contain_text("Pronto para uso offline", timeout=30000)
+        assert transferencias == {"inicio": 1, "restante": 2, "base": 1, "reuso": 1}, transferencias
+        assert estados_rg[-1]["inalterado"]
+        assert estados_agenda[-3:] == [304, 304, 304], estados_agenda
+        assert "ruas" in estados_mapa[0] and "quarteiroes" in estados_mapa[0]
+        assert "ruas" not in estados_mapa[-1] and "quarteiroes" not in estados_mapa[-1]
+        with closing(db.connect(str(dbpath))) as conn, conn:
+            conn.execute("UPDATE registro_geografico_imoveis SET observacao='Atualizado'")
+        page.click('[data-reparo="rg"]')
+        expect(page.locator("#campo-offline-status")).to_contain_text("Pronto para uso offline", timeout=30000)
+        assert len(estados_rg[-1]["linhas"]) == 1
+        assert transferencias == {"inicio": 1, "restante": 2, "base": 1, "reuso": 1}, transferencias
         context.set_offline(True)
         page.goto(url+"/formularios/rg-campo")
         page.select_option("#rgc-territorio", index=1)
@@ -83,6 +137,7 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         page.click('[data-action="referencia"]')
         expect(page.locator("#rgc-referencia-status")).to_contain_text("Cópia offline")
         expect(page.locator("#rgc-referencia-lista")).to_contain_text("Rua Ficticia")
+        expect(page.locator("#rgc-referencia-lista")).to_contain_text("Atualizado")
         page.click('[data-action="fechar-referencia"]')
         page.select_option("[data-field=rua-lista]", index=1)
         page.fill("[data-field=numero]", "56")

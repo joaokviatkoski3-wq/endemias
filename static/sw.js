@@ -48,7 +48,7 @@ self.addEventListener('message', event => {
       .then(()=>event.ports[0].postMessage(true),()=>event.ports[0].postMessage(false)));
   }
   if(event.data?.type === 'PREPARAR_CAMPO' && event.ports[0]) {
-    event.waitUntil(prepareField(event.data.user).then(validade=>event.ports[0].postMessage({validade}),
+    event.waitUntil(prepareField(event.data.user,event.data.contexto).then(validade=>event.ports[0].postMessage({validade}),
       ()=>event.ports[0].postMessage({erro:'Não foi possível preparar todas as páginas. Confira a conexão e tente de novo.'})));
   }
   if(event.data?.type === 'RENOVAR_CAMPO' && event.ports[0]) {
@@ -98,14 +98,15 @@ async function clearField() {
 }
 const fieldKey=(path,pack)=>pack ? path+'?offline='+pack : path;
 let preparing;
-async function prepareField(user){
+async function prepareField(user,contexto){
   if(preparing)throw new Error('Outra preparação em andamento');
-  preparing=storeField(user).finally(()=>{preparing=null;});
+  preparing=storeField(user,contexto).finally(()=>{preparing=null;});
   return preparing;
 }
-async function storeField(user) {
+async function storeField(user,contexto) {
   const epoch=fieldEpoch,cache=await caches.open(FIELD_CACHE),assets=await caches.open(CACHE);
   const previous=await fieldIdentity(cache),pack=crypto.randomUUID();
+  const versao=new URL(self.location.href).searchParams.get('v');
   const fetchPage = async path => {
     const response=await fetch(path,{cache:'no-store',credentials:'same-origin',redirect:'error'});
     if(!response.ok || response.headers.get('X-Endemias-User')!==String(user) ||
@@ -117,12 +118,26 @@ async function storeField(user) {
   const html=await home.clone().text();
   const links=Array.from(html.matchAll(/href=["'](\/formularios\/[^"']+)["']/g), match=>match[1]);
   const diaries=[...new Set(links.filter(path=>path!==FIELD_HOME&&isFieldPage(path)))];
+  // Confere autorização e páginas disponíveis na Central atual antes de reusar
+  // uma cópia da mesma versão. Restaura arquivos da interface que estiverem faltando.
+  if(versao && previous?.usuario===String(user) && previous.versao===versao && contexto && previous.contexto===contexto &&
+      JSON.stringify(previous.diaries)===JSON.stringify(diaries)){
+    const anteriores=await Promise.all([FIELD_HOME,...diaries].map(path=>cache.match(fieldKey(path,previous.pack))));
+    if(anteriores.every(page=>page?.headers.get('X-Endemias-User')===String(user))){
+      await Promise.all(anteriores.map(page=>cachePageAssets(assets,page)));
+      const validade=Date.now()+TTL;
+      if(epoch!==fieldEpoch)throw new Error('Conta mudou');
+      await cache.put(FIELD_IDENTITY,new Response(JSON.stringify({...previous,validade})));
+      if(epoch!==fieldEpoch){await cache.delete(FIELD_IDENTITY);throw new Error('Conta mudou');}
+      return validade;
+    }
+  }
   const responses=[home,...await Promise.all(diaries.map(fetchPage))];
   const validade=Date.now()+TTL, keys=[FIELD_HOME,...diaries].map(path=>fieldKey(path,pack));
   try{
     const writes = await Promise.allSettled(responses.map((response,i)=>cache.put(keys[i],response)));
     if(epoch!==fieldEpoch || writes.some(write=>write.status==='rejected'))throw new Error('Preparação interrompida');
-    await cache.put(FIELD_IDENTITY,new Response(JSON.stringify({usuario:String(user),validade,pack})));
+    await cache.put(FIELD_IDENTITY,new Response(JSON.stringify({usuario:String(user),validade,pack,versao,diaries,contexto})));
     if(epoch!==fieldEpoch){await cache.delete(FIELD_IDENTITY);throw new Error('Conta mudou');}
   }catch(error){
     await Promise.allSettled(keys.map(key=>cache.delete(key)));

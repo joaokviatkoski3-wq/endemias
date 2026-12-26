@@ -312,3 +312,35 @@ não copia nem altera imóveis oficiais. A revisão e a proteção contra versõ
 conflitantes continuam a ser aplicadas ao envio. O ensaio de navegador
 `scripts/testar_integridade_campo.py` cobre tabela, lista compacta,
 consulta offline, conferência e retomada de rascunho.
+
+## Etapa 5 — atualização da preparação offline
+
+A Central compara o conteúdo dos diários, referências, Minhas visitas e de
+cada camada do mapa municipal. A Agenda compara cada ano separadamente. A
+primeira preparação do RG baixa a consulta completa. As seguintes enviam as
+versões dos quarteirões guardados e recebem as linhas dos quarteirões que
+mudaram. O índice acompanha alterações e exclusões. A renovação do acesso
+offline continua independente da atualização dos dados.
+
+O OpenFreeMap consulta o plano do fornecedor e conserva a cópia quando o
+estilo, endereço dos mosaicos e cobertura continuam iguais. A confirmação
+depende das versões publicadas pelo fornecedor. A primeira preparação de
+uma cópia anterior sem versão local baixa a base para registrar essa versão.
+A ortofoto mantém a referência independente. O andamento de cada lote é
+gravado junto dos mosaicos e uma nova tentativa continua do último lote
+confirmado. A cópia anterior permanece disponível durante a transferência
+de uma publicação nova. A interface confere novamente conta e páginas. Se
+a versão e as páginas disponíveis são iguais, reaproveita as páginas e os
+arquivos já preparados.
+
+Em **Instalação e uso offline**, confira os componentes prontos, avisos e o
+espaço estimado pelo navegador. **Atualizar um componente** permite repetir
+RG, Agenda, mapa vetorial ou ortofoto em separado. A Central aplica a
+atualização completa quando a versão do aplicativo muda e reaproveita os
+dados intactos. Ao atualizar a cópia, mantenha o aparelho com internet e
+conserve a conta autenticada. A íntegra de uma ortofoto é conferida pela
+versão e pela quantidade de mosaicos gravados.
+
+O ensaio em navegador usa dados fictícios e verifica retomada de ortofoto,
+reuso do mapa vetorial, respostas da Agenda sem novo corpo, transferência
+incremental do RG, reparo isolado e uso da cópia offline.

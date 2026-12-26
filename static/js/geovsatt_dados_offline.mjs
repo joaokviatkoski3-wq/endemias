@@ -424,7 +424,7 @@ export function exportar(camada, dados, formato) {
     xml(camada.nome), '</name>', ...itens, '</Document></kml>'], {type: 'application/vnd.google-earth.kml+xml'});
 }
 
-export async function lerBaseVetorial(fluxo, limite, progresso) {
+export async function lerBaseVetorial(fluxo, limite, progresso, copia) {
   const leitor = fluxo.getReader();
   const decoder = new TextDecoder();
   let trecho = '';
@@ -437,9 +437,12 @@ export async function lerBaseVetorial(fluxo, limite, progresso) {
     const item = JSON.parse(linha);
     if (item.erro) throw Error(item.erro);
     if (encerrado) throw Error('O download retornou dados após a confirmação.');
-    if (item.estilo && !base) {
+    if (item.reutilizar && !base && copia?.versao === item.reutilizar) {
+      base = copia;
+      encerrado = true;
+    } else if (item.estilo && !base) {
       total = item.total;
-      base = {estilo: item.estilo, recorte: item.recorte, recursos};
+      base = {estilo: item.estilo, recorte: item.recorte, recursos, versao: item.versao, total};
       progresso(0, total);
     } else if (item.chave && base) {
       if (typeof item.dados !== 'string' || Object.hasOwn(recursos, item.chave)) {

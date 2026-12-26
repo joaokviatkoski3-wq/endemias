@@ -102,11 +102,26 @@
   <details class="campo-painel" id="campo-dispositivo">
     <summary>Instalação e uso offline <span id="campo-atualizacao-indicador" hidden aria-label="Atualização disponível">●</span></summary>
     <p id="campo-offline-status" role="status">Verificando este aparelho…</p>
+    <p id="campo-offline-espaco"></p>
+    <ul id="campo-offline-componentes" class="campo-lista-fila" hidden></ul>
     <div class="campo-painel-acoes">
       <button class="btn btn-outline" id="campo-offline-instalar" type="button">Instalar aplicativo</button>
       <button class="btn btn-primary" id="campo-offline-preparar" type="button">Preparar para uso offline</button>
       <button class="btn btn-outline" id="campo-offline-ver-atualizacao" type="button" hidden>Atualização disponível</button>
     </div>
+    {% if rg_consulta or mapa_ovitrampas %}
+    <details id="campo-offline-reparo" hidden>
+      <summary>Atualizar um componente</summary>
+      <div class="campo-painel-acoes">
+        {% if rg_consulta %}<button class="btn btn-outline" type="button" data-reparo="rg">Registro Geográfico</button>{% endif %}
+        {% if mapa_ovitrampas %}
+        <button class="btn btn-outline" type="button" data-reparo="agenda">Agenda</button>
+        <button class="btn btn-outline" type="button" data-reparo="mapa">Mapa de ovitrampas e OpenFreeMap</button>
+        <button class="btn btn-outline" type="button" data-reparo="ortofoto">Ortofoto 2023</button>
+        {% endif %}
+      </div>
+    </details>
+    {% endif %}
   </details>
   <dialog id="campo-instalar-instrucoes" class="campo-dialogo" aria-labelledby="campo-instalar-titulo">
     <div class="campo-atualizacao-corpo">

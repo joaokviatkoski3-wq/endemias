@@ -1,5 +1,6 @@
 """Captura online em piloto, revisão humana e aplicação pelos importadores existentes."""
 import json
+import hashlib
 import math
 import sqlite3
 from base64 import b64encode
@@ -17,6 +18,28 @@ bp=Blueprint('formularios_kobo',__name__)
 
 
 def user():return bh.usuario_atual() or {}
+
+
+def versao_componente(conteudo):
+    serializado = current_app.json.dumps(conteudo, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(serializado.encode("utf-8")).hexdigest()
+
+
+def componentes_alterados(usuario, partes):
+    """Assina cada parte pelo conteúdo entregue e pela conta autenticada."""
+    versoes = {}
+    for nome, conteudo in partes.items():
+        estavel = {k: v for k, v in conteudo.items() if k != "baixado_em"}
+        versoes[nome] = versao_componente([usuario, nome, estavel])
+    return {"versoes": versoes, **{nome: conteudo for nome, conteudo in partes.items()
+                                    if versoes[nome] != request.args.get(nome)}}
+
+
+def componente_offline(conteudo):
+    resposta = jsonify(conteudo)
+    resposta.headers["Cache-Control"] = "private, no-store"
+    resposta.set_etag(versao_componente(conteudo))
+    return resposta.make_conditional(request)
 
 
 def mostrar_avisos_campo(usuario):
@@ -154,11 +177,9 @@ def agenda_campo_dados():
     dados = ovitrampas.calendario_dados(bh.db_target(), ano)
     campos = ('data', 'movimento', 'movimento_label', 'grupo_nome', 'grupo_localidades',
               'grupo_cor', 'agentes_nomes', 'ciclo', 'observacoes')
-    resposta = jsonify({'usuario': usuario['id_usuario'], 'ano': ano,
+    return componente_offline({'usuario': usuario['id_usuario'], 'ano': ano,
                         'eventos': [{campo: evento.get(campo) for campo in campos}
                                     for evento in dados['eventos']]})
-    resposta.headers['Cache-Control'] = 'private, no-store'
-    return resposta
 
 
 @bp.get('/formularios/campo-offline/minhas-visitas')
@@ -204,7 +225,11 @@ def mapa_ovitrampas_dados():
     if not mapa_ovitrampas_campo.permitido(usuario):
         return jsonify({"erro": "Mapa disponível para contas de campo do Endemias."}), 403
     try:
-        return jsonify(mapa_ovitrampas_campo.pacote(bh.db_target(), current_app.config["BASE_DIR"], usuario))
+        dados = mapa_ovitrampas_campo.pacote(bh.db_target(), current_app.config["BASE_DIR"], usuario)
+        if request.args.get("partes") == "1":
+            partes = {nome: dados.pop(nome) for nome in ("ruas", "quarteiroes", "ovitrampas")}
+            return jsonify({**dados, **componentes_alterados(usuario["id_usuario"], partes)})
+        return componente_offline(dados)
     except (OSError, ValueError):
         current_app.logger.exception("Base cartográfica indisponível no mapa de ovitrampas.")
         return jsonify({"erro": "Base cartográfica temporariamente indisponível."}), 503
@@ -294,8 +319,12 @@ def mapa_ovitrampas_base_offline():
         geovsatt_openfreemap.planejar(recorte, zoom)
     except ValueError as exc:
         return jsonify({'erro': str(exc)}), 400
+    versao_local = dados.get("versao_local")
+    if not isinstance(versao_local, str) or len(versao_local) != 64:
+        versao_local = None
     return current_app.response_class(
-        stream_with_context(geovsatt_openfreemap.transmitir(recorte, geovsatt_openfreemap.MAX_BYTES, zoom=zoom)),
+        stream_with_context(geovsatt_openfreemap.transmitir(
+            recorte, geovsatt_openfreemap.MAX_BYTES, zoom=zoom, versao_local=versao_local)),
         mimetype='application/x-ndjson')
 
 
@@ -331,12 +360,31 @@ def rg_consulta_detalhe(ident):
     return jsonify({"usuario": usuario["id_usuario"], **bloco})
 
 
-@bp.get('/api/formularios/campo/rg/pacote-offline')
+@bp.route('/api/formularios/campo/rg/pacote-offline', methods=['GET', 'POST'])
 def rg_consulta_pacote():
     usuario = user()
     if not rg_consulta_campo.permitido(usuario):
         return jsonify({"erro": "Consulta ao RG disponível para contas de campo do Endemias."}), 403
-    return jsonify({"usuario": usuario["id_usuario"], **rg_consulta_campo.pacote(bh.db_target())})
+    base = None
+    if request.method == "POST":
+        request.max_content_length = 2_000_000
+        dados = request.get_json(silent=True)
+        if not isinstance(dados, dict) or not isinstance(dados.get("assinaturas"), dict):
+            raise ValueError("Informe as versões dos quarteirões deste aparelho.")
+        base = dados["assinaturas"]
+    pacote = rg_consulta_campo.pacote(bh.db_target())
+    linhas = pacote["linhas"]
+    assinaturas = {str(bloco["id"]): versao_componente(linhas[bloco["id"]]) for bloco in pacote["blocos"]}
+    resposta = {"usuario": usuario["id_usuario"], **pacote, "assinaturas": assinaturas}
+    versao = versao_componente([resposta["usuario"], pacote["blocos"], assinaturas])
+    if base is None:
+        return componente_offline({**resposta, "versao": versao})
+    if base == assinaturas and dados.get("versao") == versao:
+        return jsonify(usuario=usuario["id_usuario"], inalterado=True)
+    resposta["versao"] = versao
+    resposta["linhas"] = {ident: itens for ident, itens in linhas.items()
+                          if assinaturas[str(ident)] != base.get(str(ident))}
+    return jsonify(resposta)
 
 
 @bp.get('/api/formularios/kobo/pacote-offline')
@@ -351,11 +399,20 @@ def pacote_offline():
         return jsonify({'erro': 'Os diários de campo estão indisponíveis para preparação.'}), 503
     referencias = (formulario_piloto.catalogos(bh.db_target())
                    if setores.atual() != 'ambiental' else {})
-    return jsonify({'usuario': usuario['id_usuario'], 'esquemas': definitions,
-                    'release': campo_release.atual(), 'referencias': referencias,
-                    'minhas_visitas': minhas_visitas.pacote(bh.db_target(), usuario),
-                    'rg_consulta': rg_consulta_campo.permitido(usuario),
-                    'mapa_ovitrampas_disponivel': mapa_ovitrampas_campo.permitido(usuario)})
+    partes = {
+        'esquemas': definitions,
+        'referencias': referencias,
+        'minhas_visitas': minhas_visitas.pacote(bh.db_target(), usuario),
+    }
+    resposta = {
+        'usuario': usuario['id_usuario'],
+        'release': campo_release.atual(),
+        'rg_consulta': rg_consulta_campo.permitido(usuario),
+        'mapa_ovitrampas_disponivel': mapa_ovitrampas_campo.permitido(usuario),
+    }
+    if request.args.get("partes") == "1":
+        partes = componentes_alterados(resposta["usuario"], partes)
+    return jsonify({**resposta, **partes})
 
 
 @bp.get('/api/formularios/kobo/versao-offline')
