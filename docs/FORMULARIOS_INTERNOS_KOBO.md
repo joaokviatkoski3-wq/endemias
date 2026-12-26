@@ -290,3 +290,25 @@ no aparelho continua armazenada ali e precisa ser conferida com a gestão.
 A migração segue a 0068 e deve acompanhar a implantação da branch. A revisão
 em lote, a conferência individual do RG e os retornos de agenda continuam
 disponíveis.
+
+## Etapa 4 — ficha de RG em campo
+
+A ficha edita um imóvel por linha. A tabela completa usa colunas e cabeçalho
+fixo. Na lista compacta, cada linha abre os próprios campos e os imóveis
+seguidos do mesmo lado e logradouro compartilham o cabeçalho. A seleção
+automática acompanha o espaço da ficha. O agente pode gravar a preferência
+de visualização neste navegador e usar **Modo ficha** para recolher os
+controles gerais.
+
+Adicionar imóvel reaproveita o lado e a rua. **Novo lado ou rua** abre uma
+linha com novo lado sugerido e logradouro livre para selecionar. Há atalho
+para informar SN, desfazer a última remoção e voltar à linha a partir da
+conferência por lado e logradouro. **Consultar cadastro atual** usa a
+consulta existente, com cópia offline quando preparada. As duas telas
+editam o mesmo rascunho, inclusive os gravados antes desta etapa.
+
+A ficha segue o procedimento de levantamento completo. A consulta do cadastro
+não copia nem altera imóveis oficiais. A revisão e a proteção contra versões
+conflitantes continuam a ser aplicadas ao envio. O ensaio de navegador
+`scripts/testar_integridade_campo.py` cobre tabela, lista compacta,
+consulta offline, conferência e retomada de rascunho.

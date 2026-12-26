@@ -11,6 +11,26 @@
   const key=p=>`${p.id_localidade}:${quadra(p.quarteirao)}`;
   const state={snapshot:null,catalog:null,refs:[],rows:[],current:null,dirty:false,saveError:false,saveTimer:null,chain:Promise.resolve(),syncing:false,csrf:'',online:false,view:'quarteiroes',install:null,updating:false,generation:0,validade:0,saving:0};
   const newHouse=(lado='1',logradouro='',manual=false)=>({lado,logradouro,manual,numero:'',sequencia:'',tipo:'R',condominio:'0',observacao:''});
+  const modo=$('rgc-modo');
+  const ficha=$('view-formulario');
+  let aberta=0, removida=null;
+  try { modo.value=localStorage.getItem('rg-ficha-modo')||'auto'; } catch {}
+  if(!modo.value)modo.value='auto';
+  function ajustarModo(){
+    root.classList.toggle('rgc-modo-compacta',modo.value==='compacta'||
+      (modo.value==='auto'&&ficha.clientWidth<712));
+  }
+  modo.addEventListener('change',()=>{
+    ajustarModo();
+    try { localStorage.setItem('rg-ficha-modo',modo.value); } catch {}
+  });
+  if(window.ResizeObserver)new ResizeObserver(ajustarModo).observe(ficha);
+  else window.addEventListener('resize',ajustarModo);
+  function focoFicha(ativo){
+    root.classList.toggle('rgc-foco-ativo',ativo);
+    $('rgc-foco').setAttribute('aria-pressed',String(ativo));
+    $('rgc-foco').textContent=ativo?'Sair do modo ficha':'Modo ficha';
+  }
   function message(text,error=false){const el=$(error?'rgc-erro':'rgc-aviso');el.textContent=text;el.hidden=!text;}
   function connection(text,ready=false){$('rgc-conexao').textContent=text;state.online=ready;}
   const reason=(text,type,status)=>Object.assign(new Error(text),{type,status});
@@ -46,6 +66,8 @@
   async function checkOfflineAccess(){
     if(Date.now()<state.validade)return true;
     if(state.current&&(state.dirty||state.saving))await flush();
+    for(const dialog of root.querySelectorAll('dialog[open]'))dialog.close();
+    focoFicha(false);
     root.classList.add('rgc-bloqueado');connection('Preparação offline vencida');
     $('rgc-login').hidden=false;message('Conecte-se e abra novamente esta página para renovar o acesso offline. Seus rascunhos foram preservados.',true);return false;
   }
@@ -64,6 +86,7 @@
   async function view(name){
     if(state.current&&state.dirty)await flush();
     if(state.saveError)return;
+    if(name!=='formulario')focoFicha(false);
     state.view=name;document.querySelectorAll('.rgc-view').forEach(el=>{el.hidden=el.id!=='view-'+name;});
     root.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view===name));
     if(name==='quarteiroes'||name==='envios')await summary();
@@ -148,7 +171,8 @@
     const ref=state.refs.find(item=>key(item)===selecao);
     if(!ref)return;
     await localRows();
-    const old=correcao||state.rows.filter(r=>key(r.payload)===key(ref)).sort((a,b)=>String(b.atualizado_em||b.criado_em).localeCompare(String(a.atualizado_em||a.criado_em)))[0];
+    let old=correcao||state.rows.filter(r=>key(r.payload)===key(ref)).sort((a,b)=>String(b.atualizado_em||b.criado_em).localeCompare(String(a.atualizado_em||a.criado_em)))[0];
+    if(!correcao&&old?.servidor_status==='oficializado'&&!old.pendente_envio)old=null;
     if(old?.pendente_envio&&old.status==='enviado'&&!old.erro){
       message('Este RG aguarda envio. Sincronize antes de iniciar outro levantamento.');
       await view('envios');return;
@@ -163,7 +187,14 @@
     $('rgc-form-titulo').textContent=`${ref.localidade} · Q. ${ref.quarteirao_exibicao||ref.quarteirao}`;
     $('rgc-form-data').value=state.current.data;
     $('rgc-form-agentes').innerHTML=context.agentes.map(a=>`<label class="rgc-check"><input type="checkbox" data-agent="${a.id_agente}" ${state.current.agentes.includes(a.id_agente)?'checked':''}>${esc(a.nome)}</label>`).join('')||'<p>Peça ao gestor para conferir o vínculo de agente da sua conta.</p>';
-    renderEditor();await view('formulario');$('rgc-salvo').textContent=old?'Rascunho recuperado deste aparelho':'O preenchimento será salvo automaticamente neste aparelho';
+    aberta=0;removida=null;
+    $('rgc-identificacao').open=!context.agente || !state.current.agentes.length;
+    $('rgc-envio-erro').hidden=true;
+    renderEditor();
+    await view('formulario');
+    ajustarModo();
+    $('rgc-form-titulo').focus();
+    $('rgc-salvo').textContent=old?'Rascunho recuperado deste aparelho':'O preenchimento será salvo automaticamente neste aparelho';
   }
   function renderEditor(){
     const streets=state.current.ref.logradouros||[];
@@ -172,22 +203,62 @@
       const position=`data-index="${index}"`;
       const other=house.manual||Boolean(house.logradouro&&!streets.includes(house.logradouro));
       const field=(key,label,extra='')=>`<input aria-label="${label}, imóvel ${index+1}" data-field="${key}" ${position} value="${esc(house[key])}" ${extra}>`;
-      return `<tr>
+      return `<tr data-linha="${index}" class="${aberta===index?'rgc-aberta':''}">
+        <td class="rgc-compacto-celula" colspan="9">
+          <button class="rgc-compacto-botao" type="button" data-action="expandir" ${position} aria-expanded="${aberta===index}">
+            <span class="rgc-compacto-grupo"></span>
+            <span class="rgc-compacto-dados"><small>${index+1}</small><strong></strong></span>
+          </button>
+        </td>
+        <td class="rgc-ordem">${index+1}</td>
         <td class="rgc-lado-celula" data-label="Lado">${field('lado','Lado','maxlength="10" inputmode="numeric"')}</td>
         <td class="rgc-rua" data-label="Logradouro"><select data-field="rua-lista" ${position} aria-label="Logradouro, imóvel ${index+1}"><option value="">Selecione…</option>
           ${streets.map((rua,i)=>`<option value="${i}" ${!other&&rua===house.logradouro?'selected':''}>${esc(rua)}</option>`).join('')}
           <option value="outro" ${other?'selected':''}>Outro logradouro</option></select>
           ${other?`<div class="rgc-rua-manual">${field('logradouro','Outro logradouro','maxlength="250" placeholder="Digite o logradouro"')}</div>`:''}</td>
-        <td data-label="Número">${field('numero','Número','maxlength="30" placeholder="Número ou SN"')}</td>
+        <td data-label="Número">${field('numero','Número','maxlength="30" placeholder="Nº ou SN"')}
+          <button class="rgc-sem-numero" type="button" data-action="sem-numero" ${position} aria-label="Sem número no imóvel ${index+1}">Sem número</button>
+        </td>
         <td data-label="Sequência">${field('sequencia','Sequência','maxlength="30" inputmode="numeric"')}</td>
         <td class="rgc-tipo-celula" data-label="Tipo"><select data-field="tipo" ${position} aria-label="Tipo, imóvel ${index+1}">
           ${types.map(t=>`<option value="${esc(t.codigo)}" ${t.codigo===house.tipo?'selected':''}>${esc(t.codigo)} — ${esc(t.nome)}</option>`).join('')}
         </select></td>
         <td data-label="Unidades de condomínio">${field('condominio','Unidades de condomínio','type="number" min="0" max="10000" inputmode="numeric"')}</td>
-        <td data-label="Observação"><textarea aria-label="Observação, imóvel ${index+1}" data-field="observacao" ${position} rows="2" maxlength="2000" placeholder="Sem dados pessoais">${esc(house.observacao)}</textarea></td>
-        <td data-label="Ações"><button class="btn btn-ghost" type="button" data-action="imovel-remover" ${position} aria-label="Remover imóvel ${index+1}">Remover</button></td>
+        <td class="rgc-obs-celula" data-label="Observação"><textarea aria-label="Observação, imóvel ${index+1}" data-field="observacao" ${position} rows="2" maxlength="2000" placeholder="Sem dados pessoais">${esc(house.observacao)}</textarea></td>
+        <td class="rgc-acoes-celula" data-label="Ações"><button class="btn btn-ghost rgc-remover" type="button" data-action="imovel-remover" ${position} aria-label="Remover imóvel ${index+1}" title="Remover imóvel">×</button></td>
       </tr>`;
     }).join('');
+    atualizarLinhas();
+    $('rgc-desfazer').hidden=!removida;
+  }
+  function atualizarLinhas(index){
+    const imoveis=state.current.imoveis, linhas=$('rgc-imoveis').rows;
+    const grupo=item=>(item.lado||'1')+' · '+(item.logradouro||'Sem logradouro');
+    const mostrar=i=>{
+      const imovel=imoveis[i], row=linhas[i];
+      if(!imovel||!row)return;
+      const atual=grupo(imovel), novoGrupo=i===0||atual!==grupo(imoveis[i-1]);
+      row.classList.toggle('rgc-inicio-lado',novoGrupo&&i>0);
+      const cabecalho=row.querySelector('.rgc-compacto-grupo');
+      cabecalho.hidden=!novoGrupo;
+      cabecalho.textContent='Lado '+atual;
+      const dados=[imovel.numero.trim()||'Número pendente',imovel.sequencia&&'Seq. '+imovel.sequencia,imovel.tipo,
+        Number(imovel.condominio)>0&&imovel.condominio+' un.'].filter(Boolean).join(' · ');
+      row.querySelector('.rgc-compacto-dados strong').textContent=dados;
+      row.querySelector('.rgc-compacto-botao').setAttribute('aria-label','Imóvel '+(i+1)+' · Lado '+atual+' · '+dados);
+    };
+    if(index===undefined)imoveis.forEach((_,i)=>mostrar(i));
+    else {mostrar(index);mostrar(index+1);}
+    const completas=imoveis.filter(item=>item.numero.trim()&&item.logradouro.trim()).length;
+    $('rgc-total-imoveis').textContent=completas+' de '+linhas.length+' preenchido(s)';
+  }
+  function expandir(index){
+    aberta=aberta===index?-1:index;
+    for(const row of $('rgc-imoveis').rows){
+      const ativa=Number(row.dataset.linha)===aberta;
+      row.classList.toggle('rgc-aberta',ativa);
+      row.querySelector('.rgc-compacto-botao').setAttribute('aria-expanded',String(ativa));
+    }
   }
   function changed(){state.generation++;state.dirty=true;state.current.status='rascunho';$('rgc-salvo').textContent='Salvando no aparelho…';clearTimeout(state.saveTimer);state.saveTimer=setTimeout(()=>flush(),400);}
   function capture(status){
@@ -224,11 +295,108 @@
     if(record.payload.linhas.some(house=>!Number.isInteger(house.condominio)||house.condominio<0||house.condominio>10000))
       throw reason('Confira o número de unidades de condomínio.','validacao');
   }
-  async function submit(){
-    const warning=$('rgc-envio-erro');warning.hidden=true;
-    try{validate();}catch(error){warning.textContent=error.message;warning.hidden=false;return;}
-    if(!await confirmacaoDupla('Enviar '+state.current.imoveis.length+' imóvel(is)? A aprovação substituirá todos os imóveis deste quarteirão.'))return;
-    await flush('enviado');if(state.saveError)return;await view('envios');await sync();
+  function listarImoveis(container,imoveis,editar=false){
+    const fragment=document.createDocumentFragment();
+    const grupos=new Map();
+    imoveis.forEach((item,i)=>{
+      const grupo='Lado '+(item.lado||'1')+' · '+(item.logradouro||'Sem logradouro');
+      if(!grupos.has(grupo)){
+        const titulo=document.createElement('h3');
+        titulo.textContent=grupo;
+        const lista=document.createElement('ul');
+        grupos.set(grupo,lista);
+        fragment.append(titulo,lista);
+      }
+      const li=document.createElement('li');
+      const descricao=[item.numero||'—',item.sequencia&&'Seq. '+item.sequencia,item.tipo_label||item.tipo,
+        Number(item.condominio)>0&&item.condominio+' un.',item.observacao].filter(Boolean).join(' · ');
+      if(editar){
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='btn btn-ghost';
+        button.dataset.action='conferir-linha';
+        button.dataset.index=i;
+        button.textContent=(i+1)+'. '+descricao;
+        li.append(button);
+      }else li.textContent=descricao;
+      grupos.get(grupo).append(li);
+    });
+    container.replaceChildren(fragment);
+  }
+  async function consultarCadastro(){
+    const current=state.current;
+    const dialog=$('rgc-referencia'), status=$('rgc-referencia-status'), lista=$('rgc-referencia-lista');
+    status.textContent='Consultando cadastro…';
+    lista.replaceChildren();
+    dialog.showModal();
+    const url='/api/formularios/campo/rg';
+    const campo=window.CampoOffline;
+    let indice, online=false;
+    if(navigator.onLine){
+      indice=await api(url).catch(()=>null);
+      if(indice?.usuario!==owner)indice=null;
+      online=Boolean(indice);
+    }
+    indice??=await campo?.rgConsulta(owner);
+    const bloco=indice?.blocos?.find(item=>key(item)===key(current.ref));
+    let dados;
+    if(bloco&&online)dados=await api(url+'/'+bloco.id).catch(()=>null);
+    if(dados?.usuario!==owner)dados=null;
+    if(!dados&&bloco){
+      online=false;
+      dados=await campo?.rgConsulta(owner,bloco.id);
+    }
+    if(!dialog.open||current!==state.current)return;
+    if(!dados){
+      status.textContent=indice&&!bloco?'Quarteirão ausente na consulta disponível.':'Cadastro indisponível neste aparelho.';
+      return;
+    }
+    current.consulta={online,total:dados.linhas.length};
+    status.textContent=(online?'Cadastro online':'Cópia offline')+' · '+dados.linhas.length+' linha(s)';
+    if(!online&&indice.baixado_em)status.textContent+=' · '+new Date(indice.baixado_em).toLocaleDateString('pt-BR');
+    listarImoveis(lista,dados.linhas);
+  }
+  function marcarImovel(index,campo='numero'){
+    if(aberta!==index)expandir(index);
+    const row=$('rgc-imoveis').rows[index];
+    row.scrollIntoView({block:'center'});
+    row.querySelector('[data-field="'+campo+'"]')?.focus({preventScroll:true});
+  }
+  function conferir(){
+    const warning=$('rgc-envio-erro');
+    warning.hidden=true;
+    try { validate(); }
+    catch(error){
+      warning.textContent=error.message;
+      warning.hidden=false;
+      const incompleto=state.current.imoveis.findIndex(item=>!item.numero.trim()||!item.logradouro.trim());
+      if(incompleto>=0){
+        $('rgc-imoveis').rows[incompleto].classList.add('rgc-linha-invalida');
+        const item=state.current.imoveis[incompleto];
+        marcarImovel(incompleto,item.logradouro.trim()?'numero':item.manual?'logradouro':'rua-lista');
+      }else $('rgc-identificacao').open=true;
+      return;
+    }
+    const imoveis=state.current.imoveis;
+    $('rgc-conferencia-titulo').textContent='Conferir '+imoveis.length+' imóvel(is)';
+    const consulta=state.current.consulta;
+    $('rgc-conferencia-comparacao').textContent=consulta
+      ? (consulta.online?'Cadastro consultado':'Cópia offline consultada')+' · '+consulta.total+' linha(s). Nesta ficha · '+imoveis.length+'.'
+      : '';
+    $('rgc-conferencia-comparacao').hidden=!consulta;
+    listarImoveis($('rgc-conferencia-lista'),imoveis,true);
+    $('rgc-conferencia').showModal();
+  }
+  async function submit(button){
+    button.disabled=true;
+    try {
+      validate();
+      await flush('enviado');
+      if(state.saveError){$('rgc-conferencia').close();return;}
+      $('rgc-conferencia').close();
+      await view('envios');
+      await sync();
+    } finally { button.disabled=false; }
   }
   async function syncBody(){
     if(state.current&&(state.dirty||state.saving))await flush();if(state.saveError)return;
@@ -263,11 +431,17 @@
       renderEditor();
       $('rgc-imoveis').querySelector(`[data-field="${house.manual?'logradouro':'rua-lista'}"][data-index="${el.dataset.index}"]`)?.focus();
     }else house[el.dataset.field]=el.value;
+    if(removida?.vazia)removida.vazia=false;
+    if(house.numero.trim()&&house.logradouro.trim())
+      $('rgc-imoveis').rows[Number(el.dataset.index)].classList.remove('rgc-linha-invalida');
+    atualizarLinhas(Number(el.dataset.index));
     changed();
   });
   async function action(button){
-    if(!await checkOfflineAccess())return;
     const a=button.dataset.action;
+    if(a==='fechar-conferencia')return $('rgc-conferencia').close();
+    if(a==='fechar-referencia')return $('rgc-referencia').close();
+    if(!await checkOfflineAccess())return;
     if(a==='abrir')return open();
     if(a==='retirar'){
       const selected=$('rgc-quadra').value;
@@ -281,20 +455,45 @@
     }
     if(a==='voltar'){await view('quarteiroes');return;}
     if(a==='salvar'){await flush('rascunho');if(!state.saveError)await sync();return;}
-    if(a==='enviar')return submit();
+    if(a==='enviar')return conferir();
+    if(a==='confirmar-envio')return submit(button);
+    if(a==='referencia')return consultarCadastro();
+    if(a==='foco')return focoFicha(!root.classList.contains('rgc-foco-ativo'));
+    if(a==='expandir')return expandir(Number(button.dataset.index));
+    if(a==='sem-numero'){
+      const field=$('rgc-imoveis').rows[Number(button.dataset.index)].querySelector('[data-field="numero"]');
+      field.value='SN';
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      return field.focus();
+    }
+    if(a==='conferir-linha'){
+      $('rgc-conferencia').close();
+      return marcarImovel(Number(button.dataset.index));
+    }
     if(a==='limpar-recebido'){if(await confirmacaoDupla('Apagar somente a cópia deste aparelho? O registro recebido pelo sistema será preservado.')){await store.removerFormulario(button.dataset.uuid);await summary();}return;}
     const houses=state.current?.imoveis;if(!houses)return;
-    if(a==='imovel-novo'){
+    if(a==='imovel-novo'||a==='novo-lado'){
       if(houses.length>=3000)throw reason('O RG comporta até 3.000 imóveis por quarteirão.','validacao');
       const last=houses.at(-1);
-      houses.push(newHouse(last?.lado,last?.logradouro,last?.manual));
-    }
-    if(a==='imovel-remover'){
-      if(!await confirmacaoDupla('Remover este imóvel do rascunho?'))return;
-      houses.splice(Number(button.dataset.index),1);if(!houses.length)houses.push(newHouse());
-    }
-    changed();renderEditor();
-    if(a==='imovel-novo')$('rgc-imoveis').querySelector(`[data-field="numero"][data-index="${houses.length-1}"]`)?.focus();
+      if(a==='novo-lado'){
+        const lado=/^\d+$/.test(last.lado)?String(Number(last.lado)+1):'';
+        houses.push(newHouse(lado));
+      }else houses.push(newHouse(last.lado,last.logradouro,last.manual));
+      aberta=houses.length-1;
+    }else if(a==='imovel-remover'){
+      const index=Number(button.dataset.index);
+      removida={index,imovel:houses[index],vazia:houses.length===1};
+      houses.splice(index,1);
+      if(removida.vazia)houses.push(newHouse());
+      aberta=Math.min(index,houses.length-1);
+    }else if(a==='desfazer'&&removida){
+      houses.splice(removida.index,removida.vazia&&houses.length===1?1:0,removida.imovel);
+      aberta=removida.index;
+      removida=null;
+    }else return;
+    changed();
+    renderEditor();
+    marcarImovel(aberta,a==='novo-lado'?'lado':'numero');
   }
   root.addEventListener('click',event=>{
     const button=event.target.closest('button');if(!button)return;

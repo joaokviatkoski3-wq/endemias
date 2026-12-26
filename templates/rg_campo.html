@@ -41,15 +41,51 @@
   </section>
   <section id="view-envios" class="rgc-view" hidden><h2>Acompanhar envios</h2><p>“Recebido” confirma que o servidor guardou o formulário. A aplicação ao RG oficial depende da revisão.</p><div class="rgc-actions"><button type="button" class="btn btn-outline" data-action="voltar">Novo preenchimento</button></div><div id="rgc-envios"></div></section>
   <section id="view-formulario" class="rgc-view" hidden>
-    <div class="rgc-form-heading"><div><h2 id="rgc-form-titulo"></h2><p id="rgc-salvo" role="status" aria-live="polite">Rascunho neste aparelho</p></div><button type="button" class="btn btn-ghost" data-action="voltar">Voltar</button></div>
-    <div class="chart-card rgc-panel"><p>Responsável pelo envio: <strong>{{ usuario_atual.nome }}</strong></p><label class="rgc-field">Data da atualização<input type="date" id="rgc-form-data"></label><fieldset class="rgc-equipe"><legend>Agentes participantes</legend><div id="rgc-form-agentes" class="rgc-chips"></div></fieldset></div>
-    <p class="rgc-dica-tabela">Deslize a tabela para ver as outras colunas.</p>
-    <div class="rgc-tabela-wrap" tabindex="0" aria-label="Tabela de imóveis">
-      <table class="rgc-tabela"><thead><tr><th scope="col">Lado</th><th scope="col">Logradouro</th><th scope="col">Número</th><th scope="col">Sequência</th><th scope="col">Tipo</th><th scope="col">Unidades de condomínio</th><th scope="col">Observação</th><th scope="col">Remover</th></tr></thead>
+    <div class="rgc-form-heading"><div><h2 id="rgc-form-titulo" tabindex="-1"></h2><p id="rgc-salvo" role="status" aria-live="polite">Rascunho neste aparelho</p></div><button type="button" class="btn btn-ghost" data-action="voltar">Voltar</button></div>
+    <details class="rgc-identificacao" id="rgc-identificacao">
+      <summary>Identificação do levantamento</summary>
+      <div class="rgc-panel">
+        <p>Responsável pelo envio <strong>{{ usuario_atual.nome }}</strong></p>
+        <label class="rgc-field">Data da atualização<input type="date" id="rgc-form-data"></label>
+        <fieldset class="rgc-equipe"><legend>Agentes participantes</legend><div id="rgc-form-agentes" class="rgc-chips"></div></fieldset>
+      </div>
+    </details>
+    <div class="rgc-ficha-controles">
+      <strong id="rgc-total-imoveis"></strong>
+      <label>Visualização <select id="rgc-modo"><option value="auto">Automática</option><option value="tabela">Tabela completa</option><option value="compacta">Lista compacta</option></select></label>
+      <button class="btn btn-outline" id="rgc-foco" type="button" data-action="foco" aria-pressed="false">Modo ficha</button>
+      <button class="btn btn-outline" type="button" data-action="referencia">Consultar cadastro atual</button>
+    </div>
+    <div class="rgc-tabela-wrap" tabindex="0" aria-label="Ficha de imóveis">
+      <table class="rgc-tabela" role="table">
+        <colgroup><col class="rgc-col-ordem"><col class="rgc-col-lado"><col class="rgc-col-rua"><col class="rgc-col-numero"><col class="rgc-col-seq"><col class="rgc-col-tipo"><col class="rgc-col-cond"><col class="rgc-col-obs"><col class="rgc-col-acoes"></colgroup>
+        <thead><tr><th scope="col">Linha</th><th scope="col">Lado</th><th scope="col">Logradouro</th><th scope="col">Número</th><th scope="col">Seq.</th><th scope="col">Tipo</th><th scope="col">Unid.</th><th scope="col">Observação</th><th scope="col">Ações</th></tr></thead>
         <tbody id="rgc-imoveis"></tbody>
       </table>
     </div>
-    <div class="rgc-actions"><button class="btn btn-outline" type="button" data-action="imovel-novo">Adicionar imóvel</button><button id="rgc-salvar" class="btn btn-outline" type="button" data-action="salvar">Salvar rascunho</button><button id="rgc-enviar" class="btn btn-primary" type="button" data-action="enviar">Enviar para revisão</button><button type="button" class="btn btn-outline" data-action="voltar">Novo preenchimento</button></div>
+    <div class="rgc-actions rgc-ficha-acoes">
+      <button class="btn btn-outline" type="button" data-action="imovel-novo">Adicionar imóvel</button>
+      <button class="btn btn-outline" type="button" data-action="novo-lado">Novo lado ou rua</button>
+      <button class="btn btn-outline" type="button" id="rgc-desfazer" data-action="desfazer" hidden>Desfazer remoção</button>
+      <button id="rgc-salvar" class="btn btn-outline" type="button" data-action="salvar">Salvar rascunho</button>
+      <button id="rgc-enviar" class="btn btn-primary" type="button" data-action="enviar">Conferir e enviar</button>
+    </div>
+    <dialog class="rgc-dialogo" id="rgc-conferencia" aria-labelledby="rgc-conferencia-titulo">
+      <h2 id="rgc-conferencia-titulo">Conferir levantamento</h2>
+      <p>Após a revisão, esta ficha substituirá os imóveis do quarteirão.</p>
+      <p id="rgc-conferencia-comparacao" hidden></p>
+      <div class="rgc-previa" id="rgc-conferencia-lista"></div>
+      <div class="rgc-actions">
+        <button class="btn btn-outline" type="button" data-action="fechar-conferencia">Voltar à ficha</button>
+        <button class="btn btn-primary" type="button" data-action="confirmar-envio">Enviar para revisão</button>
+      </div>
+    </dialog>
+    <dialog class="rgc-dialogo" id="rgc-referencia" aria-labelledby="rgc-referencia-titulo">
+      <h2 id="rgc-referencia-titulo">Imóveis do cadastro oficial</h2>
+      <p id="rgc-referencia-status" role="status"></p>
+      <div class="rgc-previa" id="rgc-referencia-lista"></div>
+      <button class="btn btn-outline" type="button" data-action="fechar-referencia">Voltar à ficha</button>
+    </dialog>
     <p id="rgc-envio-erro" class="rgc-error" role="alert" hidden></p>
   </section>
   {% if not piloto_campo %}
