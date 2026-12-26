@@ -41,7 +41,7 @@
   }
   async function salvarFormulario(form,expected) {
     const device=form.dispositivo||await dispositivo();
-    if(new TextEncoder().encode(JSON.stringify(form)).length>2*1024*1024) throw issue('Rascunho muito grande. Divida o levantamento.');
+    if(new TextEncoder().encode(JSON.stringify(form)).length>2*1024*1024) throw issue('Rascunho muito grande. Não divida o quarteirão. Procure a administração.');
     return operation('formularios',true,(s,set,fail)=>{s.get(form.uuid).onsuccess=e=>{
       const old=e.target.result,revision=Number(old?.revisao||0);
       if(expected!==undefined&&expected!==revision) return fail(issue('Este formulário mudou em outra aba. Reabra o quarteirão antes de continuar.'));
@@ -84,7 +84,30 @@
       s.delete(id);set(true);
     };});
   }
+  async function transmitir(usuario,enviar,incluirRascunhos=false){
+    if(String(usuario)!==owner)throw issue('Entre novamente na conta do RG.');
+    let sent=0;
+    const errors=[];
+    for(const row of await all('formularios')){
+      if(!row.pendente_envio||(!incluirRascunhos&&row.status!=='enviado'))continue;
+      try{
+        if(!Number.isInteger(row.revisao))throw issue('Reabra o quarteirão e confira o rascunho anterior.');
+        const receipt=await enviar({tipo:row.tipo,payload:row.payload,status:row.status,
+          uuid_cliente:row.uuid,usuario_offline:usuario,
+          captura:{versao:1,revisao:row.revisao,dispositivo:row.dispositivo}});
+        if(!receipt.ok||!await marcarRecebido(row.uuid,row.revisao,receipt))
+          throw issue('Confira o RG. A revisão atual ainda não foi confirmada.');
+        sent++;
+      }catch(e){
+        errors.push(e.message);
+        await marcarErro(row.uuid,row.revisao,e.message);
+        if(['rede','servidor','login','conta','permissao'].includes(e.type)||![400,409].includes(e.http)&&e.type!=='validacao')break;
+      }
+    }
+    return {sent,errors};
+  }
   window.RGCampoOffline={
+    transmitir,
     disponivel:()=>!!owner&&window.isSecureContext&&'indexedDB'in window,
     salvarSnapshot:snap=>put('snapshot',{...snap,id:'snapshot',baixado_em:new Date().toISOString()}),
     obterSnapshot:()=>get('snapshot','snapshot'),salvarFormulario,listarFormularios:()=>all('formularios'),removerFormulario,

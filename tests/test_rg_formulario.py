@@ -64,6 +64,30 @@ class RgFormularioTests(unittest.TestCase):
         self.assertIn("Rua A", logradouros)
         self.assertNotIn("Rua Antiga", logradouros)
 
+    def test_segunda_ficha_nao_substitui_atualizacao_mais_recente(self):
+        from app_core.campo_protocolo import ConflitoCampo
+        rg_core.salvar_quarteirao(self.target, self._payload())
+        ids = []
+        for numero in ("13", "18"):
+            ficha = self._payload()
+            ficha["linhas"][0]["numero"] = numero
+            ident = f.salvar(self.target, "rg_atualizacao", ficha, self.agente)
+            f.revisar(self.target, ident, ficha, f.STATUS_APROVADO, self.admin)
+            ids.append(ident)
+        rg_formulario.oficializar(self.target, ids[0], self.admin)
+        with self.assertRaises(ConflitoCampo):
+            rg_formulario.oficializar(self.target, ids[1], self.admin)
+        self.assertEqual(f.obter(self.target, ids[1])["status"], f.STATUS_APROVADO)
+        self.assertEqual(db_core.scalar(self.target, "SELECT COUNT(*) FROM registro_geografico_imoveis WHERE numero='13'"), 1)
+
+    def test_revisao_vazia_nao_apaga_quarteirao(self):
+        rg_core.salvar_quarteirao(self.target, self._payload())
+        ident = f.salvar(self.target, "rg_atualizacao", self._payload(), self.agente)
+        f.revisar(self.target, ident, dict(self._payload(), linhas=[]), f.STATUS_APROVADO, self.admin)
+        with self.assertRaisesRegex(ValueError, "Confira os imóveis"):
+            rg_formulario.oficializar(self.target, ident, self.admin)
+        self.assertEqual(db_core.scalar(self.target, "SELECT COUNT(*) FROM registro_geografico_imoveis"), 2)
+
     def test_oficializar_exige_aprovado(self):
         novo_id = f.salvar(self.target, "rg_atualizacao", self._payload(), self.agente)
         with self.assertRaises(ValueError):

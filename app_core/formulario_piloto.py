@@ -1,7 +1,6 @@
 """Definições internas de campo, independentes das definições publicadas no Kobo."""
 
 import json
-import os
 
 from app_core import db, setores
 from app_core.formulario_campo import chave
@@ -33,10 +32,7 @@ def habilitado(usuario):
 
 
 def rg_simplificado(usuario):
-    piloto = os.environ.get("ENDEMIAS_FORMULARIOS_OFFLINE_USUARIO", "").strip().casefold()
-    return bool(piloto and habilitado(usuario) and setores.atual() != "ambiental"
-                and (usuario.get("nivel") == "superadmin"
-                     or str(usuario.get("usuario") or "").casefold() == piloto))
+    return habilitado(usuario) and setores.atual() != "ambiental"
 
 
 def _field(name, label, kind="text", **attrs):
@@ -229,8 +225,11 @@ def catalogos(target):
         for blocks in areas.values():
             for number, streets in blocks.items():
                 blocks[number] = sorted(set(streets), key=chave)
+        from app_core.rg_formulario import versoes_quarteiroes
+        versoes = (versoes_quarteiroes(conn) if db.table_exists(conn, "registro_geografico_imoveis")
+                   and db.table_exists(conn, "registro_geografico_quarteiroes") else {})
         return {"localidades": local, "areas": areas,
-                "rg": {"localidades": [{**row, "chave": chave(row['nome'])} for row in localidades],
+                "rg": {"versoes": versoes, "localidades": [{**row, "chave": chave(row['nome'])} for row in localidades],
                        "tipos": [{"codigo": codigo, "nome": nome} for codigo, nome in rg.TIPOS.items()]},
                 **{tipo: _referencias(conn, tipo) for tipo in REFERENCIAS}}
     finally:

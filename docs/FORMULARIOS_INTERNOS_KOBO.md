@@ -207,3 +207,37 @@ assets de formulários/agenda iguais aos instalados, APIs anônimas negadas e
 catálogo privado não exposto. Kobo e sua automação preservados. Nenhum formulário
 ou evento real criado nesta conferência; teste operacional em campo permanece
 com o usuário.
+
+## Central de Campo em preparação para 2027 — etapa 1
+
+Branch `codex/campo-integridade`, em validação separada de produção.
+A tela inicial reúne os registros locais dos diários e do RG sem mover os
+bancos do navegador. A sincronização manual e as tentativas ao abrir a Central,
+recuperar conexão ou voltar ao primeiro plano transmitem somente o que foi
+enviado para revisão. A tela do RG também pode salvar rascunhos no servidor
+com a situação original. O recibo precisa confirmar a revisão gravada.
+O aparelho precisa abrir a Central para que esse fluxo automático funcione.
+
+O diário tenta renovar o acesso vencido antes de abrir um rascunho. Se a
+definição mudar, oferece consulta às respostas sem convertê-las automaticamente.
+O RG mantém a tabela, permite completar linhas depois e exige número ou SN
+e logradouro para cada imóvel no envio. A ficha representa o quarteirão inteiro.
+A versão de referência acompanha os novos levantamentos e é conferida na
+oficialização. A primeira gravação no servidor fornece a referência caso falte
+em um pacote anterior. Fichas já recebidas sem referência antes da implantação
+exigem conferência manual. Em conflito, preservar a ficha e comparar com o RG
+vigente. A conciliação assistida fica para a revisão administrativa.
+
+### Regressão
+
+Em worktree isolada com Playwright e Edge, executar
+`python -B scripts/testar_integridade_campo.py`. O ensaio cria conta comum e
+SQLite descartável, simula indisponibilidade cartográfica, reabre rascunho
+offline, bloqueia linha incompleta e confere a transmissão única dos imóveis.
+Executar também `node tests/test_offline_seguranca.js` e as suítes de protocolo,
+RG, formulários, importação, condições e notificações com banco de teste.
+
+Antes de publicar, atualizar a versão dos recursos da Central e homologar em
+aparelho físico com pacote anterior, troca de conexão e registros pendentes.
+A aprovação em massa, as mudanças na devolução e a reformulação visual da
+tabela pertencem às próximas etapas.

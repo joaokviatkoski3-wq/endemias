@@ -22,6 +22,16 @@
     'PVE': 'busca', 'LIRAA': 'mosquito', 'BRI': 'borrifador',
     'RECOLHIMENTO': 'balde', 'ESPOROTRICOSE': 'gato_doente', 'AMOSTRA_ANIMAIS': 'amostra_animal'
   } %}
+  {% if offline %}
+  <div class="campo-painel campo-sincronizacao">
+    <button class="btn btn-outline" id="campo-offline-sincronizar" type="button">Sincronizar envios</button>
+    <span id="campo-sync-status" role="status"></span>
+    <details id="campo-offline-rascunhos" class="campo-painel">
+      <summary>Rascunhos e envios deste aparelho <span id="campo-offline-contagem" hidden></span></summary>
+      <ul id="campo-offline-fila" class="campo-lista-fila"></ul>
+    </details>
+  </div>
+  {% endif %}
   <details class="campo-central-diarios" id="diarios">
     <summary class="campo-card-ferramenta">
       <span><strong>Diários de campo</strong><small>Abra o diário da atividade que você vai registrar.</small></span>
@@ -46,13 +56,6 @@
         {% endif %}
       </ul>
       {% if not formularios and not rg %}<p>Nenhum diário está disponível para esta conta.</p>{% endif %}
-
-      {% if offline %}
-      <details id="campo-offline-rascunhos" class="campo-painel">
-        <summary>Rascunhos e envios deste aparelho <span id="campo-offline-contagem" hidden></span></summary>
-        <ul id="campo-offline-fila" class="campo-lista-fila"></ul>
-      </details>
-      {% endif %}
     </div>
   </details>
 
@@ -102,7 +105,6 @@
     <div class="campo-painel-acoes">
       <button class="btn btn-outline" id="campo-offline-instalar" type="button">Instalar aplicativo</button>
       <button class="btn btn-primary" id="campo-offline-preparar" type="button">Preparar para uso offline</button>
-      <button class="btn btn-outline" id="campo-offline-sincronizar" type="button">Sincronizar envios</button>
       <button class="btn btn-outline" id="campo-offline-ver-atualizacao" type="button" hidden>Atualização disponível</button>
     </div>
   </details>
@@ -133,5 +135,6 @@
 </section>
 {% endblock %}
 {% block extra_js %}
+{% if offline and rg %}<script nonce="{{ csp_nonce() }}" src="/static/js/rg_campo_offline.js?v={{ APP_VERSION }}"></script>{% endif %}
 {% if offline %}<script nonce="{{ csp_nonce() }}" src="/static/js/formularios_offline.js?v={{ APP_VERSION }}"></script>{% endif %}
 {% endblock %}

@@ -487,6 +487,18 @@ class ApiFormularioTests(unittest.TestCase):
             self.assertEqual(ambiental.get(rota).status_code, 403)
             self.assertEqual(self.f.client("endemias", 2).get(rota).status_code, 403)
 
+    def test_rg_comum_usa_referencias_da_central_sem_preparacao_antiga(self):
+        with mock.patch.dict("os.environ", {"ENDEMIAS_FORMULARIOS_OFFLINE_USUARIO": "outro"}):
+            self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+            cliente = self.f.client("endemias", 5)
+            tela = cliente.get("/formularios/rg-campo")
+            self.assertEqual(tela.status_code, 200)
+            self.assertIn('data-piloto="1"', tela.text)
+            self.assertNotIn('data-view="preparar"', tela.text)
+            self.assertIn('rg_campo_offline.js', cliente.get('/formularios/campo-offline').text)
+            refs = cliente.get("/api/formularios/rg/referencias").json
+            self.assertIn("1:0001", refs["rg"]["versoes"])
+
     def test_pacote_offline_dos_diarios_permitidos_por_conta_e_setor(self):
         route = '/api/formularios/kobo/pacote-offline'
         endemias = {'PE', 'PE_CADASTRO', 'TB', 'TBO', 'PVE', 'BRI', 'RECOLHIMENTO', 'LIRAA'}

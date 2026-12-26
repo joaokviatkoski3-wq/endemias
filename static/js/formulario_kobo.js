@@ -73,6 +73,7 @@
     const request=queued?{usuario:owner,uuid:current.uuid,status:'enviado',payload,
       captura:{versao:1,revisao:revision,dispositivo:current.captura.dispositivo}}:null;
     const row=await fieldStore.salvar({usuario:owner,tipo,uuid:current.uuid,status:statusName,payload,request,
+      rotulos:Object.fromEntries(all(schema.nodes).filter(n=>n.path).map(n=>[n.path,n.label])),
       captura:current.captura,atualizado:Date.now(),
       contexto:queued&&emSequencia()?contextoDaVisita(payload.fim):null},current.localVersion||0);
     current.localVersion=row.localVersion;
@@ -588,6 +589,14 @@
   $('fk-filtro')?.addEventListener('change',()=>list().catch(e=>status(e.message,true)));
   $('fk-desvincular').addEventListener('click',()=>{delete current.payload.acompanhamento.agenda;delete current.payload.acompanhamento.ocorrencia;dirty=true;editSerial++;visibility();scheduleSave();});
   window.addEventListener('online',()=>{if(current)visibility();scheduleSave(500);});
+  function salvarAoSair(){
+    if(dirty&&!busy&&editable()&&useLocal()&&!current.id){
+      clearTimeout(autoTimer);
+      autoSave();
+    }
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)salvarAoSair();});
+  window.addEventListener('pagehide',salvarAoSair);
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
   window.addEventListener('offline',()=>{
     status(useLocal()?'Sem internet. Os lançamentos ficam neste aparelho.':'Prepare este aparelho com internet para usar os formulários offline.',!useLocal());
@@ -601,6 +610,13 @@
   (async()=>{
     const params=new URL(location.href).searchParams,id=Number(params.get('envio')),local=params.get('local');
     localPack=fieldStore?await fieldStore.pacote(owner):null;
+    if(local&&!review&&!localPack){
+      if(navigator.onLine&&fieldStore){
+        await fieldStore.renovarValidade(owner).catch(()=>null);
+        localPack=await fieldStore.pacote(owner);
+      }
+      if(!localPack)throw Error('O acesso offline venceu ou está indisponível. Prepare a Central com a mesma conta e reabra o rascunho. Não limpe os dados do aparelho.');
+    }
     if(!review&&!id&&localPack?.esquemas[tipo]){
       schema=localPack.esquemas[tipo];referenceCatalog=localPack.referencias;
     }else{
@@ -611,10 +627,31 @@
     $('fk-novo').disabled=review;
     if(navigator.onLine){$('fk-listar').disabled=false;if(review&&!embedded)await list(true);}
     else $('fk-listar').disabled=true;
-    if(local&&fieldStore&&localPack){
+    if(local&&!review&&fieldStore&&localPack){
       const row=await fieldStore.obter(owner,local);
       if(!row||row.tipo!==tipo||!row.payload)throw Error('Rascunho indisponível neste aparelho.');
-      if(row.payload.versao!==schema.versao)throw Error('A definição mudou. O rascunho foi preservado.');
+      if(row.payload.versao!==schema.versao){
+        // O esquema novo pode ter outros códigos e condições. Nunca converter em silêncio.
+        const resumo=document.createElement('details');
+        const titulo=document.createElement('summary');
+        titulo.textContent='Conferir respostas preservadas';
+        resumo.append(titulo);
+        function mostrar(valores,grupo=''){
+          for(const [campo,valor] of Object.entries(valores||{})){
+            if(valor==null||valor==='')continue;
+            const linha=document.createElement('p');
+            linha.textContent=grupo+(row.rotulos?.[campo]||campo)+' — '+String(valor);
+            resumo.append(linha);
+          }
+        }
+        mostrar(row.payload.values);
+        for(const [grupo,linhas] of Object.entries(row.payload.repeats||{})){
+          linhas.forEach((valores,i)=>mostrar(valores,(row.rotulos?.[grupo]||grupo)+' '+(i+1)+' · '));
+        }
+        $('fk-lista').replaceChildren(resumo);
+        status('O formulário mudou. Confira as respostas com a administração antes de iniciar outro registro. O original continua neste aparelho.',true);
+        return;
+      }
       current={...row,status:row.status==='corrigir'?'rascunho':row.status};
       render();
       status(row.erro||'Lançamento recuperado deste aparelho.',Boolean(row.erro));

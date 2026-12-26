@@ -384,8 +384,8 @@
       const errors=[];
       let sent=0;
       for(const row of rows){
-        const auth=await session(usuario,row.tipo);
         try{
+          const auth=await session(usuario,row.tipo);
           const receipt=await json(endpoint(row.tipo),row.request,auth.csrf);
           if(receipt.revisao!==row.request.captura.revisao || !receipt.id)throw Error('O servidor não confirmou o recebimento.');
           await salvar({...row,status:'recebido',request:null,payload:null,id:receipt.id},row.localVersion);
@@ -398,6 +398,18 @@
           }
           errors.push(e.message);
         }
+      }
+      if(!uuid&&root&&window.RGCampoOffline&&!blocked){
+        let auth;
+        const enviar=async body=>{
+          auth??=await json('/api/formularios/campo-sessao');
+          if(blocked||auth.usuario_id!==usuario)throw Error('Entre novamente na conta do RG.');
+          return json('/api/formularios',body,auth.csrf);
+        };
+        const executar=()=>window.RGCampoOffline.transmitir(usuario,enviar);
+        const rg=navigator.locks?await navigator.locks.request('endemias-campo-sync-'+usuario,executar):await executar();
+        sent+=rg.sent;
+        errors.push(...rg.errors);
       }
       return {sent,errors};
     })();
@@ -420,7 +432,7 @@
       return null;
     }
   }
-  window.CampoOffline={pacote,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta,mosaicoOrtofoto};
+  window.CampoOffline={pacote,renovarValidade,listar,obter,salvar,sync,apagarRascunho,retornoVisitas,rgConsulta,mosaicoOrtofoto};
   if(!root)return;
   const usuario=Number(root.dataset.usuario),notice=document.getElementById('campo-offline-status');
   const actions=[...root.querySelectorAll('button')];
@@ -471,7 +483,17 @@
   async function refresh(){
     if(blocked){homeList.replaceChildren();atualizarContagem(0);return;}
     if(!navigator.onLine && !await pacote(usuario)){homeList.replaceChildren();atualizarContagem(0);return;}
-    const items=(await listar(usuario)).sort((a,b)=>b.atualizado-a.atualizado);
+    const items=await listar(usuario);
+    if(window.RGCampoOffline){
+      for(const rg of await window.RGCampoOffline.listarFormularios()){
+        if(!rg.pendente_envio&&rg.servidor_status!=='rascunho')continue;
+        items.push({rg:true,uuid:rg.uuid,tipo:'RG · '+rg.payload.localidade+' · Q. '+rg.payload.quarteirao,
+          atualizado:Date.parse(rg.atualizado_em),erro:rg.erro,
+          status:rg.status==='enviado'?'fila':'rascunho'});
+      }
+    }
+    if(blocked)return;
+    items.sort((a,b)=>b.atualizado-a.atualizado);
     atualizarContagem(items.filter(row=>row.status!=='recebido').length);
     if(!items.length){
       const empty=document.createElement('li');
@@ -484,7 +506,8 @@
     homeList.replaceChildren(...items.map(row=>{
       const li=document.createElement('li'),link=document.createElement('a');
       link.textContent=(root.querySelector('[data-form="'+CSS.escape(row.tipo)+'"]')?.textContent||row.tipo).trim();
-      if(row.status==='recebido'){
+      if(row.rg)link.href='/formularios/rg-campo'+(row.status==='fila'&&!row.erro?'?aba=envios':'?local='+encodeURIComponent(row.uuid));
+      else if(row.status==='recebido'){
         link.href='/formularios/kobo/'+encodeURIComponent(row.tipo)+'?envio='+row.id;
         if(!navigator.onLine)link.removeAttribute('href');
       }else link.href='/formularios/kobo/'+encodeURIComponent(row.tipo)+'?local='+encodeURIComponent(row.uuid);
@@ -492,7 +515,7 @@
       meta.textContent=label[row.status]+' · '+new Date(row.atualizado).toLocaleString('pt-BR');
       li.append(link,meta);
       if(row.erro){const detail=document.createElement('p');detail.textContent=row.erro;li.append(detail);}
-      if(rascunhoApagavel(row)){
+      if(!row.rg&&rascunhoApagavel(row)){
         const button=document.createElement('button');
         button.type='button';button.className='btn btn-ghost fk-apagar';button.textContent='Apagar rascunho';
         button.onclick=()=>run(async()=>{
@@ -505,11 +528,16 @@
       return li;
     }));
   }
-  async function run(operation){
+  async function run(operation,output=notice){
     if(running)return;
     running=true;actions.forEach(button=>button.disabled=true);
-    try{await operation();}catch(e){notice.textContent=e.message;}
-    finally{running=false;actions.forEach(button=>button.disabled=false);await refresh();}
+    try{await operation();}
+    catch(e){if(!blocked)output.textContent=e.message;}
+    finally{
+      running=false;
+      actions.forEach(button=>button.disabled=false);
+      await refresh().catch(()=>{syncStatus.textContent='Não foi possível conferir as pendências. Reabra a Central sem limpar os dados.';});
+    }
   }
   function ready(current){
     const versao=current.release?.versao;
@@ -578,23 +606,34 @@
   if(updateDialog) document.getElementById('campo-offline-atualizar').onclick=download;
   const openUpdate=()=>updateDialog ? updateDialog.showModal() : download();
   updateButton.onclick=openUpdate;
-  document.getElementById('campo-offline-sincronizar').onclick=()=>run(async()=>{
-    notice.textContent='Enviando a fila para revisão…';
+  const syncStatus=document.getElementById('campo-sync-status')||notice;
+  const transmitirTudo=(manual=false)=>run(async()=>{
+    if(blocked)return;
+    if(!navigator.onLine){
+      if(manual)syncStatus.textContent='Sem internet. Os registros continuam neste aparelho.';
+      return;
+    }
+    if(manual)syncStatus.textContent='Sincronizando envios…';
     const {sent,errors}=await sync(usuario);
-    notice.textContent=sent+' recebido(s) para revisão.'+(errors.length?' '+errors[0]:'');
-  });
+    if(!blocked&&(manual||sent||errors.length)){
+      syncStatus.textContent=(sent?sent+' recebido(s) para revisão.':errors.length?'Envio pendente.':'Nenhum novo envio para revisão.')
+        +(errors.length?' '+errors[0]:'');
+    }
+  },syncStatus);
+  document.getElementById('campo-offline-sincronizar').onclick=()=>transmitirTudo(true);
   window.addEventListener('campo-bloqueado',()=>{
+    syncStatus.textContent='';
     if(updateDialog?.open)updateDialog.close();
     updateButton.hidden=true;updateIndicator.hidden=true;homeList.replaceChildren();atualizarContagem(0);notice.textContent='Entre novamente na sua conta da Central de campo.';
   });
-  window.addEventListener('online',()=>{refresh().catch(e=>{notice.textContent=e.message;});checkUpdate();});
+  window.addEventListener('online',()=>{checkUpdate();transmitirTudo();});
   window.addEventListener('offline',()=>refresh().catch(e=>{notice.textContent=e.message;}));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate();});
-  setInterval(()=>{if(!document.hidden)checkUpdate();},300000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();transmitirTudo();}});
+  setInterval(()=>{if(!document.hidden){checkUpdate();transmitirTudo();}},300000);
   pacote(usuario).then(current=>{
     if(current)ready(current);
     else notice.textContent='Com internet, prepare este aparelho para abrir a Central e os diários offline.';
     checkUpdate();
-    return refresh();
+    return transmitirTudo();
   }).catch(e=>{notice.textContent=e.message;});
 })();

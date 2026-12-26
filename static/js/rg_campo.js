@@ -39,7 +39,7 @@
   async function session(){
     const result=await api('/api/formularios/campo-sessao');
     if(result.usuario_id!==owner)throw reason('A conta mudou. Abra novamente a página online. Os dados da conta anterior foram preservados.','conta',403);
-    state.csrf=result.csrf;state.validade=Date.now()+24*60*60*1000;
+    state.csrf=result.csrf;state.validade=Math.max(state.validade,Date.now()+24*60*60*1000);
     await store.guardarMeta('autorizacao',state.validade);root.classList.remove('rgc-bloqueado');
     connection('Conectado ao sistema',true);$('rgc-login').hidden=true;return result;
   }
@@ -79,7 +79,8 @@
     for(const loc of state.catalog?.rg.localidades || []){
       for(const [display,ruas] of Object.entries(state.catalog.areas[loc.chave] || {})){
         const ref={id_localidade:loc.id_localidade,localidade:loc.nome,quarteirao:quadra(display),
-          quarteirao_exibicao:display,logradouros:ruas};
+          quarteirao_exibicao:display,logradouros:ruas,
+          base:state.catalog.rg.versoes ? (state.catalog.rg.versoes[loc.id_localidade+':'+quadra(display)]??'novo') : undefined};
         refs.set(key(ref),ref);
       }
     }
@@ -154,10 +155,14 @@
     if(!ref)return;
     await localRows();
     const old=correcao||state.rows.filter(r=>key(r.payload)===key(ref)).sort((a,b)=>String(b.atualizado_em||b.criado_em).localeCompare(String(a.atualizado_em||a.criado_em)))[0];
+    if(old?.pendente_envio&&old.status==='enviado'&&!old.erro){
+      message('Este RG aguarda envio. Sincronize antes de iniciar outro levantamento.');
+      await view('envios');return;
+    }
     if(old&&!old.pendente_envio&&['enviado','aprovado','oficializado','em_revisao'].includes(old.servidor_status||old.status)){
       message('Este quarteirão já tem um formulário recebido para revisão. Acompanhe-o em Envios; solicite devolução para corrigir.');await view('envios');return;
     }
-    state.current={ref,uuid:old?.uuid||crypto.randomUUID(),revisao:old?.revisao||0,dispositivo:old?.dispositivo,
+    state.current={ref,base:old?.payload._base_rg??ref.base,uuid:old?.uuid||crypto.randomUUID(),revisao:old?.revisao||0,dispositivo:old?.dispositivo,
       imoveis:old?editorFrom(old.payload):[newHouse()],agentes:old?.payload.agentes_ids||[context.agente?.id_agente].filter(Boolean),
       data:old?.payload.data_atualizacao||`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}-${String(new Date().getDate()).padStart(2,'0')}`,status:'rascunho'};
     state.dirty=false;state.saveError=false;
@@ -193,10 +198,10 @@
   function changed(){state.generation++;state.dirty=true;state.current.status='rascunho';$('rgc-salvo').textContent='Salvando no aparelho…';clearTimeout(state.saveTimer);state.saveTimer=setTimeout(()=>flush(),400);}
   function capture(status){
     const current=state.current;
-    const lines=current.imoveis.filter(house=>house.numero.trim()||house.observacao.trim())
-      .map(house=>({logradouro:house.logradouro.trim(),numero:house.numero.trim()||'SN',sequencia:house.sequencia.trim()||null,
+    const lines=current.imoveis
+      .map(house=>({logradouro:house.logradouro.trim(),numero:house.numero.trim(),sequencia:house.sequencia.trim()||null,
         tipo:house.tipo,lado:house.lado.trim()||'1',condominio:Number(house.condominio)||0,observacao:house.observacao.trim()||null}));
-    const payload={id_localidade:current.ref.id_localidade,localidade:current.ref.localidade,quarteirao:current.ref.quarteirao,
+    const payload={_base_rg:current.base,id_localidade:current.ref.id_localidade,localidade:current.ref.localidade,quarteirao:current.ref.quarteirao,
       data_atualizacao:current.data||null,agentes_ids:[...current.agentes],linhas:lines,
       _editor:{versao:2,imoveis:structuredClone(current.imoveis)}};
     return {uuid:current.uuid,tipo:'rg_atualizacao',payload,status,dispositivo:current.dispositivo};
@@ -217,6 +222,8 @@
     return state.chain.catch(()=>null);
   }
   function validate(){
+    const incompleto=state.current.imoveis.findIndex(h=>!h.numero.trim()||!h.logradouro.trim());
+    if(incompleto>=0)throw reason('Imóvel '+(incompleto+1)+': informe o logradouro e o número (SN se não houver) ou remova a linha.','validacao');
     const record=capture('enviado');if(!record.payload.linhas.length)throw reason('Preencha ao menos um imóvel antes de enviar.','validacao');
     if(!state.current.data||!state.current.agentes.length)throw reason('Confira a data e os agentes da atualização.','validacao');
     if(record.payload.linhas.some(house=>!house.logradouro))throw reason('Informe o logradouro dos imóveis preenchidos.','validacao');
@@ -226,7 +233,7 @@
   async function submit(){
     const warning=$('rgc-envio-erro');warning.hidden=true;
     try{validate();}catch(error){warning.textContent=error.message;warning.hidden=false;return;}
-    if(!await confirmacaoDupla('Enviar este RG para a revisão do administrador?'))return;
+    if(!await confirmacaoDupla('Enviar '+state.current.imoveis.length+' imóvel(is)? A aprovação substituirá todos os imóveis deste quarteirão.'))return;
     const uuid = state.current.uuid;
     await flush('enviado');if(state.saveError)return;await view('envios');await sync();
     if (retorno && state.rows.some(row => row.uuid === uuid && row.servidor_id === retorno.envio
@@ -238,21 +245,14 @@
     if(state.current&&(state.dirty||state.saving))await flush();if(state.saveError)return;
     if(!navigator.onLine){connection('Sem internet');message('Os rascunhos estão guardados. Sincronize quando houver conexão.');return;}
     await session();message('',true);connection('Sincronizando…',true);
-    let received=0;
-    for(const row of await store.listarFormularios()){
-      if(!row.pendente_envio)continue;
-      if(!Number.isInteger(row.revisao)){await store.marcarErro(row.uuid,row.revisao,'Rascunho anterior: reabra o quarteirão e confira antes de enviar.');continue;}
-      const body={tipo:row.tipo,payload:row.payload,status:row.status,uuid_cliente:row.uuid,usuario_offline:owner,
-        captura:{versao:1,revisao:row.revisao,dispositivo:row.dispositivo}};
-      try{
-        let receipt;try{receipt=await api('/api/formularios','POST',body);}catch(e){if(e.type!=='csrf')throw e;await session();receipt=await api('/api/formularios','POST',body);}
-        if(!receipt.ok||receipt.revisao_recebida!==row.revisao||receipt.uuid_cliente!==row.uuid)throw reason('O servidor não confirmou esta revisão. O rascunho foi preservado.','servidor');
-        if(await store.marcarRecebido(row.uuid,row.revisao,receipt))received++;
-      }catch(e){await store.marcarErro(row.uuid,row.revisao,e.message);if(['rede','servidor','login','conta','permissao'].includes(e.type))throw e;}
-    }
+    const {sent:received,errors}=await store.transmitir(owner,async body=>{
+      try{return await api('/api/formularios','POST',body);}
+      catch(e){if(e.type!=='csrf')throw e;await session();return api('/api/formularios','POST',body);}
+    },true);
     const own=await api('/api/formularios?tipo=rg_atualizacao&proprios=1');
     for(const form of own.formularios||[])if(form.usuario_id===owner)await store.atualizarRecebimento(form);
     connection('Conectado ao sistema',true);message('',true);message(received?`${received} formulário(s) recebido(s) pelo sistema.`:'Conferência concluída. Consulte Envios para acompanhar as pendências.');
+    if(errors.length)message(errors[0],true);
     await summary();
   }
   async function sync(){
@@ -363,6 +363,13 @@
           await sync();
         }catch(e){failure(e);}
       }else {connection('Sem internet');await checkOfflineAccess();}
+      const local=new URLSearchParams(location.search).get('local');
+      if(local){
+        const ficha=state.rows.find(row=>row.uuid===local);
+        if(ficha&&state.refs.some(ref=>key(ref)===key(ficha.payload)))await open(ficha);
+        else message('RG indisponível. Confira a conta e as referências deste aparelho.',true);
+        return;
+      }
       const correcao = retorno && state.rows.find(row => row.servidor_id === retorno.envio
         && row.servidor_status === 'devolvido');
       if (correcao && state.refs.some(ref => key(ref) === key(correcao.payload))) {

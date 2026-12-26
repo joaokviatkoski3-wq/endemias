@@ -1,5 +1,7 @@
 """Lógica específica do formulário de atualização de Registro Geográfico."""
 
+import hashlib
+
 from app_core import db as db_core
 from app_core import escopo_agente
 from app_core import formularios as formularios_core
@@ -20,6 +22,27 @@ def _open_connection(target):
     if hasattr(target, "execute"):
         return target, False
     return db_core.connect(target), True
+
+
+def versoes_quarteiroes(conn, localidade=None, quadra=None):
+    """A versão inclui os IDs para distinguir duas substituições no mesmo segundo."""
+    sql = """SELECT q.id_localidade, q.quarteirao, q.id_quarteirao, q.atualizado_em,
+                    COUNT(i.id_imovel), MAX(i.id_imovel), MAX(i.atualizado_em)
+             FROM registro_geografico_quarteiroes q
+             LEFT JOIN registro_geografico_imoveis i ON i.id_quarteirao=q.id_quarteirao"""
+    params = ()
+    if localidade is not None:
+        sql += " WHERE q.id_localidade=? AND q.quarteirao=?"
+        params = (localidade, quadra)
+    sql += " GROUP BY q.id_localidade, q.quarteirao, q.id_quarteirao, q.atualizado_em"
+    return {f"{row[0]}:{row[1]}": hashlib.sha256(str(tuple(row)).encode()).hexdigest()
+            for row in conn.execute(sql, params)}
+
+
+def versao_base(conn, payload):
+    loc = int(payload["id_localidade"])
+    quadra = rg_core._quarteirao(payload["quarteirao"])
+    return versoes_quarteiroes(conn, loc, quadra).get(f"{loc}:{quadra}", "novo")
 
 
 def snapshot(target, selecoes):
@@ -96,6 +119,23 @@ def oficializar(target, id_formulario, usuario, *, aceitar_versao=None):
         if form["status"] != formularios_core.STATUS_APROVADO:
             raise ValueError("Somente formulários aprovados podem ser oficializados.")
         usuario = usuario or {}
+        payload = form["payload"]
+        linhas = payload.get("linhas")
+        if not isinstance(linhas, list) or not linhas or any(
+            not isinstance(linha, dict) or str(linha.get("_delete")) == "1"
+            or not str(linha.get("logradouro") or "").strip()
+            or not str(linha.get("numero") or "").strip()
+            for linha in linhas
+        ):
+            raise ValueError("Confira os imóveis antes de substituir o RG. Informe o número ou SN em cada linha.")
+        if "_base_rg" in payload:
+            # Serializa também a primeira inclusão de uma quadra sem cadastro.
+            if getattr(conn, "backend", "sqlite") == "postgresql":
+                conn.execute("SELECT id_localidade FROM localidades WHERE id_localidade=? FOR UPDATE",
+                             (payload["id_localidade"],))
+            if payload["_base_rg"] != versao_base(conn, payload):
+                from app_core.campo_protocolo import ConflitoCampo
+                raise ConflitoCampo("O cadastro deste quarteirão mudou. Confira os imóveis antes de substituir o RG.")
         rg_core.salvar_quarteirao(
             target, form["payload"] or {}, conexao=conn,
             usuario_id=usuario.get("id_usuario"),

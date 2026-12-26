@@ -128,6 +128,13 @@ def salvar(target, tipo, payload, usuario, uuid_cliente=None, status=STATUS_ENVI
     conn, close = _open_connection(target)
     try:
         ensure_schema(conn)
+        if (tipo == "rg_atualizacao" and "_base_rg" not in stored
+                and payload.get("id_localidade") and payload.get("quarteirao")
+                and db_core.table_exists(conn, "registro_geografico_imoveis")
+                and db_core.table_exists(conn, "registro_geografico_quarteiroes")):
+            from app_core.rg_formulario import versao_base
+            stored["_base_rg"] = versao_base(conn, payload)
+            payload_json = json.dumps(stored, ensure_ascii=False)
         if uuid_cliente:
             if getattr(conn, "backend", "sqlite") == "postgresql":
                 key = int.from_bytes(hashlib.sha256(str(uuid_cliente).encode()).digest()[:8], "big", signed=True)
@@ -147,6 +154,11 @@ def salvar(target, tipo, payload, usuario, uuid_cliente=None, status=STATUS_ENVI
                     return existente["id_formulario"]
                 if existente["tipo_formulario"] != tipo or existente["status"] not in (STATUS_RASCUNHO, STATUS_ENVIADO, STATUS_DEVOLVIDO):
                     raise campo_protocolo.ConflitoCampo("Formulario em revisao ou oficializado nao pode ser sobrescrito.")
+                if tipo == "rg_atualizacao":
+                    anterior = json.loads(existente["payload_json"])
+                    if "_base_rg" in anterior:
+                        stored["_base_rg"] = anterior["_base_rg"]
+                        payload_json = json.dumps(stored, ensure_ascii=False)
                 estado = (STATUS_DEVOLVIDO if status == STATUS_RASCUNHO
                           and existente["status"] == STATUS_DEVOLVIDO else status)
                 result = conn.execute(
@@ -275,7 +287,10 @@ def revisar(target, id_formulario, payload, decisao, usuario, motivo=None, *, es
             raise ValueError("Aguarde o envio para revisão pelo agente.")
         reviewed = dict(payload)
         reviewed.pop("_editor", None)  # A revisão de linhas prevalece sobre o editor bruto do aparelho.
-        metadata = json.loads(row["payload_json"] or "{}").get(campo_protocolo.META)
+        original = json.loads(row["payload_json"] or "{}")
+        if "_base_rg" in original:
+            reviewed["_base_rg"] = original["_base_rg"]
+        metadata = original.get(campo_protocolo.META)
         reviewed.pop(campo_protocolo.META, None)
         if metadata:
             reviewed[campo_protocolo.META] = metadata

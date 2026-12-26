@@ -34,7 +34,7 @@ def preparar(tipo, payload, uuid_cliente, status, captura):
         raise ValueError("Identificação do formulário inválida.")
     encoded = json.dumps({"payload": payload, "status": status}, ensure_ascii=False, sort_keys=True, allow_nan=False)
     if len(encoded.encode("utf-8")) > 2 * 1024 * 1024:
-        raise ValueError("Formulário muito grande. Divida o levantamento em mais envios.")
+        raise ValueError("Formulário muito grande. Preserve o rascunho e procure a administração.")
     return {"versao": 1, "revisao": revision, "dispositivo": device,
             "hash": hashlib.sha256(encoded.encode("utf-8")).hexdigest()}
 
@@ -76,10 +76,14 @@ def validar_rg(payload, status):
         registros = editor.get("imoveis")
         if not isinstance(registros, list) or not 1 <= len(registros) <= 3000:
             raise ValueError("Confira a tabela de imóveis do rascunho.")
+        if status == "enviado" and len(registros) != len(lines):
+            raise ValueError("Há imóveis incompletos. Confira todas as linhas antes de enviar.")
         limites = (("lado",10),("logradouro",250),("numero",30),("sequencia",30),("observacao",2000))
         for linha in registros:
             if not isinstance(linha, dict) or any(not isinstance(linha.get(k), str) or len(linha[k]) > n for k,n in limites):
                 raise ValueError("Rascunho de imóvel inválido.")
+            if status == "enviado" and not linha["numero"].strip():
+                raise ValueError("Informe o número ou SN em cada imóvel.")
             if not isinstance(linha.get("tipo"), str) or linha["tipo"] not in TIPOS or type(linha.get("manual")) is not bool:
                 raise ValueError("Tipo ou logradouro do rascunho inválido.")
             if not isinstance(linha.get("condominio"), str) or len(linha["condominio"]) > 6:

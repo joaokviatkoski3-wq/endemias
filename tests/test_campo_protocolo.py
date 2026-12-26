@@ -21,6 +21,14 @@ class CampoProtocoloTests(unittest.TestCase):
         self.meta = {"versao": 1, "revisao": 1, "dispositivo": str(uuid4())}
         self.data = {"id_localidade": 1, "localidade": "Teste", "quarteirao": "001", "data_atualizacao": "2026-11-06", "agentes_ids": [10], "linhas": [{"logradouro": "Rua Teste", "numero": "1", "sequencia": None, "tipo": "R", "condominio": 0}]}
 
+    def test_linha_incompleta_pode_ser_rascunho_mas_nao_envio(self):
+        casa = dict(lado="1", logradouro="Rua Teste", numero="1", sequencia="", tipo="R",
+                    condominio="0", observacao="", manual=False)
+        dados = dict(self.data, _editor={"versao": 2, "imoveis": [casa, dict(casa, numero="", sequencia="3")]})
+        p.validar_rg(dados, "rascunho")
+        with self.assertRaisesRegex(ValueError, "incompletos"):
+            p.validar_rg(dados, "enviado")
+
     def save(self, data=None, revision=1, **kwargs):
         return f.salvar(self.target, "rg_atualizacao", data or self.data, self.user, uuid_cliente=self.uid,
                         captura={**self.meta, "revisao": revision}, **kwargs)

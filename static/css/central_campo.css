@@ -98,6 +98,11 @@ a.campo-card-ferramenta .campo-central-chevron { transform: rotate(-45deg); }
 .campo-dialogo h2 { font-size: 1.15rem; margin: 0; }
 .campo-dialogo .campo-atualizacao-corpo { padding: 1rem; }
 .campo-painel { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.campo-sincronizacao { display: grid; gap: 8px; padding: 12px; }
+.campo-sincronizacao > .btn { min-height: 44px; }
+.campo-sincronizacao > [role="status"] { overflow-wrap: anywhere; }
+.campo-sincronizacao > [role="status"]:empty { display: none; }
+.campo-sincronizacao > details { border: 0; min-width: 0; }
 .campo-painel summary { cursor: pointer; min-height: 48px; padding: 14px 16px; font-weight: 600; }
 .campo-painel summary span { color: var(--text2); font-size: .84rem; }
 .campo-painel summary #campo-atualizacao-indicador { color: #d42020; }

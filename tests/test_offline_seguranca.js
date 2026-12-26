@@ -13,7 +13,7 @@ const cache = {
   addAll: async () => {},
 };
 const context = vm.createContext({
-  self: {location: {origin}, addEventListener: (name, fn) => handlers[name] = fn},
+  self: {clients:{matchAll:async()=>[]},location: {origin}, addEventListener: (name, fn) => handlers[name] = fn},
   caches: {open: async () => cache}, URL, Response,
   fetch: async () => new Response('pagina', {headers: {'X-Endemias-User': '21'}}),
 });
