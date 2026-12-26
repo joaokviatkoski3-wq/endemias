@@ -615,6 +615,57 @@ class ApiFormularioTests(unittest.TestCase):
         self.assertEqual(self.client.post(endpoint,json={'etag':row['etag']}).status_code,200)
         self.assertEqual(forms.obter(str(self.f.path),ident)['status'],'oficializado')
 
+    def test_lote_previa_edicao_conflito_e_aplicacao_independente(self):
+        url="/api/formularios/kobo/revisao/lote"
+        ids=[self.send().json["id"] for _ in range(2)]
+        def entrada(i):
+            r=self.client.get(f"/api/formularios/kobo/BRI/{i}").json
+            return dict(id=i,tipo="BRI",etag=r["etag"])
+        itens=list(map(entrada,ids))
+        def lote(acao,lista=itens,**kw):
+            return self.client.post(url,json=dict(acao=acao,itens=lista,**kw)).json["itens"]
+        self.assertEqual(self.f.client("endemias",3).post(url,json=dict(acao="aceitar",itens=itens)).status_code,403)
+        campos=lote("campos",itens[:1])[0]
+        self.assertIn("Digite_a_data",[c["path"] for c in campos["campos"]])
+        mudanca=dict(tipo="BRI",campo="Digite_a_data",valor="2026-06-10",versao=campos["versao"])
+        self.assertFalse(lote("editar",itens[:1],alteracao=dict(mudanca,campo="group_pt6ft99/N_mero"))[0]["ok"])
+        self.assertTrue(lote("conferir",alteracao=mudanca)[0]["ok"])
+        self.assertEqual(forms.obter(str(self.f.path),ids[0])["status"],"enviado")
+        self.assertTrue(lote("editar",itens[:1],alteracao=mudanca)[0]["ok"])
+        editado=forms.obter(str(self.f.path),ids[0])
+        self.assertEqual(editado["status"],"em_revisao")
+        self.assertEqual(editado["usuario_id"],5)
+        self.assertEqual(editado["payload"]["values"]["Digite_a_data"],"2026-06-10")
+        alteracoes=db.scalar(str(self.f.path),"SELECT alteracoes_json FROM formularios_edicoes WHERE id_formulario=?", (ids[0],))
+        self.assertEqual(json.loads(alteracoes)["values"]["Digite_a_data"],["2026-06-03","2026-06-10"])
+        self.assertEqual([r["ok"] for r in lote("aceitar")],[False,True])
+        self.assertFalse(lote("aceitar",itens[1:])[0]["ok"])
+        self.assertTrue(lote("aceitar",[entrada(ids[0])])[0]["ok"])
+        self.assertEqual(forms.obter(str(self.f.path),ids[0])["status"],"oficializado")
+
+    def test_lote_respeita_filtros_paginas_setor_e_rascunhos(self):
+        from app_core import formulario_revisao
+        from werkzeug.datastructures import MultiDict
+        ids=[self.send().json['id'] for _ in range(3)]
+        self.payload['values']['Digite_a_data']='2026-06-04'
+        self.send()
+        actor={'id_usuario':5,'nivel':'admin'}
+        forms.salvar(str(self.f.path),'kobo_BRI',self.payload,actor,status='rascunho')
+        forms.salvar(str(self.f.path),'rg_atualizacao',{'linhas':[]},actor)
+        with self.f.apps['endemias'].test_request_context('/formularios'), mock.patch.object(formulario_revisao,'POR_PAGINA',1):
+            lote=[]
+            pagina,_,total,_=formulario_revisao.listar(str(self.f.path),actor,MultiDict({'fim':'2026-06-03','tipo':'kobo_BRI'}),lote=lote)
+            self.assertEqual(len(pagina),1)
+            self.assertEqual(total,3)
+            self.assertEqual([r['id'] for r in lote],ids[::-1])
+            todos=[]
+            formulario_revisao.listar(str(self.f.path),actor,MultiDict(),lote=todos)
+            self.assertEqual(len(todos),4)
+        endpoint='/api/formularios/kobo/revisao/lote'
+        self.assertEqual(self.client.post(endpoint,json=dict(acao='aceitar',itens=lote*7)).status_code,400)
+        self.assertFalse(self.f.client('ambiental',5).post(endpoint,json=dict(acao='aceitar',itens=lote)).json['itens'][0]['ok'])
+        self.assertEqual(forms.obter(str(self.f.path),ids[0])['status'],'enviado')
+
     def test_aceite_rg_confere_versao_e_aplica_imoveis(self):
         ident=forms.salvar(str(self.f.path),'rg_atualizacao', {
             'id_localidade':1,'quarteirao':'0042','data_atualizacao':'2026-06-03','agentes_ids':[1],

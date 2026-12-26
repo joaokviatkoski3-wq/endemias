@@ -48,6 +48,7 @@
   <div class="chart-hd">
     <div class="chart-title"><img src="/static/icons/editar.svg" alt="" class="icon-svg"> <span id="rgr-editor-titulo"></span></div>
     <div class="rgr-actions">
+      <button class="btn btn-outline" type="button" id="rgr-editar" onclick="salvarRevisao('em_revisao')">Salvar alterações</button>
       <button class="btn btn-outline" type="button" id="rgr-devolver" onclick="salvarRevisao('devolvido')">Devolver</button>
       <button class="btn btn-primary" id="rgr-aprovar" type="button" onclick="salvarRevisao('aprovado')"><img src="/static/icons/check.svg" alt="" class="icon-svg"> Aprovar</button>
       <button class="btn btn-primary" type="button" id="rgr-oficializar" onclick="oficializar()" style="display:none;"><img src="/static/icons/salvar.svg" alt="" class="icon-svg"> Oficializar no sistema</button>
@@ -119,7 +120,7 @@ async function abrirForm(id){
   const oficializavel = f.status === 'aprovado';
   document.getElementById('rgr-oficializar').style.display = oficializavel ? '' : 'none';
   document.getElementById('rgr-devolver').style.display = (f.status === 'enviado' || f.status === 'em_revisao') ? '' : 'none';
-  document.getElementById('rgr-aprovar').hidden = !['enviado','em_revisao','aprovado'].includes(f.status);
+  document.getElementById('rgr-editar').hidden = document.getElementById('rgr-aprovar').hidden = !['enviado','em_revisao','aprovado'].includes(f.status);
   document.getElementById('rgr-motivo-wrap').style.display = 'none';
   renderLinhas();
 }
@@ -154,13 +155,13 @@ async function salvarRevisao(decisao){
     document.getElementById('rgr-motivo-wrap').style.display='';
     input.focus();return;
   }
-  if (!(await confirmacaoDupla(decisao === 'devolvido'
+  if (decisao!=='em_revisao' && !(await confirmacaoDupla(decisao === 'devolvido'
     ? 'Devolver este RG ao agente? Os dados atuais serão preservados para ele continuar a atualização.'
     : 'Aprovar este RG para oficialização?'))) return;
   try{
     await api(`/api/formularios/${rgrAtual.id_formulario}/revisar`, 'POST', {payload:{...rgrAtual.payload, linhas:rgrAtual.linhas}, decisao, motivo:decisao==='devolvido'?input.value.trim():null,etag:rgrAtual.etag});
-    toast(decisao === 'aprovado' ? 'Formulário aprovado.' : 'Formulário devolvido.', 'success');
-    if(decisao==='aprovado')await abrirForm(rgrAtual.id_formulario);
+    toast(decisao === 'em_revisao' ? 'Alterações salvas.' : decisao === 'aprovado' ? 'Formulário aprovado.' : 'Formulário devolvido.', 'success');
+    if(decisao!=='devolvido')await abrirForm(rgrAtual.id_formulario);
     else {rgrAtual=null;document.getElementById('rgr-editor').hidden=true;}
     rgRevisaoAtualizou();
   }catch(error){

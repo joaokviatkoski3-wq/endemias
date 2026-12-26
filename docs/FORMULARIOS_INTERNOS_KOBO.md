@@ -239,5 +239,35 @@ RG, formulários, importação, condições e notificações com banco de teste.
 
 Antes de publicar, atualizar a versão dos recursos da Central e homologar em
 aparelho físico com pacote anterior, troca de conexão e registros pendentes.
-A aprovação em massa, as mudanças na devolução e a reformulação visual da
-tabela pertencem às próximas etapas.
+O fluxo administrativo da etapa 2 está descrito abaixo.
+
+## Etapa 2 — revisão administrativa em lote
+
+Na aba **Revisão**, filtre os envios e selecione cartões, uma página ou todos
+os diários filtrados. **Aceitar todos** abrange as demais páginas. A lista de
+identificadores e versões é fixada ao carregar a consulta. A prévia valida
+os itens em grupos de até 20. A confirmação processa até cinco por requisição,
+com uma transação por registro e nova conferência da versão. Um conflito não
+desfaz o que foi aceito. Em caso de interrupção, atualize a fila antes de
+repetir. Mantenha a tela aberta até o resultado. Confira duplicidades com
+o Kobo antes da confirmação, pois envios de origens distintas podem usar
+identificadores diferentes.
+
+**Editar e conferir** abre a ficha na fila. Salvar alterações mantém o envio
+em revisão. Para corrigir em conjunto, selecione diários do mesmo tipo e use
+**Editar selecionados**. Confira os valores anteriores, o novo valor e as
+exceções. A edição coletiva admite campos comuns ativos preenchidos, com
+versão compatível. Não inclui número de imóvel, tubito, resultados ou grupos
+repetidos. Corrija individualmente localidades com endereço dependente.
+A edição não muda a autoria. As alterações de valores ficam registradas
+com usuário, data e valores anterior e novo na tabela formularios_edicoes.
+
+O RG permanece individual devido à substituição integral de quarteirões.
+A aprovação de uma proposta de PE não cadastra automaticamente o ponto.
+A retirada da devolução está prevista para a etapa 3.
+
+Antes da ativação, aplicar a migração PostgreSQL 0068 e atualizar a versão
+dos recursos da aplicação. A tabela contém dados de campo e deve permanecer
+restrita. A migração não foi aplicada à produção durante o desenvolvimento.
+Para regressão, execute em cópia de trabalho isolada com Playwright e Edge
+`python -B scripts/testar_revisao_lote.py` e os testes de formulários.

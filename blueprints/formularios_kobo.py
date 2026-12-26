@@ -95,7 +95,7 @@ def contexto_recente(tipo):
         return jsonify({'valores': {}, 'enviado_em': None})
     row = bh.q1("""SELECT payload_json, enviado_em FROM formularios
         WHERE tipo_formulario=? AND usuario_id=? AND enviado_em IS NOT NULL
-          AND status IN ('enviado','devolvido','aprovado','oficializado')
+          AND status IN ('enviado','em_revisao','devolvido','aprovado','oficializado')
         ORDER BY enviado_em DESC, id_formulario DESC LIMIT 1""", (core.KIND_PREFIX + tipo, user()['id_usuario']))
     if not row:
         return jsonify({'valores': {}, 'enviado_em': None})
@@ -484,12 +484,99 @@ def aceitar(tipo,ident):
     return decidir_revisao(tipo,ident,row,{**body,'payload':payload,'decisao':'aprovado','correcoes':[]},rapida=True)
 
 
-def decidir_revisao(tipo,ident,row,body,rapida=False):
+def campos_coletivos(definition, payload):
+    """Somente campos comuns preenchidos e ativos, sem repetições ou identificadores."""
+    ativos=core.validar(definition,payload,publicar=True)
+    for node in core.percorrer(definition["nodes"]):
+        path=node["path"]
+        if path not in ativos or "children" in node:
+            continue
+        nome=formulario_campo.chave(path.rsplit("/",1)[-1])
+        if (nome in {"data","digiteadata","datavisita","datadavisita","datadacoleta"} and node["kind"]=="date"
+            or nome.startswith(("quarteir","logradouro","localidade","vsattquarteirao","vsattlogradouro","vsattlocalidade"))
+            or formulario_campo.equipe(node)):
+            if node["kind"] in ("date","integer","text","select_one","select_multiple"):
+                yield node
+
+
+@bp.post('/api/formularios/kobo/revisao/lote')
+def revisao_lote():
+    if not permissoes.gerencia(user()):
+        return jsonify(erro="Revisão reservada à gestão."),403
+    body=request.get_json(silent=True)
+    if not isinstance(body,dict) or body.get("acao") not in ("conferir","aceitar","editar","campos"):
+        raise ValueError("Ação inválida.")
+    entradas=body.get("itens")
+    if not isinstance(entradas,list) or not 1<=len(entradas)<=20:
+        raise ValueError("Confira o tamanho do lote.")
+    acao=body["acao"]
+    mudanca=body.get("alteracao")
+    if (acao=="editar" and not mudanca) or (acao=="aceitar" and mudanca):
+        raise ValueError("Confira a operação solicitada.")
+    resultados=[]
+    for entrada in entradas:
+        if not isinstance(entrada,dict) or type(entrada.get("id")) is not int or not isinstance(entrada.get("tipo"),str):
+            raise ValueError("Identificação inválida.")
+        tipo,ident=entrada["tipo"],entrada["id"]
+        resultado={"id":ident,"ok":False}
+        resultados.append(resultado)
+        try:
+            row=item(tipo,ident) if tipo in core.TITULOS else None
+            if not row or row["status"] not in ("enviado","aprovado","em_revisao") or (
+                    tipo=="PE_CADASTRO" and row["status"]=="aprovado"):
+                raise ValueError("Envio indisponível ou já processado.")
+            if etag(row)!=entrada.get("etag"):
+                raise ValueError("Registro alterado. Atualize a fila.")
+            payload={k:v for k,v in row["payload"].items() if k!="_captura_campo"}
+            if acao=="campos" or mudanca:
+                definition=tree(tipo,payload)
+                campos={n["path"]:n for n in campos_coletivos(definition,payload)}
+                if acao=="campos":
+                    resultado.update(ok=True,versao=payload["versao"],campos=[
+                        dict(path=n["path"],label=n["label"],kind=n["kind"],
+                             options=[dict(value=o["value"],label=o["label"]) for o in n.get("options",[])])
+                        for n in campos.values()])
+                    continue
+                if (not isinstance(mudanca,dict) or mudanca.get("tipo")!=tipo
+                        or mudanca.get("versao")!=payload.get("versao")
+                        or not isinstance(mudanca.get("campo"),str) or mudanca["campo"] not in campos
+                        or not isinstance(mudanca.get("valor"),str) or not mudanca["valor"].strip()):
+                    raise ValueError("Campo incompatível. Confira este envio individualmente.")
+                campo=mudanca["campo"]
+                valor=mudanca["valor"].strip()
+                anterior=payload["values"][campo]
+                if str(anterior)==valor:
+                    raise ValueError("Já possui o valor informado.")
+                node=campos[campo]
+                if node.get("geo")=="localidade" and any(
+                        n.get("geo") in ("quarteirao","logradouro") and payload["values"].get(n["path"])
+                        for n in core.percorrer(definition["nodes"])):
+                    raise ValueError("Confira a localidade e o endereço juntos na edição individual.")
+                opcoes={str(o["value"]):o["label"] for o in campos[campo].get("options",[])}
+                resultado["antes"]=(" ".join(opcoes.get(v,v) for v in str(anterior).split())
+                                    if node["kind"]=="select_multiple" else opcoes.get(str(anterior),str(anterior)))
+                payload["values"]={**payload["values"],campo:valor}
+                ativos=core.validar(definition,payload)
+                if campo not in ativos:
+                    raise ValueError("O novo valor desativa o campo.")
+            decisao="em_revisao" if mudanca else "aprovado"
+            decidir_revisao(tipo,ident,row,dict(payload=payload,etag=entrada["etag"],decisao=decisao),
+                            rapida=True,simular=acao=="conferir")
+            resultado["ok"]=True
+        except ValueError as exc:
+            resultado["erro"]=str(exc)
+        except Exception:
+            current_app.logger.exception("Falha na revisão do envio %s",ident)
+            resultado["erro"]="Confira a situação do envio antes de tentar novamente."
+    return jsonify(itens=resultados)
+
+
+def decidir_revisao(tipo,ident,row,body,rapida=False,simular=False):
     payload=body.get('payload');decision=body.get('decisao')
     if row['status']=='oficializado' and decision=='aprovado':
         return jsonify({'ok':True,'ja_aplicado':True})
     if not isinstance(body.get('etag'),str) or not body['etag']:raise ValueError('Reabra o envio antes de revisar.')
-    if row['status'] not in ('enviado','aprovado'):raise ValueError('Aguarde o envio para revisão pelo agente.')
+    if row['status'] not in ('enviado','em_revisao','aprovado'):raise ValueError('Aguarde o envio para revisão pelo agente.')
     if not isinstance(payload,dict):raise ValueError('Preenchimento inválido.')
     definition=tree(tipo,row['payload'])
     original=row['payload'].get('responsavel')
@@ -499,8 +586,10 @@ def decidir_revisao(tipo,ident,row,body,rapida=False):
     else:payload.pop('responsavel',None)
     payload['correcoes']=formulario_fluxo.correcoes(definition,body.get('correcoes',[]))
     if decision=='aprovado':payload['correcoes']=[]
-    preparar(definition,payload,row['payload'],publicar=decision=='aprovado')
-    core.validar(definition,payload,publicar=decision=='aprovado')
+    publicar=decision in ('aprovado','em_revisao')
+    preparar(definition,payload,row['payload'],publicar=publicar)
+    core.validar(definition,payload,publicar=publicar)
+    if simular:return
     def event(conn):
         audit.registrar_evento(bh.get_db,'formulario_interno_revisado',entidade='formularios',entidade_id=ident,detalhes={'tipo':tipo,'decisao':decision},conn=conn)
     if decision=='aprovado' and (rapida or definition.get('campo_v2')) and tipo!='PE_CADASTRO':

@@ -115,7 +115,7 @@
     }catch(e){if(e.http&&e.http<500)pendingSave=null;if(e.http===409)saveBlocked=true;saveMessage('Não foi possível confirmar o salvamento. '+e.message);return false;}finally{autoFlight=null;if(current===active){visibility();if(dirty)scheduleSave(30000);}}})();
     return autoFlight;
   }
-  const states={rascunho:'Rascunho',fila:'Na fila deste aparelho',enviado:'Enviado para revisão',devolvido:'Devolvido para correção',aprovado:'Aprovado',oficializado:'Aplicado aos registros oficiais'};
+  const states={rascunho:'Rascunho',fila:'Na fila deste aparelho',enviado:'Enviado para revisão',em_revisao:'Em revisão',devolvido:'Devolvido para correção',aprovado:'Aprovado',oficializado:'Aplicado aos registros oficiais'};
   function rascunhoAbertoApagavel(){
     return current?.status==='rascunho'&&!review&&!deviceLocked&&(current.id
       ? current.apagavel&&navigator.onLine : current.localVersion&&useLocal());
@@ -282,7 +282,7 @@
       }
     });
     const locked=deviceLocked || (!navigator.onLine && fieldStore && !useLocal()) ||
-      (review?!['enviado','aprovado'].includes(current.status):['fila','enviado','aprovado','oficializado'].includes(current.status));
+      (review?!['enviado','em_revisao','aprovado'].includes(current.status):['fila','enviado','em_revisao','aprovado','oficializado'].includes(current.status));
     $('fk-novo').hidden=review||(emSequencia()&&current.status==='novo');
     $('fk-novo').disabled=busy||deviceLocked;$('fk-listar').disabled=busy||deviceLocked||!navigator.onLine;
     if($('fk-apagar')){
@@ -292,9 +292,9 @@
     $('fk-campos').querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=locked||busy);
     $('fk-acoes').querySelectorAll('button').forEach(el=>{
       const a=el.dataset.action;
-      el.disabled=busy||locked||review&&(a==='aplicar'?current.status!=='aprovado':!['enviado','aprovado'].includes(current.status));
-      if(review&&a==='aprovar')el.textContent=(embedded||schema.campo_v2)&&tipo!=='PE_CADASTRO'?'Aprovar e registrar':'Aprovar revisão';
-      if(review&&a==='aplicar')el.hidden=tipo==='PE_CADASTRO'||schema.campo_v2&&current.status!=='aprovado';
+      el.disabled=busy||locked||review&&(a==='aplicar'?current.status!=='aprovado':!['enviado','em_revisao','aprovado'].includes(current.status));
+      if(review&&a==='aprovar')el.textContent=(embedded||schema.campo_v2)&&tipo!=='PE_CADASTRO'?'Salvar e aceitar':'Aprovar revisão';
+      if(review&&a==='aplicar')el.hidden=embedded||tipo==='PE_CADASTRO'||schema.campo_v2&&current.status!=='aprovado';
     });
     const sender=current.autor||current.payload.responsavel||schema.responsavel;
     $('fk-responsavel').textContent='Responsável pelo envio: '+(sender?.nome||'Conta autenticada')+(current.autor?.enviado_em?' · Enviado em '+current.autor.enviado_em:'');
@@ -423,7 +423,7 @@
   }
   async function action(name){
     if(busy||!current)return;
-    if(['enviado','aprovar'].includes(name)&&!conferirObrigatorios())return;
+    if(['enviado','aprovar','editar'].includes(name)&&!conferirObrigatorios())return;
     if(saveBlocked){status('Reabra o envio recebido em Meus envios para conferir a situação antes de continuar.',true);return;}
     clearTimeout(autoTimer);
     if((autoFlight&&!await autoFlight)||(pendingSave&&!await autoSave())){
@@ -484,13 +484,13 @@
       }else{
         if(!current.id)throw Error('Abra um envio recebido antes de revisar.');
         const official=name==='aplicar'||name==='aprovar'&&(embedded||schema.campo_v2)&&tipo!=='PE_CADASTRO';
-        if(!await confirmacaoDupla(official?'Registrar este lançamento definitivamente após a revisão?':'Confirmar esta decisão de revisão?'))return;
+        if(name!=='editar'&&!await confirmacaoDupla(official?'Registrar este lançamento definitivamente após a revisão?':'Confirmar esta decisão de revisão?'))return;
         if(name==='retorno')await api(base+'/'+current.id+'/confirmar-retorno','POST',{});
         else if(name==='aplicar')await api(base+'/'+current.id+'/oficializar','POST',{});
         else{
           const motivo=name==='devolver'?prompt('Motivo da devolução:'):null;
           if(name==='devolver'&&!motivo?.trim())return;
-          await api(base+'/'+current.id+'/revisar','POST',{payload:current.payload,etag:current.etag,correcoes:[...$('fk-campos').querySelectorAll('[data-correction]')].filter(el=>el.value.trim()).map(el=>({campo:el.dataset.correction,mensagem:el.value.trim()})).filter((c,i,arr)=>arr.findIndex(x=>x.campo===c.campo)===i),decisao:name==='aprovar'?'aprovado':'devolvido',registrar:embedded,motivo});
+          await api(base+'/'+current.id+'/revisar','POST',{payload:current.payload,etag:current.etag,correcoes:[...$('fk-campos').querySelectorAll('[data-correction]')].filter(el=>el.value.trim()).map(el=>({campo:el.dataset.correction,mensagem:el.value.trim()})).filter((c,i,arr)=>arr.findIndex(x=>x.campo===c.campo)===i),decisao:name==='aprovar'?'aprovado':name==='editar'?'em_revisao':'devolvido',registrar:embedded,motivo});
         }
         dirty=false;
         if(embedded)window.parent.postMessage({type:'revisao-alterada'},location.origin);

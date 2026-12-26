@@ -59,7 +59,7 @@
   function label(row){
     if(row.erro)return 'Precisa de atenção';
     if(row.pendente_envio)return row.status==='enviado'?'Aguardando envio para revisão':'Rascunho aguardando envio';
-    return ({oficializado:'Aplicado ao RG',aprovado:'Aprovado',devolvido:'Devolvido para correção',enviado:'Recebido para revisão',rascunho:'Rascunho recebido'})[row.servidor_status||row.status]||'Recebido pelo sistema';
+    return ({oficializado:'Aplicado ao RG',aprovado:'Aprovado',em_revisao:'Em revisão',devolvido:'Devolvido para correção',enviado:'Recebido para revisão',rascunho:'Rascunho recebido'})[row.servidor_status||row.status]||'Recebido pelo sistema';
   }
   async function summary(){
     await localRows();

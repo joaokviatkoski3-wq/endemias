@@ -1,4 +1,4 @@
-<section aria-label="Fila de revisão" id="fila-revisao">
+<section aria-label="Fila de revisão" id="fila-revisao" data-usuario="{{ usuario_atual.id_usuario }}">
   <form action="/formularios" method="get" class="fila-filtros">
     <input type="hidden" name="aba" value="revisao">
     <label class="fila-pesquisa">Pesquisar<input type="search" name="busca" value="{{ filtros.busca }}" maxlength="150" placeholder="Nº, endereço ou agente"></label>
@@ -17,6 +17,37 @@
     <div class="fila-filtro-acoes"><a class="btn btn-outline" href="/formularios?aba=revisao">Limpar</a><button class="btn btn-primary" type="submit">Filtrar</button></div>
   </form>
   <p id="fila-status" role="status" class="fila-total">{{ erro or (total ~ ' envio(s)') }}</p>
+  {% if lote %}
+  <script type="application/json" id="fila-dados" nonce="{{ csp_nonce() }}">{{ lote|tojson }}</script>
+  <section class="fila-lote" aria-label="Revisão em lote">
+    <div class="fila-comandos">
+      <label><input type="checkbox" id="fila-pagina"> Esta página</label>
+      <button type="button" class="btn btn-outline" id="fila-selecionar">Selecionar todos os {{ lote|length }} filtrados</button>
+      <strong id="fila-contagem" aria-live="polite">0 selecionados</strong>
+    </div>
+    <div class="fila-comandos">
+      <button type="button" class="btn btn-outline" id="fila-editar" disabled>Editar selecionados</button>
+      <button type="button" class="btn btn-outline" id="fila-aceitar-selecao" disabled>Aceitar selecionados</button>
+      <button type="button" class="btn btn-primary" id="fila-aceitar-todos">Aceitar todos ({{ lote|length }})</button>
+    </div>
+    <small>O lote inclui os diários pendentes de todas as páginas filtradas. Confira o RG individualmente.</small>
+  </section>
+  <dialog id="fila-previa" aria-labelledby="fila-titulo">
+    <h2 id="fila-titulo">Conferir registros</h2>
+    <div id="fila-alteracao" hidden>
+      <label>Campo em comum<select id="fila-campo"></select></label>
+      <label>Novo valor<span id="fila-valor"></span></label>
+      <button type="button" class="btn btn-outline" id="fila-conferir">Conferir alterações</button>
+    </div>
+    <p id="fila-progresso" role="status"></p>
+    <div id="fila-resumo"></div>
+    <ul id="fila-erros"></ul>
+    <div class="fila-comandos">
+      <button type="button" class="btn btn-outline" id="fila-cancelar">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="fila-confirmar" hidden>Confirmar</button>
+    </div>
+  </dialog>
+  {% endif %}
   <div class="fila-cards">
     {% for item in itens %}
     {% set rg=item.tipo=='rg_atualizacao' %}
@@ -24,7 +55,9 @@
     {% set aceitar=('/api/formularios/' if rg else '/api/formularios/kobo/' ~ item.tipo[5:] ~ '/') ~ item.id ~ '/aceitar' %}
     <article class="fila-card" data-envio="{{ item.id }}">
       <header class="fila-card-cabecalho">
-        <span class="fila-card-icone" aria-hidden="true"></span>
+        {% if not rg and item.status in ['enviado','em_revisao','aprovado'] and not (item.status=='aprovado' and item.tipo=='kobo_PE_CADASTRO') %}
+        <input type="checkbox" class="fila-marcar" value="{{ item.id }}" aria-label="Selecionar envio {{ item.id }}">
+        {% else %}<span class="fila-card-icone" aria-hidden="true"></span>{% endif %}
         <div class="fila-card-local">
           <h2>{{ item.titulo }}</h2>
           {% if item.complemento or item.endereco %}<p>{{ [item.complemento,item.endereco]|select|join(' · ') }}</p>{% endif %}
@@ -41,8 +74,8 @@
           <div><dt>Equipe da visita</dt><dd>{{ item.equipe|join(', ') or '—' }}</dd></div>
         </dl>
         <div class="fila-card-acoes">
-          <a class="btn btn-outline fila-detalhe" href="{{ detalhe }}" aria-label="Ver detalhes do envio {{ item.id }}">Ver detalhes</a>
-          {% if (item.status in ['enviado','aprovado'] and not (item.status=='aprovado' and item.tipo=='kobo_PE_CADASTRO')) or (rg and item.status=='em_revisao') %}
+          <a class="btn btn-outline fila-detalhe" href="{{ detalhe }}" aria-label="Ver detalhes do envio {{ item.id }}">{{ 'Editar e conferir' if item.status in ['enviado','em_revisao','aprovado'] else 'Ver detalhes' }}</a>
+          {% if (item.status in ['enviado','aprovado'] and not (item.status=='aprovado' and item.tipo=='kobo_PE_CADASTRO')) or item.status=='em_revisao' %}
           <button class="btn btn-primary fila-aceitar" type="button" data-aceitar="{{ aceitar }}" data-etag="{{ item.etag }}" data-rg="{{ '1' if rg else '0' }}">Aceitar</button>
           {% endif %}
         </div>

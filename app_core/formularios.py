@@ -95,6 +95,14 @@ def ensure_schema(conn):
             revisado_em TEXT,
             oficializado_em TEXT
         );
+        CREATE TABLE IF NOT EXISTS formularios_edicoes (
+            id_edicao INTEGER PRIMARY KEY,
+            id_formulario bigint NOT NULL,
+            usuario_id bigint NOT NULL,
+            alterado_em text NOT NULL,
+            alteracoes_json text NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_formularios_edicoes ON formularios_edicoes(id_formulario, id_edicao);
         CREATE INDEX IF NOT EXISTS idx_formularios_tipo_status
             ON formularios(tipo_formulario, status, id_formulario);
         CREATE TABLE IF NOT EXISTS formularios_rascunhos_descartados (
@@ -262,7 +270,7 @@ def obter(target, id_formulario):
 def revisar(target, id_formulario, payload, decisao, usuario, motivo=None, *, esperado=None,
             auditar=None, transacao_externa=False):
     """Admin corrige o payload e decide aprovar/devolver."""
-    if decisao not in (STATUS_APROVADO, STATUS_DEVOLVIDO):
+    if decisao not in (STATUS_APROVADO, STATUS_DEVOLVIDO, STATUS_EM_REVISAO):
         raise ValueError("Decisão inválida.")
     if not isinstance(payload, dict):
         raise ValueError("Payload inválido.")
@@ -283,7 +291,9 @@ def revisar(target, id_formulario, payload, decisao, usuario, motivo=None, *, es
             raise campo_protocolo.ConflitoCampo('O envio mudou. Reabra e confira antes de revisar.')
         if row["status"] == STATUS_OFICIALIZADO:
             raise ValueError("Formulário já oficializado.")
-        if transacao_externa and row["status"] not in (STATUS_ENVIADO, STATUS_EM_REVISAO, STATUS_APROVADO):
+        if decisao == STATUS_EM_REVISAO and not esperado:
+            raise ValueError("Reabra o registro antes de editar.")
+        if (transacao_externa or decisao == STATUS_EM_REVISAO) and row["status"] not in (STATUS_ENVIADO, STATUS_EM_REVISAO, STATUS_APROVADO):
             raise ValueError("Aguarde o envio para revisão pelo agente.")
         reviewed = dict(payload)
         reviewed.pop("_editor", None)  # A revisão de linhas prevalece sobre o editor bruto do aparelho.
@@ -294,6 +304,21 @@ def revisar(target, id_formulario, payload, decisao, usuario, motivo=None, *, es
         reviewed.pop(campo_protocolo.META, None)
         if metadata:
             reviewed[campo_protocolo.META] = metadata
+        # Histórico restrito à gestão, na mesma transação da revisão.
+        alteracoes = {}
+        for campo in ("values", "repeats", "linhas", "data_atualizacao", "agentes_ids", "acompanhamento"):
+            antes, depois = original.get(campo), reviewed.get(campo)
+            if antes == depois:
+                continue
+            if isinstance(antes, dict) and isinstance(depois, dict):
+                alteracoes[campo] = {k: [antes.get(k), depois.get(k)] for k in antes.keys() | depois.keys()
+                                      if antes.get(k) != depois.get(k)}
+            else:
+                alteracoes[campo] = [antes, depois]
+        if alteracoes:
+            conn.execute("""INSERT INTO formularios_edicoes
+                (id_formulario, usuario_id, alterado_em, alteracoes_json) VALUES (?, ?, ?, ?)""",
+                (id_formulario, usuario["id_usuario"], _now(), json.dumps(alteracoes, ensure_ascii=False)))
         cur = conn.execute(
             """UPDATE formularios
                   SET payload_json=?, status=?, revisado_por_usuario_id=?,

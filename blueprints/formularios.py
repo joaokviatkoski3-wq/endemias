@@ -61,17 +61,19 @@ def page():
     aba="revisao" if is_admin and request.args.get("aba")=="revisao" else "campo"
     itens,filtros,total,pagina=[],{},0,1
     erro=None
+    lote=[]
     if aba=="revisao":
         try:
-            itens,filtros,total,pagina=formulario_revisao.listar(bh.db_target(),usuario,request.args)
+            itens,filtros,total,pagina=formulario_revisao.listar(bh.db_target(),usuario,request.args,lote=lote)
         except ValueError:
-            erro="Confira as datas usadas para filtrar a revisão."
+            lote.clear()
+            erro="Confira os filtros da revisão."
     return render_template(
         "formularios.html",
         formularios=rg+formularios_kobo.catalogo(usuario),
         piloto_offline=formulario_piloto.habilitado(usuario),
         is_admin=is_admin,aba=aba,itens=itens,filtros=filtros,total=total,pagina=pagina,
-        erro=erro,por_pagina=formulario_revisao.POR_PAGINA,
+        erro=erro,lote=lote,por_pagina=formulario_revisao.POR_PAGINA,
         situacoes=formulario_revisao.SITUACOES,tipos=formulario_revisao.tipos(usuario) if is_admin else {},
     )
 

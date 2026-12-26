@@ -70,12 +70,14 @@ def resumir(payload, tipo, definicoes, agentes):
     return result
 
 
-def listar(target, usuario, args):
+def listar(target, usuario, args, *, lote=None):
     catalogo=tipos(usuario)
     filtros={k:str(args.get(k,"")).strip()[:150] for k in ("tipo","agente","autor","localidade","busca","inicio","fim")}
     filtros["status"]=args.get("status","pendentes")
     if filtros["status"] not in SITUACOES:
         filtros["status"]="pendentes"
+    if filtros["tipo"] and filtros["tipo"] not in catalogo:
+        raise ValueError("Tipo de formulário indisponível.")
     for k in ("inicio","fim"):
         if filtros[k]:
             filtros[k]=date.fromisoformat(filtros[k]).isoformat()
@@ -116,6 +118,10 @@ def listar(target, usuario, args):
                    for k,value in checks.items() if filtros[k]):
                 continue
             total+=1
+            if (lote is not None and row["tipo_formulario"].startswith("kobo_")
+                    and row["status"] in ("enviado", "em_revisao", "aprovado")
+                    and not (row["tipo_formulario"] == "kobo_PE_CADASTRO" and row["status"] == "aprovado")):
+                lote.append(dict(id=id_form, tipo=row["tipo_formulario"][5:], etag=versao(row)))
             if (pagina-1)*POR_PAGINA<total<=pagina*POR_PAGINA:
                 itens.append({**resumo, "tipo":row["tipo_formulario"],"id":id_form,"titulo":titulo,
                               "status":row["status"],"autor":row["agente_nome"],"data":dia,
