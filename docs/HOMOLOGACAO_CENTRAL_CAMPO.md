@@ -26,6 +26,43 @@ Os ensaios com navegador usam os scripts `testar_atualizacao_central_campo.py`,
 `testar_integridade_campo.py` e `testar_revisao_lote.py`, em `scripts/`. O ensaio
 do banco está em `scripts/testar_migracao_central_campo.py`.
 
+## Acesso ao piloto em celular e tablet
+
+O endereço é [piloto.vsatt.com.br](https://piloto.vsatt.com.br/login), versão
+2.67.0, com a faixa de ambiente de teste. As contas são `admin` (superadmin
+exclusivo do piloto) e `campo-piloto` (agente fictício). As senhas próprias
+ficam no arquivo local ignorado da instância. O piloto serve os 60.020
+mosaicos reais da ortofoto AMEP 2023 a partir de uma cópia de 275 MiB. O RG
+contém apenas dados fictícios, com `Localidade Ficticia`, quarteirão `0001` e
+`Rua Ficticia`. As duas ovitrampas da rota de teste também são fictícias. As duas contas abriram as páginas e baixaram o
+primeiro lote em HTTPS. O ensaio no Edge baixou os 235 lotes, exibiu o mapa
+sem conexão e reabriu um rascunho do RG na largura de tablet. A origem
+recusou o acesso à ortofoto sem login.
+
+1. No navegador de cada aparelho, entre como `campo-piloto`. Na Central de
+   Campo abra **Instalação e uso offline** e toque em **Preparar para uso offline**.
+   Espere a ortofoto terminar. Cada aparelho e cada conta mantém a própria
+   cópia. No Android, a instalação pode ser feita na Central ou pelo menu do
+   navegador. No iPhone, use Safari e **Adicionar à Tela de Início**.
+2. Ligue o modo avião e abra **Mapa de ovitrampas**. Confirme a ortofoto
+   offline, aproxime, afaste e mova o mapa. Teste a **Rota fictícia do piloto**.
+   Ao reconectar, use a preparação de novo e confira o reaproveitamento.
+3. Ainda sem rede, abra **RG** e escolha o quarteirão `0001` de
+   `Localidade Ficticia`. Preencha dois imóveis fictícios, confirme o
+   salvamento e feche/reabra a Central. No tablet, confira a tabela em ambas
+   as orientações. No celular, use a lista compacta. Envie uma ficha para
+   revisão e reconecte para conferir o recebimento.
+4. Abra a conta `admin` em outro perfil do navegador ou aparelho para
+   revisar a ficha de teste. Confira a correção e o aceite no piloto.
+
+A origem fica na estação Windows com escuta local em 5002 e entrada HTTPS
+em 5003 por meio do Tunnel existente. O comando de retomada é
+`python -B scripts/piloto_web.py --ortofoto <arquivo MBTiles AMEP 2023>`
+na cópia de trabalho da Central. A instância guarda o banco de teste em
+`.venv/piloto-campo` e preserva contas e registros nas reinicializações do
+processo. O acesso fica indisponível quando a estação desliga, suspende
+ou reinicia até o processo ser retomado.
+
 ## Piloto com aparelhos reais
 
 1. **Superadmin e conta de campo de teste.** Homologar em ambiente de teste,
@@ -52,4 +89,4 @@ ortofoto válida, interromper a ampliação e tratar o caso antes de retomar. Se
 houver falha de aparelho ou conexão, registrar a mensagem, o estado da fila
 e o resultado após reconectar, sem limpar os dados locais.
 
-A execução nos aparelhos físicos e a liberação operacional seguem pendentes.
+A conferência nos aparelhos físicos e a liberação operacional seguem pendentes.

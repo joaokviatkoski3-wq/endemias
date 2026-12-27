@@ -8,7 +8,9 @@ regras de trabalho e isolamento de testes.
 A candidata **2.67.0** está na branch `codex/campo-integridade`. A etapa 9
 confirmou em ambiente isolado a atualização da interface 2.66.1 com
 reaproveitamento da ortofoto, a migração do esquema 0067 a 0070 e a revisão em
-lote. A versão ativa segue 2.66.1. Consulte o
+lote. O piloto de 2.67.0 está disponível em `piloto.vsatt.com.br` com
+contas de teste, ortofoto AMEP 2023 e RG fictício. A versão de produção
+segue 2.66.1. Consulte o
 [registro e o roteiro do piloto](HOMOLOGACAO_CENTRAL_CAMPO.md).
 
 ## SisPNCD em produção
