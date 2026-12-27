@@ -1,9 +1,9 @@
 # Homologação da Central de Campo 2.67.0
 
 A etapa 9 reúne as mudanças de integridade dos registros, revisão
-administrativa, ficha do RG, mapas, Agenda e uso offline. A candidata 2.67.0
-está na branch `codex/campo-integridade`. A versão de produção de referência é a
-2.66.1, release `68fc3638`.
+administrativa, ficha do RG, mapas, Agenda e uso offline. A versão 2.67.0
+foi ativada em produção em 27/12/2026, release `2e4aa581`. A versão de
+referência usada no ensaio de atualização foi a 2.66.1, release `68fc3638`.
 
 ## Ensaios técnicos concluídos
 
@@ -89,4 +89,4 @@ ortofoto válida, interromper a ampliação e tratar o caso antes de retomar. Se
 houver falha de aparelho ou conexão, registrar a mensagem, o estado da fila
 e o resultado após reconectar, sem limpar os dados locais.
 
-A conferência nos aparelhos físicos e a liberação operacional seguem pendentes.
+O teste em aparelhos físicos permanece pendente. O piloto isolado continua disponível para esse ensaio.

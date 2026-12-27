@@ -1,17 +1,26 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 22/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 27/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
-## Homologação da Central de Campo
+## Central de Campo em produção
 
-A candidata **2.67.0** está na branch `codex/campo-integridade`. A etapa 9
-confirmou em ambiente isolado a atualização da interface 2.66.1 com
-reaproveitamento da ortofoto, a migração do esquema 0067 a 0070 e a revisão em
-lote. O piloto de 2.67.0 está disponível em `piloto.vsatt.com.br` com
-contas de teste, ortofoto AMEP 2023 e RG fictício. A versão de produção
-segue 2.66.1. Consulte o
-[registro e o roteiro do piloto](HOMOLOGACAO_CENTRAL_CAMPO.md).
+A versão **2.67.0**, release `2e4aa581`, foi ativada em 27/12/2026.
+A Central ganhou revisão administrativa em lote com correção antes do aceite,
+ficha do RG em lista compacta no celular e em tabela no tablet, atualização
+offline por componente e acompanhamento do trabalho de campo.
+
+A ativação conferiu os backups, aplicou as migrações 0068 a 0070,
+preservou as 132 tabelas anteriores, criou duas tabelas operacionais e
+restabeleceu a automação Kobo. Havia zero fichas devolvidas a arquivar.
+As entradas locais e públicas foram conferidas, e o catálogo oficial manteve
+os 60.020 mosaicos da ortofoto AMEP 2023.
+
+O piloto separado continua disponível em `piloto.vsatt.com.br`. O navegador
+de teste baixou a ortofoto e reabriu um rascunho de RG sem conexão. A
+conferência nos aparelhos físicos segue pendente. Consulte o
+[registro e o roteiro do piloto](HOMOLOGACAO_CENTRAL_CAMPO.md) e o relatório
+`C:/ProgramData/EndemiasWeb/ativacao-central-campo2670-resultado.json`.
 
 ## SisPNCD em produção
 
