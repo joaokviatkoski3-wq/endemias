@@ -3,6 +3,14 @@
 Atualizado em 22/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Homologação da Central de Campo
+
+A candidata **2.67.0** está na branch `codex/campo-integridade`. A etapa 9
+confirmou em ambiente isolado a atualização da interface 2.66.1 com
+reaproveitamento da ortofoto, a migração do esquema 0067 a 0070 e a revisão em
+lote. A versão ativa segue 2.66.1. Consulte o
+[registro e o roteiro do piloto](HOMOLOGACAO_CENTRAL_CAMPO.md).
+
 ## SisPNCD em produção
 
 A versão **2.66.1**, release `68fc3638`, foi ativada em 22/12/2026.

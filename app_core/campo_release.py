@@ -6,6 +6,12 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.67.0": [
+        "A Central reúne as pendências, os rascunhos e a produção de campo.",
+        "A ficha do RG tem tabela completa no tablet e lista compacta no celular.",
+        "A administração pode corrigir os envios e aceitar os registros elegíveis em lote.",
+        "As cópias offline são atualizadas por componente. A ortofoto pode retomar do último lote recebido.",
+    ],
     "2.64.2": ["A Central preserva a ortofoto já baixada ao atualizar o aplicativo."],
     "2.64.1": ["A Agenda mostra as cores e a legenda do calendário de ovitrampas."],
     "2.64.0": ["A Agenda da Central mostra o calendário de ovitrampas e os feriados cadastrados."],

@@ -1,0 +1,55 @@
+# Homologação da Central de Campo 2.67.0
+
+A etapa 9 reúne as mudanças de integridade dos registros, revisão
+administrativa, ficha do RG, mapas, Agenda e uso offline. A candidata 2.67.0
+está na branch `codex/campo-integridade`. A versão de produção de referência é a
+2.66.1, release `68fc3638`.
+
+## Ensaios técnicos concluídos
+
+| Fluxo | Resultado |
+| --- | --- |
+| Atualização do aplicativo | No Edge, em perfil com largura de celular, a interface da 2.66.1 guardou uma ortofoto e um rascunho BRI. Após atualizar a interface para 2.67.0 no mesmo navegador, o rascunho abriu em modo avião simulado e manteve os dados. A ortofoto foi reaproveitada sem nova requisição do lote. A base vetorial antiga foi baixada uma vez para receber a assinatura que identifica cópias reutilizáveis. O ensaio usou mosaicos sintéticos e a API da candidata. |
+| Migrações PostgreSQL | Em uma transação descartável de `endemias_teste`, o esquema passou de 132 para 134 tabelas. As migrações 0068, 0069 e 0070 preservaram os quatro formulários fictícios. A ficha devolvida passou para Em revisão e o motivo anterior permaneceu no histórico. |
+| Revisão administrativa | Seleção em várias páginas, edição e aceite de 32 visitas BRI fictícias. As 32 foram conferidas no destino oficial de teste. |
+| RG, Agenda e mapas | Layout compacto no celular, tabela do RG em duas orientações de tablet, recuperação de rascunho, consulta offline de ruas, Agenda com feriado, mapa com ortofoto e rota de ovitrampas com GPS simulado. |
+| Envio de campo | A fila permaneceu no dispositivo sem rede. O retorno da conexão gerou recebimento e atualizou o acompanhamento da produção. |
+| Formulários cadastrados | As 11 definições usadas pelo catálogo interno compilaram em leitura. O ensaio de preenchimento, revisão e sincronização usou dados fictícios. |
+
+A suíte Python ampliada registrou 210 aprovações em 212 testes. O ensaio de
+instalação das definições passou ao ser repetido com a dependência Windows
+disponível. O teste de acesso a uma camada do GeoVSATT por usuário indicado
+retornou HTTP 403 também com o código da 2.66.1 e a mesma massa sintética.
+Os ensaios de acesso offline, troca de conta e GeoVSATT offline em Node passaram.
+
+Os ensaios com navegador usam os scripts `testar_atualizacao_central_campo.py`,
+`testar_integridade_campo.py` e `testar_revisao_lote.py`, em `scripts/`. O ensaio
+do banco está em `scripts/testar_migracao_central_campo.py`.
+
+## Piloto com aparelhos reais
+
+1. **Superadmin e conta de campo de teste.** Homologar em ambiente de teste,
+   com cadastro e visitas fictícios. Usar Android, tablet e iPhone se houver
+   aparelhos desse tipo na equipe. Conferir a ficha do RG no tablet em pé e
+   deitado e a lista compacta no celular. Testar com os agentes os rótulos,
+   a ordem dos campos, o teclado, as mensagens e a retomada dos rascunhos.
+2. **Grupo de 3 a 5 agentes.** Acompanhar uma jornada completa depois de
+   liberar o piloto. Conferir as tarefas do dia, o diário, os avisos e a
+   localização. Usar um pacote de mapa de tamanho real, interromper e retomar
+   o download, fechar e reabrir a Central sem rede e trocar de versão com a
+   ortofoto pronta. Conferir espaço usado e quais componentes voltam a baixar.
+3. **Uma equipe.** Repetir o ciclo com a rede da rotina e verificar as
+   notificações com o aplicativo fechado. Comparar os rascunhos, a fila, os
+   comprovantes, os ajustes administrativos e os registros nos módulos de
+   destino. Conferir o fluxo misto com Kobo para identificar duplicidades.
+4. **Todas as equipes.** Ampliar após conferir que a etapa anterior concluiu
+   os envios e preservou os registros e os mapas. Registrar por aparelho a
+   versão, o roteiro executado, o resultado e as pendências.
+
+Durante o piloto, conferir um envio da captura até o destino oficial em cada
+atividade habilitada. Se houver perda de dados, duplicidade ou descarte de
+ortofoto válida, interromper a ampliação e tratar o caso antes de retomar. Se
+houver falha de aparelho ou conexão, registrar a mensagem, o estado da fila
+e o resultado após reconectar, sem limpar os dados locais.
+
+A execução nos aparelhos físicos e a liberação operacional seguem pendentes.
