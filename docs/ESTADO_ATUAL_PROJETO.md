@@ -9,7 +9,9 @@ As etapas 10 e 11 estão preparadas na candidata **2.68.0** em
 `codex/campo-integridade`, na cópia de trabalho `campo-aparelhos/endemias`.
 A etapa 10 inclui acompanhamento e notificações por aparelho e exige a migração 0071.
 A etapa 11 otimiza a atualização do RG e a revisão, sem nova migração.
-Os ensaios são locais. Permanecem a preparação da equipe e os testes físicos.
+Na etapa 12 foram preparados o [guia rápido](campo/primeiro-acesso.pdf),
+o [manual ilustrado](campo/manual-agente.pdf) e a [ficha de controle](campo/controle-equipe.pdf).
+Permanecem pendentes a entrega individual e a conferência em aparelhos reais.
 A cópia `campo-integridade/endemias` atende ao piloto isolado na versão
 2.67.0. Consulte [ensaios e plano de encerramento](HOMOLOGACAO_CENTRAL_CAMPO.md).
 

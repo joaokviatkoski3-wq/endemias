@@ -190,11 +190,39 @@ de campo. A conferência após a gravação confirmou os 15 vínculos e os 12
 eventos de criação. Um agente com acesso exclusivo ao laboratório recebeu
 uma conta de campo separada. A coordenação tem cargo próprio.
 
-Entregar os acessos individualmente e orientar
-a troca da senha inicial em /minha-senha. Preparar o tutorial de primeiro
-acesso e o manual ilustrado. Conferir a preparação offline de cada aparelho
-e a produção ao encerrar a jornada. A troca no primeiro acesso é manual na
-versão 2.67.0.
+Material de treinamento preparado em 27/12/2026.
+
+- [Primeiro acesso](campo/primeiro-acesso.pdf) — folha A4 com QR Code do
+  [login oficial](https://endemias.vsatt.com.br/login), troca manual de senha,
+  preparação e conferência do dia.
+- [Manual ilustrado](campo/manual-agente.pdf) — nove páginas com telas da
+  candidata 2.68.0 em ambiente isolado. Os exemplos usam contas fictícias
+  e mapa simulado. A conferência do aparelho já existe em 2.67.0. A identificação
+  por código depende da etapa 10.
+- [Controle da equipe](campo/controle-equipe.pdf) — ficha A4 horizontal
+  preenchível com 15 linhas. Guardar cada cópia diária preenchida em local
+  restrito, fora do repositório. Não registrar senhas.
+
+A troca manual em /minha-senha e um novo login passaram com conta fictícia
+no Edge. O QR Code foi decodificado e o endereço oficial respondeu HTTP 200.
+A ficha em branco foi conferida com preenchimento e releitura de 138 campos.
+
+**Roteiro presencial pendente**
+
+1. Entregar cada acesso em particular. Quem já tem conta usa a própria.
+   Acompanhar o primeiro acesso e confirmar a troca das senhas provisórias
+   sem pedir que os agentes revelem a nova senha.
+2. Preparar cada navegador ou aplicativo no Wi-Fi. Anotar o aparelho e,
+   quando disponível, o código. Sem rede, reabrir a Central, consultar RG,
+   conferir a imagem da ortofoto na área e abrir o diário. Treinar envios
+   fictícios apenas no piloto com a conta de teste. Reativar a conexão.
+3. No retorno, comparar a fila de cada aparelho e os recebimentos do dia
+   com o acompanhamento administrativo. Evitar somar recebimentos da mesma
+   conta repetidos em mais de um navegador. Conferir rascunhos, falhas,
+   envios em revisão e diferenças com a produção registrada. Anotar a ação
+   e atribuir um responsável para cada pendência antes de encerrar.
+4. Registrar a data e a cobertura real da equipe. A entrega individual,
+   a troca efetiva de senhas e os testes físicos não foram confirmados.
 
 ### Etapa 13 — Homologação definitiva
 
