@@ -25,24 +25,39 @@
       <button type="submit" class="btn btn-primary">Consultar</button>
     </form>
     {% if erro_data %}<p role="alert">{{ erro_data }}</p>{% endif %}
-    <p>Os recebimentos são do período consultado. As pendências correspondem à última situação enviada por um aparelho da conta, no horário indicado.</p>
+    <p>A data filtra os recebimentos. Os totais locais somam o último informe de cada aparelho identificado. Informes antigos sem código aparecem à parte quando já há aparelhos identificados.</p>
+    {% macro horario(valor) -%}
+      {% if valor %}<time datetime="{{ valor }}">{{ valor[8:10] }}/{{ valor[5:7] }}/{{ valor[:4] }} · {{ valor[11:16] }}</time>{% else %}Sem registro{% endif %}
+    {%- endmacro %}
     <div class="table-scroll"><table>
-      <thead><tr><th scope="col">Agente ou conta</th><th scope="col">Recebidos no dia</th><th scope="col">Aguardando conclusão</th><th scope="col">Registrados</th><th scope="col">Última conferência informada</th><th scope="col">Versão</th><th scope="col">Envios e rascunhos informados</th></tr></thead>
+      <thead><tr><th scope="col">Agente ou conta</th><th scope="col">Recebidos no dia</th><th scope="col">Aguardando conclusão</th><th scope="col">Registrados</th><th scope="col">Aparelhos e pendências</th></tr></thead>
       <tbody>
         {% for linha in acompanhamento %}
-        {% set c=linha.comunicado %}
         <tr>
-          <th scope="row">{{ linha.nome }} <small class="sub">{{ linha.conta }}</small></th>
+          <th scope="row">{{ linha.nome }} <small class="sub">{{ linha.contas|join(", ") }}</small></th>
           <td>{{ linha.recebidos|default(0) }}</td><td>{{ linha.revisao|default(0) }}</td><td>{{ linha.registrados|default(0) }}</td>
-          {% if c %}
-          <td><time datetime="{{ c.comunicado_em }}">{{ c.comunicado_em[8:10] }}/{{ c.comunicado_em[5:7] }}/{{ c.comunicado_em[:4] }} · {{ c.comunicado_em[11:16] }}</time></td>
-          <td>{{ c.versao }}</td><td>{{ c.pendentes }} para enviar · {{ c.rascunhos }} rascunho(s)</td>
-          {% else %}
-          <td>Aguardando primeira conferência</td><td>—</td><td>—</td>
-          {% endif %}
+          <td>
+            {% if linha.aparelhos %}
+            <details class="campo-informes" {% if linha.alertas %}open{% endif %}>
+              <summary>{{ linha.pendentes }} para enviar · {{ linha.rascunhos }} rascunho(s)</summary>
+              {% for c in linha.aparelhos %}
+              <div>
+                <strong>{{ c.aparelho[:8]|upper if c.aparelho else 'Informe anterior sem código' }}</strong> · v{{ c.versao }}
+                {% if linha.contas|length > 1 %}· {{ c.conta }}{% endif %}
+                {% if c.separado %}<br>Fora do total · possível duplicidade{% endif %}
+                <br>{{ c.pendentes }} para enviar · {{ c.rascunhos }} rascunho(s)
+                <br>Comunicação · {{ horario(c.comunicado_em) }}
+                <br>Última sincronização com fila vazia · {{ horario(c.sincronizado_em) }}
+                <br>Último envio confirmado · {{ horario(c.ultimo_envio) }}
+                {% for aviso in c.alertas %}<strong class="campo-alerta">{{ aviso }}</strong>{% endfor %}
+              </div>
+              {% endfor %}
+            </details>
+            {% else %}Aguardando primeira conferência{% endif %}
+          </td>
         </tr>
         {% else %}
-        <tr><td colspan="7">Nenhum recebimento ou conferência neste setor.</td></tr>
+        <tr><td colspan="5">Nenhum recebimento ou conferência neste setor.</td></tr>
         {% endfor %}
       </tbody>
     </table></div>

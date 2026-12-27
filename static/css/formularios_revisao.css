@@ -88,3 +88,7 @@ body.revisao-embutida .page:focus-visible{outline:2px solid var(--brand);outline
 .campo-gestao table {min-width:820px}
 .campo-gestao th,.campo-gestao td {padding:10px;text-align:left}
 .campo-gestao th small {display:block}
+
+.campo-informes summary {cursor:pointer;padding:10px 0;font-weight:600}
+.campo-informes > div {border-top:1px solid var(--border);padding:10px 0;line-height:1.6}
+.campo-informes .campo-alerta {display:block;color:#953608;background:#fff3df;padding:3px 8px;margin-top:4px;border-radius:5px}

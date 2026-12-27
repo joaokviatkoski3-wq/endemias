@@ -100,6 +100,14 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         home = page.url
         expect(page.locator("#campo-conexao")).to_have_text("Conectado ao sistema")
         expect(page.locator("#campo-hoje-visitas")).to_have_text("0")
+        page.locator("#campo-dispositivo > summary").click()
+        page.click("#campo-conferir-aparelho")
+        expect(page.locator("#campo-aparelho-lista")).to_contain_text("Código do aparelho")
+        page.locator("#campo-dialogo-aparelho").get_by_role("button",name="Fechar").click()
+        page.locator("#campo-dispositivo > summary").click()
+        with closing(db.connect(str(dbpath))) as conn:
+            codigo = conn.execute("SELECT aparelho FROM campo_acompanhamento WHERE id_usuario=4").fetchone()[0]
+        assert len(codigo) == 32
         page.locator("#diarios > summary").click()
         page.click('[data-fixar="TBO"]')
         expect(page.locator("#campo-favorito")).to_have_text("Bloqueio de Ovitrampa")
@@ -166,6 +174,7 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         page.click("#campo-conferir-aparelho")
         expect(page.locator("#campo-aparelho-status")).to_have_text("Preparação offline conferida.")
         expect(page.locator("#campo-aparelho-lista")).to_contain_text("2 mosaicos conferidos")
+        expect(page.locator("#campo-aparelho-lista")).to_contain_text(codigo[:8].upper())
         context.grant_permissions(["geolocation"])
         context.set_geolocation({"latitude": -25.32, "longitude": -49.3098, "accuracy": 12})
         page.click("#campo-testar-gps")

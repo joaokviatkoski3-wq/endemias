@@ -6,6 +6,10 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.68.0": [
+        "Confira o código do aparelho na Central para identificar envios pendentes com a gestão.",
+        "Ative os avisos de coleta em cada aparelho compatível.",
+    ],
     "2.67.0": [
         "A Central reúne as pendências, os rascunhos e a produção de campo.",
         "A ficha do RG tem tabela completa no tablet e lista compacta no celular.",

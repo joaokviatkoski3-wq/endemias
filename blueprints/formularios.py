@@ -206,6 +206,8 @@ def campo_push_api():
             campo_push.inscrever(target, usuario, sid, endpoint)
         elif acao == "desativar":
             campo_push.cancelar(target, ident, endpoint)
+        elif acao == "remover_outro":
+            campo_push.cancelar_outro(target, ident, body.get("codigo"))
         elif acao == "testar":
             espera = campo_push.testar(target, ident, endpoint)
             return jsonify({"ok": True, "segundos_para_fechar": espera})

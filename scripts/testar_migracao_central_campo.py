@@ -1,4 +1,4 @@
-"""Reproduz a atualização do esquema 0067 para 0070 em transação descartável."""
+"""Reproduz a atualização do esquema 0067 para 0071 em transação descartável."""
 import json
 import sys
 from pathlib import Path
@@ -73,6 +73,22 @@ def conferir():
             assert tabelas_depois == tabelas_antes + 2
             cursor.execute("SELECT indexname FROM pg_indexes WHERE schemaname=current_schema()")
             assert "idx_formularios_recebimentos" in {row[0] for row in cursor.fetchall()}
+            cursor.execute("""INSERT INTO campo_acompanhamento
+                (id_usuario,setor,comunicado_em,versao,pendentes,rascunhos)
+                VALUES (%s,'endemias','2026-12-27T10:00:00-03:00','2.67.0',3,1)""", (uid,))
+            cursor.execute("""INSERT INTO campo_push_aparelhos
+                (id_usuario,sessao_hash,senha_vinculo,endpoint,inscrito_em)
+                VALUES (%s,'teste','teste','primeiro','2026-12-27')""", (uid,))
+            anterior = fingerprints(conn, schema=nome_esquema)
+            aparelhos = next(m for m in migrations if m.version == "0071")
+            cursor.execute(aparelhos.sql)
+            assert fingerprints(conn, anterior, schema=nome_esquema) == anterior
+            cursor.execute("""INSERT INTO campo_push_aparelhos
+                (id_usuario,sessao_hash,senha_vinculo,endpoint,inscrito_em,destino)
+                VALUES (%s,'teste','teste','segundo','2026-12-27','segundo')""", (uid,))
+            cursor.execute("SELECT count(*) FROM campo_push_aparelhos")
+            assert cursor.fetchone()[0] == 2
+            novas.append(aparelhos)
             return {"migracoes": [m.version for m in novas], "formularios_preservados": len(antes),
                     "tabelas_antes": tabelas_antes, "tabelas_depois": tabelas_depois}
     finally:

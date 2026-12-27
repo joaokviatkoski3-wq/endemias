@@ -23,10 +23,10 @@
     aceito:'O serviço de notificações aceitou o teste. Confira os avisos no Android.',
     expirado:'O serviço de notificações não confirmou o teste a tempo. Tente novamente.'
   };
-  async function api(acao=null) {
+  async function api(acao=null,codigo=null) {
     const response=await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(10000),
       ...(acao?{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':config.csrf},
-        body:JSON.stringify({usuario,acao,endpoint:subscription?.endpoint})}:{})});
+        body:JSON.stringify({usuario,acao,codigo,endpoint:subscription?.endpoint})}:{})});
     const data=await response.json().catch(()=>({}));
     if(!response.ok || (!acao && data.usuario!==usuario)){
       throw Error(data.erro||'Entre com a sua conta para configurar os avisos.');
@@ -43,8 +43,42 @@
     ativar.hidden=!permiteAtivar;
     testar.hidden=desativar.hidden=!ativo;
   }
+  const lista=document.createElement('details');
+  lista.hidden=true;
+  box.append(lista);
+  function mostrarInscricoes(local){
+    lista.replaceChildren();
+    const codigos=Object.keys(config.aparelhos||{});
+    lista.hidden=!codigos.length;
+    const titulo=document.createElement('summary');
+    titulo.textContent='Aparelhos com avisos ('+codigos.length+')';
+    lista.append(titulo);
+    for(const codigo of codigos){
+      const linha=document.createElement('p');
+      const id=codigo.slice(0,8).toUpperCase();
+      linha.textContent=(codigo===local?'Este navegador':'Outro navegador')+' · inscrição '+id;
+      const aceite=config.aceites?.[codigo];
+      if(aceite)linha.append(' · Último aceite pelo serviço em '+new Date(aceite).toLocaleString('pt-BR'));
+      if(codigo!==local){
+        const botao=document.createElement('button');
+        botao.type='button';
+        botao.className='btn btn-ghost';
+        botao.textContent='Desativar inscrição '+id;
+        botao.onclick=()=>executar(botao,'Desativando…',async()=>{
+          if(!confirm('Desativar os avisos da inscrição '+id+'?'))return;
+          await api('remover_outro',codigo);
+          delete config.aparelhos[codigo];
+          mostrarInscricoes(local);
+          status.textContent='Inscrição '+id+' desativada.';
+        });
+        linha.append(document.createElement('br'),botao);
+      }
+      lista.append(linha);
+    }
+  }
   async function carregar(){
     if(busy)return;
+    lista.hidden=true;
     if(!navigator.onLine){
       box.hidden=false;
       dizer('Conecte-se para conferir ou alterar as notificações deste aparelho.');
@@ -58,6 +92,7 @@
     }
     box.hidden=false;
     if(!compativel){
+      mostrarInscricoes(null);
       dizer('Os avisos com o app fechado estão disponíveis no Chrome para Android.');
 
       return;
@@ -69,8 +104,11 @@
       return;
     }
     subscription=await registration.pushManager.getSubscription();
-    if(subscription&&config.aparelho===await hash(subscription.endpoint)&&Notification.permission==='granted'){
-      dizer(estadosTeste[config.teste_estado]||ativos(),true);
+    const chaveLocal=subscription&&await hash(subscription.endpoint);
+    mostrarInscricoes(chaveLocal);
+    const estado=config.aparelhos?.[chaveLocal]??(config.aparelho===chaveLocal?config.teste_estado:null);
+    if(subscription&&estado&&Notification.permission==='granted'){
+      dizer(estadosTeste[estado]||ativos(),true);
     }else if(Notification.permission==='denied'){
       dizer('Para ativar, permita as notificações do VSATT nas configurações do Chrome.');
     }else if(subscription){
@@ -78,7 +116,7 @@
     }else{
       dizer(config.modo==='teste'
         ? 'Use este aparelho para testar a entrega com o app fechado.'
-        : 'Receba avisos de coleta mesmo com o aplicativo fechado. O piloto usa um aparelho por conta.',false,true);
+        : 'Receba avisos de coleta mesmo com o aplicativo fechado. Ative os avisos em cada aparelho que usar.',false,true);
     }
   }
   function worker(type){
@@ -138,11 +176,15 @@
       subscription=null;
       throw e;
     }
+    config=await api();
+    mostrarInscricoes(await hash(subscription.endpoint));
     dizer(ativos(),true);
   });
   desativar.onclick=()=>executar(desativar,'Desativando avisos…',async()=>{
     config=await api();
     await api('desativar');
+    delete config.aparelhos[await hash(subscription.endpoint)];
+    mostrarInscricoes(null);
     await worker('PUSH_DESATIVAR');
     subscription=null;
     dizer('Avisos desativados neste aparelho.',false,true);

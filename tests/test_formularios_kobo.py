@@ -548,6 +548,23 @@ class ApiFormularioTests(unittest.TestCase):
         self.f.sql("UPDATE formularios SET enviado_em='2026-01-01T10:00:00' WHERE id_formulario=?", (ident,))
         self.assertEqual(agente.get(endpoint).json["recebidos"], 0)
 
+    def test_fila_celular_preservada_quando_tablet_comunica_zero(self):
+        endpoint = "/api/formularios/campo/acompanhamento"
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        cliente = self.f.client("endemias", 5)
+        celular = dict(usuario=5, aparelho="a"*32, versao="2.67.0", pendentes=3, rascunhos=2,
+                       falhas=1, pendente_desde=1700000000000)
+        tablet = dict(usuario=5, aparelho="b"*32, versao="2.67.0", pendentes=0, rascunhos=1)
+        for dados in (celular, tablet, tablet):
+            self.assertEqual(cliente.post(endpoint, json=dados).status_code, 200)
+        gestor = self.f.client("endemias", 1)
+        pagina = gestor.get("/formularios?aba=acompanhamento").text
+        for texto in ("3 para enviar · 3 rascunho(s)", "AAAAAAAA", "BBBBBBBB",
+                      "Fila há 24 h", "Envios com falha · 1", "Atualização disponível"):
+            self.assertIn(texto, pagina)
+        self.assertEqual(cliente.post(endpoint, json={**tablet, "falhas":1}).status_code, 400)
+        self.assertEqual(cliente.post(endpoint, json={**tablet, "aparelho":"inválido"}).status_code, 400)
+
     def test_preparacao_reutiliza_componentes_e_envia_so_quarteirao_alterado(self):
         url = "/api/formularios/kobo/pacote-offline"
         inicial = self.client.get(url, query_string={"partes": "1"}).json

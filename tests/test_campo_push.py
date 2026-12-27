@@ -40,7 +40,13 @@ class CampoPushTests(unittest.TestCase):
         conn = db.connect(self.path)
         try:
             ddl = Path("migrations/postgresql/0042_campo_push.sql").read_text()
-            conn.executescript(ddl.replace("id_agente bigint NOT NULL", "id_agente bigint", 1))
+            ddl = ddl.replace("id_agente bigint NOT NULL", "id_agente bigint", 1)
+            ddl = ddl.replace("id_usuario bigint PRIMARY KEY", "id_usuario bigint NOT NULL")
+            ddl = ddl.replace("teste_em bigint NOT NULL DEFAULT 0", """teste_em bigint NOT NULL DEFAULT 0,
+                destino text NOT NULL DEFAULT '', ultimo_aceite text, PRIMARY KEY (id_usuario,endpoint)""")
+            ddl = ddl.replace("PRIMARY KEY (id_usuario, id_agente, id_resultado)",
+                              "destino text NOT NULL DEFAULT '', PRIMARY KEY (id_usuario,id_agente,id_resultado,destino)")
+            conn.executescript(ddl)
             conn.executescript(Path("migrations/postgresql/0044_campo_push_teste_estado.sql").read_text())
         finally:
             conn.close()
@@ -165,6 +171,12 @@ class CampoPushTests(unittest.TestCase):
         self.assertIsNone(campo_push.status(self.path, 1)["aparelho"])
 
     def test_resultados_proprios_agrupados_retentativa_sem_repetir_envio_aceito(self):
+        self._conferir_entregas(False)
+
+    def test_reenvia_apenas_para_aparelho_que_falhou(self):
+        self._conferir_entregas(True)
+
+    def _conferir_entregas(self, dois_aparelhos):
         now = datetime.now()
         data = now.date().isoformat()
         campo_push.inscrever(self.path,self.user,"sessao-ficticia",ENDPOINT)
@@ -175,6 +187,15 @@ class CampoPushTests(unittest.TestCase):
             self.f.sql("INSERT INTO coletas(id_coleta,id_visita,num_tubo) VALUES (?,?,?)",(str(num),str(num),str(num)))
             self.f.sql("""INSERT INTO resultados_laboratorio(id_coleta,num_tubo,data_coleta,data_leitura,atualizado_em)
                           VALUES (?,?,?,?,?)""",(str(num),str(num),data,data,(now+timedelta(seconds=offset)).isoformat()))
+        if dois_aparelhos:
+            campo_push.inscrever(self.path,self.user,"tablet",ENDPOINT_ATUAL)
+            with patch.object(campo_push, "enviar", side_effect=[503,201,201]) as send:
+                for _ in range(3):
+                    campo_push.verificar_resultados(self.path,self.key,self.subject,now+timedelta(seconds=30))
+                self.assertEqual([call.args[0] for call in send.call_args_list], [ENDPOINT,ENDPOINT_ATUAL,ENDPOINT])
+                self.assertEqual(db.scalar(self.path,"SELECT COUNT(*) FROM campo_push_entregas"),4)
+                self.assertTrue(all(campo_push.status(self.path, 1)["aceites"].values()))
+            return
         with patch.object(campo_push, "enviar",side_effect=[503,201,410]) as send:
             for _ in range(3):
                 campo_push.verificar_resultados(self.path,self.key,self.subject,now+timedelta(seconds=30))
@@ -184,6 +205,27 @@ class CampoPushTests(unittest.TestCase):
                        ((now+timedelta(seconds=32)).isoformat(),))
             campo_push.verificar_resultados(self.path,self.key,self.subject,now+timedelta(seconds=35))
             self.assertIsNone(campo_push.status(self.path, 1)["aparelho"])
+
+    def test_cancelar_outro_exige_mesma_conta_e_preserva_o_aparelho_local(self):
+        campo_push.inscrever(self.path, self.user, "celular", ENDPOINT)
+        campo_push.inscrever(self.path, self.user, "tablet", ENDPOINT_ATUAL)
+        codigo = sessoes.digest(ENDPOINT_ATUAL)
+        with self.assertRaises(ValueError):
+            campo_push.cancelar_outro(self.path, 3, codigo)
+        campo_push.cancelar_outro(self.path, 1, codigo)
+        self.assertEqual(campo_push.status(self.path, 1)["aparelhos"], {sessoes.digest(ENDPOINT): "nenhum"})
+
+    def test_dois_aparelhos_com_testes_e_revogacao_independentes(self):
+        campo_push.inscrever(self.path, self.user, "celular", ENDPOINT)
+        campo_push.inscrever(self.path, self.user, "tablet", ENDPOINT_ATUAL)
+        campo_push.testar(self.path, 1, ENDPOINT)
+        estados = campo_push.status(self.path, 1)["aparelhos"]
+        self.assertEqual(estados, {sessoes.digest(ENDPOINT): "agendado", sessoes.digest(ENDPOINT_ATUAL): "nenhum"})
+        with patch.object(campo_push, "enviar", return_value=410) as send:
+            campo_push.verificar_resultados(self.path, self.key, self.subject,
+                                           datetime.now()+timedelta(seconds=campo_push.TESTE_ESPERA+1))
+            send.assert_called_once_with(ENDPOINT, self.key, self.subject)
+        self.assertEqual(campo_push.status(self.path, 1)["aparelho"], sessoes.digest(ENDPOINT_ATUAL))
 
     def test_teste_sem_confirmação_expira(self):
         campo_push.inscrever(self.path, self.user, "sessao-ficticia", ENDPOINT_ATUAL)

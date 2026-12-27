@@ -1,4 +1,4 @@
-"""Piloto de Web Push sem corpo. O navegador exibe uma mensagem fixa."""
+"""Web Push sem corpo. O navegador exibe uma mensagem fixa."""
 
 import base64
 from contextlib import closing
@@ -69,7 +69,7 @@ def chave_publica(key):
 
 def validar_endpoint(valor):
     if not isinstance(valor, str) or not ENDPOINT.fullmatch(valor):
-        raise ValueError("Neste piloto, use o aplicativo instalado pelo Chrome no Android.")
+        raise ValueError("Use o aplicativo instalado pelo Chrome no Android.")
     return valor
 
 
@@ -103,17 +103,20 @@ def enviar(endpoint, key, assunto):
         response.release_conn()
 
 
-def _aparelho(conn, usuario, lock=False):
-    suffix = " FOR UPDATE" if lock and conn.backend == "postgresql" else ""
-    return conn.execute("SELECT * FROM campo_push_aparelhos WHERE id_usuario=?" + suffix,
-                        (usuario,)).fetchone()
+def _aparelho(conn, usuario, endpoint):
+    lock = " FOR UPDATE" if conn.backend == "postgresql" else ""
+    return conn.execute("SELECT * FROM campo_push_aparelhos WHERE id_usuario=? AND endpoint=?" + lock,
+                        (usuario, endpoint)).fetchone()
 
 
 def status(target, usuario):
     with closing(db.connect(target)) as conn:
-        row = _aparelho(conn, usuario)
-        return {"aparelho": sessoes.digest(row["endpoint"]) if row else None,
-                "teste_estado": row["teste_estado"] if row else "nenhum"}
+        rows = conn.execute("""SELECT endpoint,teste_estado,ultimo_aceite FROM campo_push_aparelhos
+                               WHERE id_usuario=? ORDER BY inscrito_em DESC""", (usuario,)).fetchall()
+        estados = {sessoes.digest(row["endpoint"]): row["teste_estado"] for row in rows}
+    aceites = {sessoes.digest(row["endpoint"]): row["ultimo_aceite"] for row in rows}
+    atual = next(iter(estados), None)
+    return {"aparelho": atual, "teste_estado": estados.get(atual, "nenhum"), "aparelhos": estados, "aceites": aceites}
 
 
 def inscrever(target, usuario, sid, endpoint):
@@ -123,20 +126,32 @@ def inscrever(target, usuario, sid, endpoint):
         raise ValueError("Notificações indisponíveis para esta conta.")
     agente = usuario["id_agente"] if acesso == "campo" else None
     with closing(db.connect(target)) as conn, conn:
+        conn.execute("DELETE FROM campo_push_aparelhos WHERE endpoint=? AND id_usuario<>?",
+                     (endpoint, usuario["id_usuario"]))
         conn.execute("""INSERT INTO campo_push_aparelhos
-            (id_usuario,id_agente,sessao_hash,senha_vinculo,endpoint,inscrito_em)
-            VALUES (?,?,?,?,?,?) ON CONFLICT (id_usuario) DO UPDATE SET
+            (id_usuario,id_agente,sessao_hash,senha_vinculo,endpoint,inscrito_em,destino)
+            VALUES (?,?,?,?,?,?,?) ON CONFLICT (id_usuario,endpoint) DO UPDATE SET
                 id_agente=excluded.id_agente, sessao_hash=excluded.sessao_hash, senha_vinculo=excluded.senha_vinculo,
                 endpoint=excluded.endpoint, teste_em=0, teste_estado='nenhum',
                 inscrito_em=excluded.inscrito_em""",
             (usuario["id_usuario"], agente, sessoes.digest(sid),
-             sessoes.digest(usuario["senha_hash"]), endpoint, datetime.now().isoformat(timespec="microseconds")))
+             sessoes.digest(usuario["senha_hash"]), endpoint, datetime.now().isoformat(timespec="microseconds"),
+             sessoes.digest(endpoint)))
 
 
 def cancelar(target, usuario, endpoint):
     with closing(db.connect(target)) as conn, conn:
         conn.execute("DELETE FROM campo_push_aparelhos WHERE id_usuario=? AND endpoint=?",
                      (usuario, validar_endpoint(endpoint)))
+
+
+def cancelar_outro(target, usuario, codigo):
+    with closing(db.connect(target)) as conn, conn:
+        rows = conn.execute("SELECT endpoint FROM campo_push_aparelhos WHERE id_usuario=?", (usuario,))
+        endpoint = next((row[0] for row in rows if sessoes.digest(row[0]) == codigo), None)
+        if not endpoint:
+            raise ValueError("Confira a lista de aparelhos desta conta.")
+        conn.execute("DELETE FROM campo_push_aparelhos WHERE id_usuario=? AND endpoint=?", (usuario, endpoint))
 
 
 def revogar_sessao(conn, sid_hash, usuario):
@@ -149,13 +164,13 @@ def testar(target, usuario, endpoint):
     endpoint = validar_endpoint(endpoint)
     now = int(time.time())
     with closing(visitas_integradas.connect(target)) as conn, conn:
-        row = _aparelho(conn, usuario, lock=True)
-        if not row or row["endpoint"] != endpoint:
+        row = _aparelho(conn, usuario, endpoint)
+        if not row:
             raise ValueError("Ative os avisos neste aparelho antes de testar.")
         if now - row["ultimo_teste"] < 60:
             raise ValueError("Aguarde um minuto antes de pedir outro teste.")
         conn.execute("""UPDATE campo_push_aparelhos SET ultimo_teste=?,teste_em=?,teste_estado='agendado'
-                        WHERE id_usuario=?""", (now, now+TESTE_ESPERA, usuario))
+                        WHERE id_usuario=? AND endpoint=?""", (now, now+TESTE_ESPERA, usuario, endpoint))
     return TESTE_ESPERA
 
 
@@ -167,11 +182,11 @@ def verificar_resultados(target, key, assunto, agora=None):
                 "SELECT pg_try_advisory_xact_lock(?)", (430992101,)).fetchone()[0]:
             return
         users = conn.execute("""SELECT u.id_usuario, u.id_agente, u.senha_hash, u.somente_laboratorio,
-                   u.nivel, u.usuario, u.setor, a.ativo AS agente_ativo
+                   u.nivel, u.usuario, u.setor, a.ativo AS agente_ativo, p.endpoint
             FROM usuarios u LEFT JOIN agentes a ON a.id_agente=u.id_agente
               JOIN campo_push_aparelhos p ON p.id_usuario=u.id_usuario
             WHERE u.ativo=1 AND u.setor='endemias'
-            ORDER BY u.id_usuario""").fetchall()
+            ORDER BY u.id_usuario, p.endpoint""").fetchall()
         for user in users:
             _verificar_aparelho(conn, dict(user), key, assunto, agora)
 
@@ -182,25 +197,26 @@ def _verificar_aparelho(conn, user, key, assunto, agora):
         return
     usuario = user["id_usuario"]
     agente = user["id_agente"] if acesso == "campo" else None
-    aparelho = _aparelho(conn, usuario, lock=True)
+    destino = (usuario, user["endpoint"])
+    aparelho = _aparelho(conn, *destino)
     if not aparelho:
         return
     if aparelho["id_agente"] != agente or aparelho["senha_vinculo"] != sessoes.digest(user["senha_hash"]):
-        conn.execute("DELETE FROM campo_push_aparelhos WHERE id_usuario=?", (usuario,))
+        conn.execute("DELETE FROM campo_push_aparelhos WHERE id_usuario=? AND endpoint=?", destino)
         return
     agora_seg = int(agora.timestamp())
     agendado = aparelho["teste_em"]
     if agendado and agora_seg < agendado:
         return
     if agendado and agora_seg > agendado+300:
-        conn.execute("UPDATE campo_push_aparelhos SET teste_em=0,teste_estado='expirado' WHERE id_usuario=?",
-                     (usuario,))
+        conn.execute("UPDATE campo_push_aparelhos SET teste_em=0,teste_estado='expirado' WHERE id_usuario=? AND endpoint=?",
+                     destino)
         agendado = 0
     pendentes = []
     if agente is not None and not agendado:
         # Evita disparo de um acervo acumulado durante o desligamento do servidor.
         desde = max(aparelho["inscrito_em"], (agora-timedelta(days=1)).isoformat(timespec="microseconds"))
-        pendentes = avisos_campo.pendentes_push(conn, usuario, agente, desde)
+        pendentes = avisos_campo.pendentes_push(conn, usuario, agente, desde, aparelho["destino"])
     if not pendentes and not agendado:
         return
     try:
@@ -209,15 +225,17 @@ def _verificar_aparelho(conn, user, key, assunto, agora):
         LOG.warning("Web Push aguardando nova tentativa (%s)", type(exc).__name__)
         return
     if code in {404, 410}:
-        conn.execute("DELETE FROM campo_push_aparelhos WHERE id_usuario=?", (usuario,))
+        conn.execute("DELETE FROM campo_push_aparelhos WHERE id_usuario=? AND endpoint=?", destino)
     elif 200 <= code < 300:
+        conn.execute("UPDATE campo_push_aparelhos SET ultimo_aceite=? WHERE id_usuario=? AND endpoint=?",
+                     (agora.isoformat(timespec="seconds"), *destino))
         if agendado:
-            conn.execute("UPDATE campo_push_aparelhos SET teste_em=0,teste_estado='aceito' WHERE id_usuario=?",
-                         (usuario,))
+            conn.execute("UPDATE campo_push_aparelhos SET teste_em=0,teste_estado='aceito' WHERE id_usuario=? AND endpoint=?",
+                         destino)
             return
-        conn.executemany("""INSERT INTO campo_push_entregas (id_usuario,id_agente,id_resultado,versao)
-            VALUES (?,?,?,?) ON CONFLICT (id_usuario,id_agente,id_resultado) DO UPDATE SET versao=excluded.versao""",
-            [(usuario, agente, ident, ver) for ident, ver in pendentes])
+        conn.executemany("""INSERT INTO campo_push_entregas (id_usuario,id_agente,id_resultado,versao,destino)
+            VALUES (?,?,?,?,?) ON CONFLICT (id_usuario,id_agente,id_resultado,destino) DO UPDATE SET versao=excluded.versao""",
+            [(usuario, agente, ident, ver, aparelho["destino"]) for ident, ver in pendentes])
     else:
         LOG.warning("Web Push aguardando nova tentativa (HTTP %d)", code)
 

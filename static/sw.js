@@ -175,7 +175,7 @@ async function cachePageAssets(cache,response) {
   }));
 }
 function unavailable(logout=false) {
-  return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Campo RG</title><body><h1>${logout?'Saída precisa de conexão':'Abra o RG com internet'}</h1><p>${logout?'A página offline foi bloqueada, mas o servidor ainda precisa confirmar sua saída.':'Entre na conta e abra o RG online para preparar ou renovar o acesso offline por 24 horas.'}</p><p>Os rascunhos continuam guardados neste navegador. Não limpe os dados do aplicativo.</p><a href="/formularios/rg-campo">Tentar novamente</a></body></html>`,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
+  return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Campo RG</title><body><h1>${logout?'Saída precisa de conexão':'Abra o RG com internet'}</h1><p>${logout?'A página offline foi bloqueada, mas o servidor ainda precisa confirmar sua saída.':'Entre na conta e abra o RG online para preparar ou renovar o acesso offline por 30 dias.'}</p><p>Os rascunhos continuam guardados neste navegador. Não limpe os dados do aplicativo.</p><a href="/formularios/rg-campo">Tentar novamente</a></body></html>`,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
 }
 async function fallback(cache,path) {
   const fieldPath=path===FORMS_HOME||path===FIELD_NOTICES?FIELD_HOME:path;

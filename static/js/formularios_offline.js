@@ -666,7 +666,9 @@
     if(!painelHoje)return;
     const pendentes=items.filter(row=>['fila','corrigir'].includes(row.status));
     const rascunhos=items.filter(row=>row.status==='rascunho');
+    const datas=pendentes.map(row=>row.atualizado).filter(Number.isFinite);
     dadosLocais={pendentes:pendentes.length,rascunhos:rascunhos.length,
+      pendente_desde:datas.length?Math.min(...datas):null,
       falhas:pendentes.filter(row=>row.erro||row.status==='corrigir').length};
     el('campo-hoje-fila').textContent=String(pendentes.length);
     el('campo-hoje-rascunhos').textContent=String(rascunhos.length);
@@ -879,16 +881,39 @@
   const endpointAcompanhamento='/api/formularios/campo/acompanhamento';
   const chaveRecebidos='campo-recebimentos:'+usuario;
 
+  // A transação também serializa a primeira identificação entre abas.
+  async function identificarAparelho(){
+    const chave='aparelho:'+usuario;
+    const db=await database();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('pacotes','readwrite');
+      const store=tx.objectStore('pacotes');
+      const busca=store.get(chave);
+      let codigo;
+      busca.onsuccess=()=>{
+        codigo=busca.result?.codigo;
+        if(!codigo){
+          codigo=crypto.randomUUID().replaceAll('-','');
+          store.put({usuario:chave,codigo});
+        }
+      };
+      tx.oncomplete=()=>resolve(codigo);
+      tx.onabort=()=>reject(tx.error);
+    });
+  }
   async function comunicar(){
     if(blocked||!navigator.onLine||!dadosLocais)return;
     const versao=document.documentElement.dataset.versao;
-    const {pendentes,rascunhos}=dadosLocais;
-    const assinatura=[versao,pendentes,rascunhos].join(':');
+    const informe={usuario,versao,...dadosLocais,
+      ultimo_envio:Number(lerPreferencia('campo-ultimo-envio:'+usuario))||null};
+    const assinatura=JSON.stringify(informe);
     if(ultimoComunicado?.assinatura===assinatura&&Date.now()-ultimoComunicado.quando<300000)return;
     const csrf=document.querySelector('[name="csrf-token"]')?.content;
     if(!csrf)return;
     try{
-      const dados=await json(endpointAcompanhamento,{usuario,versao,pendentes,rascunhos},csrf,5000);
+      informe.aparelho=await identificarAparelho();
+      if(blocked)return;
+      const dados=await json(endpointAcompanhamento,informe,csrf,5000);
       if(blocked||dados.usuario!==usuario)return;
       ultimoComunicado={assinatura,quando:Date.now()};
       guardarPreferencia(chaveRecebidos,{...dados,consultado:Date.now()});
@@ -980,6 +1005,7 @@
     const pronto=validade>Date.now()&&verificaPaginas&&atual.esquemas&&mapas&&agenda&&(!atual.rg_consulta||rgIntegro);
     info.textContent=pronto?'Preparação offline conferida.':'Confira os itens de preparação abaixo.';
     const linhas=[
+      ['Código do aparelho',(await identificarAparelho()).slice(0,8).toUpperCase()],
       ['Conta',sessao?.usuario_id===usuario?'Confirmada pelo sistema':navigator.onLine?'Sem confirmação do sistema':'Confira com internet'],
       ['Acesso offline',validade>Date.now()?'Válido até '+new Date(validade).toLocaleString('pt-BR'):
         atual?.validade<Date.now()?'Vencido':'Precisa de preparação'],
@@ -1034,6 +1060,9 @@
           +(errors.length?' '+errors[0]:'');
       }
       await refresh();
+      if(dadosLocais&&errors.length){
+        dadosLocais.falhas=Math.min(dadosLocais.pendentes,Math.max(dadosLocais.falhas,errors.length));
+      }
       await Promise.all([atualizarHoje(),comunicar()]);
       conferirProducao();
     },feedback);
