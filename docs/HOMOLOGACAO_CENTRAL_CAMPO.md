@@ -90,3 +90,43 @@ houver falha de aparelho ou conexão, registrar a mensagem, o estado da fila
 e o resultado após reconectar, sem limpar os dados locais.
 
 O teste em aparelhos físicos permanece pendente. O piloto isolado continua disponível para esse ensaio.
+
+## Plano aprovado para encerramento do piloto
+
+### Etapa 10 — Acompanhamento por aparelho
+
+Identificar cada aparelho e mostrar a última comunicação, os rascunhos,
+a última sincronização confirmada e os envios pendentes por agente e aparelho.
+Alertar sobre versões antigas, falhas e pendências prolongadas. Permitir avisos
+em mais de um dispositivo e revisar os textos de validade offline e de piloto.
+Conferir que três pendências no celular continuam visíveis quando o tablet
+comunica zero. Distinguir falta de comunicação de fila vazia.
+
+### Etapa 11 — Desempenho e escala
+
+Simular a equipe inteira baixando a ortofoto e atualizando os quarteirões.
+Medir tempo, falhas e volume transferido. Interromper a conexão e retomar.
+Testar aprovação de 100, 500 e 1.000 registros sintéticos, com filtros,
+repetição e falha parcial. Conferir os destinos e otimizar consultas do RG
+e da revisão com base nas medições.
+
+### Etapa 12 — Preparação da equipe
+
+Cadastro conferido em produção em 27/12/2026. Dos 15 ACE ativos pelo cargo
+de agente de combate às endemias, três já tinham acesso e 12 receberam conta
+de campo. A conferência após a gravação confirmou os 15 vínculos e os 12
+eventos de criação. Um agente com acesso exclusivo ao laboratório recebeu
+uma conta de campo separada. A coordenação tem cargo próprio.
+
+Entregar os acessos individualmente e orientar
+a troca da senha inicial em /minha-senha. Preparar o tutorial de primeiro
+acesso e o manual ilustrado. Conferir a preparação offline de cada aparelho
+e a produção ao encerrar a jornada. A troca no primeiro acesso é manual na
+versão 2.67.0.
+
+### Etapa 13 — Homologação definitiva
+
+Executar o roteiro acima em aparelhos reais, com 3 a 5 agentes e depois
+uma equipe. Conciliar os envios com os módulos de destino, relatórios e
+Kobo, incluindo registros corrigidos. Documentar os resultados e resolver
+pendências antes de ampliar a rotina e desativar o ambiente de piloto.
