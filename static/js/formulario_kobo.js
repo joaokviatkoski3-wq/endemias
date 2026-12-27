@@ -257,6 +257,38 @@
       return `<div class="fk-field fk-node" ${attrs}><label id="${id}-label" for="${id}">${esc(n.label)} <span class="fk-required" aria-label="obrigatório" hidden>*</span></label>${control}${n.hint?`<small>${esc(n.hint)}</small>`:''}</div>`;
     }).join('')+'</div>';
   }
+  function atualizarAtalhos(){
+    const menu=$('fk-secoes');
+    if(!menu)return;
+    const secoes=[...$('fk-campos').querySelectorAll(':scope > .fk-fields > .fk-section')];
+    const opcoes=[new Option('Início dos campos','')];
+    for(const [i,section] of secoes.entries()){
+      const legenda=section.querySelector(':scope > legend');
+      if(section.hidden||!legenda)continue;
+      section.id='fk-secao-'+i;
+      section.tabIndex=-1;
+      opcoes.push(new Option(legenda.textContent,section.id));
+    }
+    if(opcoes.length===menu.options.length&&opcoes.every((option,i)=>
+      option.text===menu.options[i].text&&option.value===menu.options[i].value))return;
+    const selecionada=menu.value;
+    menu.replaceChildren(...opcoes);
+    if(opcoes.some(option=>option.value===selecionada))menu.value=selecionada;
+  }
+  function irPara(target){
+    if(!target)return;
+    target.scrollIntoView({block:'start'});
+    target.focus({preventScroll:true});
+  }
+  $('fk-secoes')?.addEventListener('change',event=>{
+    const destino=event.target.value?$(event.target.value):$('fk-campos');
+    if(destino){destino.tabIndex=-1;irPara(destino);}
+  });
+  $('fk-ir-acoes')?.addEventListener('click',()=>irPara($('fk-acoes')));
+  function atualizarRede(){
+    if($('fk-rede'))$('fk-rede').textContent=navigator.onLine?'Com conexão':'Sem internet';
+  }
+  atualizarRede();
   function visibility(){
     const map=new Map(all(schema.nodes).map(n=>[n.path,n]));
     $('fk-campos').querySelectorAll('.fk-node').forEach(el=>{
@@ -277,7 +309,7 @@
     const locked=deviceLocked || (!navigator.onLine && fieldStore && !useLocal()) ||
       (review?!['enviado','em_revisao','aprovado'].includes(current.status):['fila','enviado','em_revisao','devolvido','aprovado','oficializado'].includes(current.status));
     $('fk-novo').hidden=review||(emSequencia()&&current.status==='novo');
-    $('fk-novo').disabled=busy||deviceLocked;$('fk-listar').disabled=busy||deviceLocked||!navigator.onLine;
+    $('fk-novo').disabled=busy||deviceLocked;$('fk-listar').disabled=busy||deviceLocked||(!navigator.onLine&&(review||!useLocal()));
     if($('fk-apagar')){
       $('fk-apagar').hidden=!rascunhoAbertoApagavel();
       $('fk-apagar').disabled=busy;
@@ -298,6 +330,7 @@
     if($('fk-confirmar-retorno'))$('fk-confirmar-retorno').disabled=busy||!['aprovado','oficializado'].includes(current.status)||!flow.retorno||Boolean(confirmed);
     $('fk-desvincular').hidden=!flow.agenda||locked||busy;
     $('fk-agenda-vinculo').textContent=flow.agenda?'Atividade vinculada à agenda: #'+flow.agenda+' · '+flow.ocorrencia:'';
+    atualizarAtalhos();
     $('fk-situacao').textContent=(states[current.status]||'Novo preenchimento')+(current.motivo?' · '+current.motivo:'');
   }
   function render(){const notes=review?[...(current.motivo?[{campo:'Devolução anterior',mensagem:current.motivo}]:[]),...(current.payload.correcoes||[])]:[];$('fk-correcao-resumo').hidden=!notes.length;$('fk-correcao-resumo').innerHTML='<strong>Histórico da revisão</strong>'+notes.map(c=>`<p>${esc(all(schema.nodes).find(n=>n.path===c.campo)?.label||c.campo)}: ${esc(c.mensagem)}</p>`).join('');const proposal=current.payload.acompanhamento?.retorno||{};$('fk-retorno-data').value=proposal.data||'';$('fk-retorno-hora').value=proposal.hora||'';$('fk-retorno-nota').value=proposal.observacao||'';seq=0;$('fk-campos').innerHTML=draw(schema.nodes);$('fk-editor').hidden=false;visibility();scheduleGeo();}
@@ -336,9 +369,29 @@
   }
   async function list(show=true){
     const request=++listRequest;
-    const r=await api(base+(review?'?status='+encodeURIComponent($('fk-filtro').value):'?proprios=1'));
-    if(request!==listRequest)return;
-    $('fk-lista').innerHTML=r.itens.map(i=>`<article class="fk-list-item"><strong>#${i.id} · ${esc(states[i.status]||i.status)}</strong><p>${esc(i.autor||'')} · ${esc(i.criado_em)}</p><div class="rgc-actions"><button class="btn btn-outline" type="button" data-open="${i.id}">Abrir</button>${!review&&i.etag_rascunho?`<button class="btn btn-ghost fk-apagar" type="button" data-apagar="${i.id}" data-etag="${esc(i.etag_rascunho)}">Apagar rascunho</button>`:''}</div></article>`).join('')||'<p>Nenhum envio encontrado.</p>';
+    const locais=!review&&useLocal()?(await fieldStore.listar(owner))
+      .filter(row=>row.tipo===tipo&&row.status!=='recebido')
+      .sort((a,b)=>b.atualizado-a.atualizado):[];
+    let servidor=[], falha=false;
+    if(navigator.onLine){
+      try {
+        const dados=await api(base+(review?'?status='+encodeURIComponent($('fk-filtro').value):'?proprios=1'));
+        servidor=dados.itens;
+      }catch(error){
+        if(review||!locais.length)throw error;
+        falha=true;
+      }
+    }
+    if(request!==listRequest||deviceLocked)return;
+    const desteAparelho=locais.map(row=>{
+      const fila=row.status==='fila';
+      const rotulo=row.status==='corrigir'?'Precisa de correção':(states[row.status]||row.status);
+      return `<article class="fk-list-item"><strong>${esc(rotulo)}</strong><p>${esc(new Date(row.atualizado).toLocaleString('pt-BR'))}</p>
+        ${fila?'':`<a class="btn btn-outline" href="?local=${encodeURIComponent(row.uuid)}">Continuar</a>`}</article>`;
+    }).join('');
+    const recebidos=servidor.map(i=>`<article class="fk-list-item"><strong>#${i.id} · ${esc(states[i.status]||i.status)}</strong><p>${esc(i.autor||'')} · ${esc(i.criado_em)}</p><div class="rgc-actions"><button class="btn btn-outline" type="button" data-open="${i.id}">Abrir</button>${!review&&i.etag_rascunho?`<button class="btn btn-ghost fk-apagar" type="button" data-apagar="${i.id}" data-etag="${esc(i.etag_rascunho)}">Apagar rascunho</button>`:''}</div></article>`).join('');
+    const aviso=(!navigator.onLine||falha)?'<p>Conecte-se ao sistema para consultar os envios recebidos.</p>':'';
+    $('fk-lista').innerHTML=aviso+(desteAparelho||recebidos?desteAparelho+recebidos:'<p>Nenhum rascunho ou envio encontrado.</p>');
     $('fk-lista').hidden=!show;
   }
   async function open(id){
@@ -458,6 +511,7 @@
             captura:{versao:1,revisao:revision,dispositivo:current.captura.dispositivo}});
           if(receipt.revisao!==revision||!receipt.id)throw Error('Revisão não confirmada. Preserve a tela e confira os envios.');
           dirty=false;current.captura.revisao=revision;
+          if(envio)fieldStore?.registrarEnvio?.(owner);
           if(envio&&sequencia)usarContexto(contextoDaVisita(current.payload.fim));
           mensagem=envio?'Visita enviada para revisão.':'Rascunho salvo em Meus envios.';
           if(!sequencia)await open(receipt.id);
@@ -468,7 +522,7 @@
         }
         saveMessage('');
         status(mensagem);
-        if(navigator.onLine&&!$('fk-lista').hidden&&$('fk-lista').childElementCount)await list().catch(()=>{});
+        if(!$('fk-lista').hidden&&$('fk-lista').childElementCount)await list().catch(()=>{});
         return;
       }else{
         if(!current.id)throw Error('Abra um envio recebido antes de revisar.');
@@ -574,10 +628,18 @@
       if(b.dataset.remove){if(await confirmacaoDupla('Remover este registro do preenchimento?')){current.payload.repeats[b.dataset.remove].splice(Number(b.dataset.row),1);dirty=true;editSerial++;render();scheduleSave();}}
     }).catch(e=>status(e.message,true));
   });
-  $('fk-novo').hidden=review;$('fk-novo').addEventListener('click',()=>fresh().then(()=>$('fk-app').scrollIntoView()).catch(e=>status(e.message,true)));$('fk-listar').addEventListener('click',()=>list().catch(e=>status(e.message,true)));
+  $('fk-novo').hidden=review;$('fk-novo').addEventListener('click',()=>fresh().then(()=>$('fk-app').scrollIntoView()).catch(e=>status(e.message,true)));$('fk-listar').addEventListener('click',()=>{
+    if(!review&&!$('fk-lista').hidden){
+      listRequest++;
+      $('fk-lista').hidden=true;
+      $('fk-listar').setAttribute('aria-expanded','false');
+      return;
+    }
+    list().then(()=>$('fk-listar').setAttribute('aria-expanded','true')).catch(e=>status(e.message,true));
+  });
   $('fk-filtro')?.addEventListener('change',()=>list().catch(e=>status(e.message,true)));
   $('fk-desvincular').addEventListener('click',()=>{delete current.payload.acompanhamento.agenda;delete current.payload.acompanhamento.ocorrencia;dirty=true;editSerial++;visibility();scheduleSave();});
-  window.addEventListener('online',()=>{if(current)visibility();scheduleSave(500);});
+  window.addEventListener('online',()=>{atualizarRede();if(current)visibility();scheduleSave(500);});
   function salvarAoSair(){
     if(dirty&&!busy&&editable()&&useLocal()&&!current.id){
       clearTimeout(autoTimer);
@@ -585,9 +647,18 @@
     }
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)salvarAoSair();});
+  $('fk-voltar-campo')?.addEventListener('click',async event=>{
+    if(review||event.ctrlKey||event.metaKey||!(dirty||autoFlight))return;
+    event.preventDefault();
+    if(busy)return;
+    if(autoFlight)await autoFlight;
+    if(!dirty||await autoSave())location.assign(event.currentTarget?.href||$('fk-voltar-campo').href);
+    else status('O rascunho ainda não foi salvo. Confira a mensagem antes de sair.',true);
+  });
   window.addEventListener('pagehide',salvarAoSair);
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
   window.addEventListener('offline',()=>{
+    atualizarRede();
     status(useLocal()?'Sem internet. Os lançamentos ficam neste aparelho.':'Prepare este aparelho com internet para usar os formulários offline.',!useLocal());
     if(current)visibility();
   });
@@ -615,7 +686,7 @@
     await carregarContexto();
     $('fk-novo').disabled=review;
     if(navigator.onLine){$('fk-listar').disabled=false;if(review&&!embedded)await list(true);}
-    else $('fk-listar').disabled=true;
+    else $('fk-listar').disabled=review||!useLocal();
     if(local&&!review&&fieldStore&&localPack){
       const row=await fieldStore.obter(owner,local);
       if(!row||row.tipo!==tipo||!row.payload)throw Error('Rascunho indisponível neste aparelho.');

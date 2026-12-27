@@ -23,3 +23,22 @@
 
 #fk-app{scroll-margin-top:82px}
 #fk-app #fk-acao-status:focus,#fk-app #fk-status:focus{outline:none}
+
+#fk-app[data-revisao="0"] {max-width:960px;margin-inline:auto;padding-bottom:66px}
+#fk-app[data-revisao="0"] .fk-navegacao {margin-block:10px 16px}
+#fk-app[data-revisao="0"] #fk-campos .fk-section {border-radius:12px;scroll-margin-block-start:170px}
+#fk-app[data-revisao="0"] #fk-campos .fk-section legend {color:var(--brand,var(--text))}
+#fk-app[data-revisao="0"] #fk-acoes {background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px}
+#fk-app .fk-guia {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;margin-block:12px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+#fk-app .fk-guia-estado {font-size:.85rem;color:var(--text2);min-width:0}
+#fk-app .fk-guia #fk-save-status {min-height:0;overflow-wrap:anywhere}
+#fk-app .fk-guia #fk-save-status:empty {display:none}
+#fk-app .fk-guia-atalhos {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#fk-app .fk-guia select {width:auto;max-width:14rem;font-size:.87rem;padding:5px}
+#fk-app .fk-guia button {font-size:.87rem;min-height:44px}
+#fk-app .fk-list-item a.btn {display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){
+  #fk-app .fk-guia-atalhos {width:100%}
+  #fk-app .fk-guia-atalhos select {flex:1;min-width:0;max-width:none}
+  #fk-app .fk-guia-atalhos label {font-size:.84rem}
+}

@@ -6,13 +6,25 @@
 <section id="fk-app" data-tipo="{{ tipo }}" data-usuario="{{ usuario_atual.id_usuario }}" data-revisao="{{ '1' if revisao else '0' }}" data-offline="{{ '1' if offline else '0' }}">
   <div class="page-header"><h1>{{ titulo }}</h1></div>
   {% if tipo == 'PE_CADASTRO' %}<p>Proponha um novo PE ou uma correção. A gestão atualiza o cadastro na página {% if revisao %}<a href="/pontos-estrategicos">Pontos Estratégicos</a>{% else %}Pontos Estratégicos{% endif %}.</p>{% endif %}
-  <p id="fk-save-status" role="status" class="sub"></p>
+  {% if revisao %}<p id="fk-save-status" role="status" class="sub"></p>{% endif %}
   <div id="fk-status" tabindex="-1" role="status" class="rgc-notice">Carregando definições…</div>
   <a id="fk-login" class="btn btn-outline" href="{{ url_for('auth.login', next='/formularios') }}" target="_blank" rel="noopener" hidden>Entrar novamente em outra aba</a>
-  <div class="rgc-actions" {% if embutido %}hidden{% endif %}><a id="fk-voltar-campo" class="btn btn-outline" href="{{ '/formularios/campo-offline' if not revisao else '/formularios' }}">{{ 'Central de campo' if not revisao else 'Formulários' }}</a><button id="fk-listar" class="btn btn-outline" type="button" disabled>{{ 'Envios para revisão' if revisao else 'Meus envios' }}</button></div>
-  <div id="fk-lista"></div>
+  <div class="rgc-actions fk-navegacao" {% if embutido %}hidden{% endif %}><a id="fk-voltar-campo" class="btn btn-outline" href="{{ '/formularios/campo-offline' if not revisao else '/formularios' }}">{{ 'Central de campo' if not revisao else 'Formulários' }}</a><button id="fk-listar" aria-controls="fk-lista" {% if not revisao %}aria-expanded="false"{% endif %} class="btn btn-outline" type="button" disabled>{{ 'Envios para revisão' if revisao else 'Rascunhos e envios' }}</button></div>
+  <div id="fk-lista" {% if not revisao %}hidden{% endif %}></div>
   {% if revisao %}<label class="fk-field" {% if embutido %}hidden{% endif %}>Situação dos envios<select id="fk-filtro"><option value="enviado">Enviados para revisão</option><option value="em_revisao">Em revisão</option><option value="aprovado">Aprovados aguardando aplicação</option><option value="rascunho">Rascunhos</option><option value="oficializado">Aplicados</option><option value="">Todos</option></select></label>{% endif %}
   <div id="fk-editor" hidden>
+    {% if not revisao %}
+    <div class="fk-guia">
+      <div class="fk-guia-estado">
+        <span id="fk-rede">Verificando conexão…</span>
+        <p id="fk-save-status" role="status" class="sub"></p>
+      </div>
+      <div class="fk-guia-atalhos">
+        <label for="fk-secoes">Ir para</label><select id="fk-secoes"><option value="">Seções do diário</option></select>
+        <button class="btn btn-outline" type="button" id="fk-ir-acoes">Ir para envio</button>
+      </div>
+    </div>
+    {% endif %}
     <div class="rgc-actions"><button id="fk-novo" class="btn btn-outline" type="button" {% if revisao %}hidden{% endif %} disabled>Novo preenchimento</button>{% if not revisao %}<button id="fk-apagar" class="btn btn-ghost fk-apagar" type="button" hidden>Apagar rascunho</button>{% endif %}</div>
     <p id="fk-situacao"></p><p id="fk-responsavel" class="fk-responsavel"></p>{% if revisao %}<p class="sub">Antes de aplicar, confira se a mesma atividade já entrou pelo Kobo. A revisão não deve duplicar a produção.</p>{% endif %}<p id="fk-agenda-vinculo" class="sub"></p><button id="fk-desvincular" type="button" class="btn btn-ghost" hidden>Desvincular desta atividade agendada</button><div id="fk-correcao-resumo" class="fk-correction" hidden></div><div id="fk-campos"></div>
     <fieldset class="fk-section" id="fk-retorno" hidden><legend>Proposta de retorno</legend>
@@ -22,9 +34,9 @@
       <p id="fk-retorno-situacao" class="sub"></p>
       {% if revisao %}<button id="fk-confirmar-retorno" type="button" class="btn btn-outline" data-action="retorno">Confirmar retorno na agenda</button>{% endif %}
     </fieldset>
-    <div class="rgc-actions fk-offline-actions" id="fk-acoes">
+    <div class="rgc-actions fk-offline-actions" id="fk-acoes" tabindex="-1">
       {% if revisao %}<button type="button" class="btn btn-outline" data-action="editar">Salvar alterações</button><button type="button" class="btn btn-outline" data-action="aprovar">Aprovar revisão</button><button type="button" class="btn btn-primary" data-action="aplicar">Aplicar aos registros oficiais</button>
-      {% else %}<button type="button" class="btn btn-outline" data-action="rascunho">Salvar rascunho</button><button type="button" class="btn btn-primary" data-action="enviado">Enviar</button>{% endif %}
+      {% else %}<button type="button" class="btn btn-outline" data-action="rascunho">Salvar rascunho</button><button type="button" class="btn btn-primary" data-action="enviado">Enviar para revisão</button>{% endif %}
     </div>
     <p id="fk-acao-status" role="status"></p>
 

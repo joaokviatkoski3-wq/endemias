@@ -86,7 +86,7 @@
   }
   async function transmitir(usuario,enviar,incluirRascunhos=false){
     if(String(usuario)!==owner)throw issue('Entre novamente na conta do RG.');
-    let sent=0;
+    let sent=0,enviados=0;
     const errors=[];
     for(const row of await all('formularios')){
       if(!row.pendente_envio||(!incluirRascunhos&&row.status!=='enviado'))continue;
@@ -98,13 +98,14 @@
         if(!receipt.ok||!await marcarRecebido(row.uuid,row.revisao,receipt))
           throw issue('Confira o RG. A revisão atual ainda não foi confirmada.');
         sent++;
+        if(row.status==='enviado')enviados++;
       }catch(e){
         errors.push(e.message);
         await marcarErro(row.uuid,row.revisao,e.message);
         if(['rede','servidor','login','conta','permissao'].includes(e.type)||![400,409].includes(e.http)&&e.type!=='validacao')break;
       }
     }
-    return {sent,errors};
+    return {sent,errors,enviados};
   }
   window.RGCampoOffline={
     transmitir,

@@ -498,6 +498,15 @@
       return {...data,validade};
     }
   }
+  function lerPreferencia(chave,fallback=null){
+    try{return JSON.parse(localStorage.getItem(chave))??fallback;}catch{return fallback;}
+  }
+  function guardarPreferencia(chave,valor){
+    try{localStorage.setItem(chave,JSON.stringify(valor));}catch{}
+  }
+  function registrarEnvio(usuario){
+    guardarPreferencia('campo-ultimo-envio:'+usuario,Date.now());
+  }
   async function sync(usuario,uuid=null){
     if(syncPromise)return syncPromise;
     syncPromise=(async()=>{
@@ -533,11 +542,12 @@
         sent+=rg.sent;
         errors.push(...rg.errors);
       }
+      if(sent&&!blocked)registrarEnvio(usuario);
       return {sent,errors};
     })();
     try{return await syncPromise;}finally{syncPromise=null;}
   }
-  window.CampoOffline={pacote,renovarValidade,listar,obter,salvar,sync,apagarRascunho,rgConsulta,mosaicoOrtofoto};
+  window.CampoOffline={pacote,renovarValidade,listar,obter,salvar,sync,registrarEnvio,apagarRascunho,rgConsulta,mosaicoOrtofoto};
   if(!root)return;
   const usuario=Number(root.dataset.usuario),notice=document.getElementById('campo-offline-status');
   const actions=[...root.querySelectorAll('button')];
@@ -585,9 +595,99 @@
       navigator.serviceWorker.register('/sw.js?v='+encodeURIComponent(document.documentElement.dataset.versao),
         {updateViaCache:'none'})).catch(()=>{ /* A preparação exibe a falha se o registro continuar indisponível. */ });
   }
+  const el=id=>document.getElementById(id);
+  const chaveFavorito='campo-diario-fixado:'+usuario;
+  const painelHoje=el('campo-hoje-visitas');
+  const fixar=[...root.querySelectorAll('[data-fixar]')];
+  const nomeDiario=tipo=>root.querySelector('[data-form="'+CSS.escape(tipo)+'"] .campo-nome-diario')?.textContent.trim();
+  let ultimoPedidoHoje=0;
+  let preferido=lerPreferencia(chaveFavorito);
+  function exibirFavorito(){
+    const atalho=el('campo-favorito');
+    if(!atalho)return;
+    const link=preferido&&root.querySelector('[data-form="'+CSS.escape(preferido)+'"]');
+    atalho.hidden=!link||blocked;
+    if(link){
+      atalho.href=link.href;
+      atalho.textContent=nomeDiario(preferido);
+    }
+    for(const botao of fixar){
+      const ativo=preferido===botao.dataset.fixar;
+      botao.hidden=blocked;
+      botao.textContent=ativo?'★':'☆';
+      botao.setAttribute('aria-pressed',String(ativo));
+      botao.setAttribute('aria-label',(ativo?'Desafixar ':'Fixar ')+nomeDiario(botao.dataset.fixar));
+      botao.title=ativo?'Remover atalho':'Fixar na Central';
+    }
+  }
+  for(const botao of fixar)botao.onclick=()=>{
+    preferido=preferido===botao.dataset.fixar?null:botao.dataset.fixar;
+    guardarPreferencia(chaveFavorito,preferido);
+    exibirFavorito();
+  };
+  exibirFavorito();
+
+  async function atualizarHoje(){
+    if(!painelHoje)return;
+    const pedido=++ultimoPedidoHoje;
+    const conexao=el('campo-conexao'), fonte=el('campo-hoje-fonte');
+    const dia=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+    const chave='campo-visitas-hoje:'+usuario;
+    let hoje=lerPreferencia(chave), confirmado=false;
+    const online=navigator.onLine;
+    if(online&&!blocked){
+      try{
+        const dados=await json('/api/formularios/campo/minhas-visitas?'+new URLSearchParams({inicio:dia,fim:dia}),null,null,5000);
+        if(dados.usuario!==usuario||!Number.isInteger(dados.totais?.visitas))throw Error('Consulta indisponível.');
+        if(pedido!==ultimoPedidoHoje||blocked)return;
+        hoje={dia,total:dados.totais.visitas,consultado:Date.now()};
+        guardarPreferencia(chave,hoje);
+        confirmado=true;
+      }catch{ /* Uma leitura salva para a data ajuda em conexões instáveis. */ }
+    }
+    if(pedido!==ultimoPedidoHoje||blocked)return;
+    const leituraValida=hoje?.dia===dia;
+    painelHoje.textContent=leituraValida?String(hoje.total):'—';
+    conexao.textContent=confirmado?'Conectado ao sistema':online?'Sistema indisponível':'Sem internet';
+    conexao.dataset.conexao=confirmado?'online':'offline';
+    fonte.textContent=confirmado?'':leituraValida
+      ?'Visitas consultadas às '+new Date(hoje.consultado).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})
+      :'Conecte-se ao sistema para consultar as visitas de hoje.';
+    const ultimo=lerPreferencia('campo-ultimo-envio:'+usuario);
+    const legenda=el('campo-ultimo-envio');
+    legenda.hidden=!ultimo;
+    if(ultimo)legenda.textContent='Último envio confirmado neste aparelho · '+new Date(ultimo).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+  }
+  function linkLocal(row){
+    if(row.rg)return '/formularios/rg-campo'+(row.status==='fila'&&!row.erro?'?aba=envios':'?local='+encodeURIComponent(row.uuid));
+    return '/formularios/kobo/'+encodeURIComponent(row.tipo)+'?local='+encodeURIComponent(row.uuid);
+  }
+  function atualizarPendencias(items){
+    if(!painelHoje)return;
+    const pendentes=items.filter(row=>['fila','corrigir'].includes(row.status));
+    const rascunhos=items.filter(row=>row.status==='rascunho');
+    el('campo-hoje-fila').textContent=String(pendentes.length);
+    el('campo-hoje-rascunhos').textContent=String(rascunhos.length);
+    const continuar=el('campo-continuar');
+    const ultimo=items.find(row=>row.status==='rascunho'||row.status==='corrigir'||row.rg&&row.erro);
+    continuar.hidden=!ultimo;
+    if(ultimo){
+      continuar.href=linkLocal(ultimo);
+      continuar.textContent=ultimo.status==='corrigir'||ultimo.erro?'Conferir preenchimento':'Continuar rascunho';
+      continuar.title=ultimo.rg?ultimo.tipo:nomeDiario(ultimo.tipo)||ultimo.tipo;
+    }
+  }
+
   async function refresh(){
     if(blocked){homeList.replaceChildren();atualizarContagem(0);return;}
-    if(!navigator.onLine && !await pacote(usuario)){homeList.replaceChildren();atualizarContagem(0);return;}
+    if(!navigator.onLine && !await pacote(usuario)){
+      homeList.replaceChildren();
+      atualizarContagem(0);
+      atualizarPendencias([]);
+      if(el('campo-hoje-fila'))el('campo-hoje-fila').textContent='—';
+      if(el('campo-hoje-rascunhos'))el('campo-hoje-rascunhos').textContent='—';
+      return;
+    }
     const items=await listar(usuario);
     if(window.RGCampoOffline){
       for(const rg of await window.RGCampoOffline.listarFormularios()){
@@ -600,6 +700,7 @@
     if(blocked)return;
     items.sort((a,b)=>b.atualizado-a.atualizado);
     atualizarContagem(items.filter(row=>row.status!=='recebido').length);
+    atualizarPendencias(items);
     if(!items.length){
       const empty=document.createElement('li');
       empty.textContent='Nenhum rascunho ou envio neste aparelho.';
@@ -610,12 +711,12 @@
       corrigir:'Precisa de correção',recebido:'Recebido para revisão'};
     homeList.replaceChildren(...items.map(row=>{
       const li=document.createElement('li'),link=document.createElement('a');
-      link.textContent=(root.querySelector('[data-form="'+CSS.escape(row.tipo)+'"]')?.textContent||row.tipo).trim();
-      if(row.rg)link.href='/formularios/rg-campo'+(row.status==='fila'&&!row.erro?'?aba=envios':'?local='+encodeURIComponent(row.uuid));
+      link.textContent=nomeDiario(row.tipo)||row.tipo;
+      if(row.rg)link.href=linkLocal(row);
       else if(row.status==='recebido'){
         link.href='/formularios/kobo/'+encodeURIComponent(row.tipo)+'?envio='+row.id;
         if(!navigator.onLine)link.removeAttribute('href');
-      }else link.href='/formularios/kobo/'+encodeURIComponent(row.tipo)+'?local='+encodeURIComponent(row.uuid);
+      }else link.href=linkLocal(row);
       const meta=document.createElement('small');
       meta.textContent=label[row.status]+' · '+new Date(row.atualizado).toLocaleString('pt-BR');
       li.append(link,meta);
@@ -752,10 +853,12 @@
     if(blocked)return;
     if(!navigator.onLine){
       if(manual)syncStatus.textContent='Sem internet. Os registros continuam neste aparelho.';
+      atualizarHoje();
       return;
     }
     if(manual)syncStatus.textContent='Sincronizando envios…';
     const {sent,errors}=await sync(usuario);
+    atualizarHoje();
     if(!blocked&&(manual||sent||errors.length)){
       syncStatus.textContent=(sent?sent+' recebido(s) para revisão.':errors.length?'Envio pendente.':'Nenhum novo envio para revisão.')
         +(errors.length?' '+errors[0]:'');
@@ -764,6 +867,14 @@
   document.getElementById('campo-offline-sincronizar').onclick=()=>transmitirTudo(true);
   window.addEventListener('campo-bloqueado',()=>{
     syncStatus.textContent='';
+    atualizarPendencias([]);
+    for(const id of ['campo-hoje-visitas','campo-hoje-fila','campo-hoje-rascunhos']){
+      if(el(id))el(id).textContent='—';
+    }
+    if(el('campo-ultimo-envio'))el('campo-ultimo-envio').hidden=true;
+    if(el('campo-hoje-fonte'))el('campo-hoje-fonte').textContent='';
+    if(el('campo-conexao')){el('campo-conexao').textContent='Entre novamente';el('campo-conexao').dataset.conexao='offline';}
+    exibirFavorito();
     const lista=document.getElementById('campo-offline-componentes');
     if(lista){lista.hidden=true;lista.replaceChildren();}
     const reparo=document.getElementById('campo-offline-reparo');
@@ -772,7 +883,8 @@
     updateButton.hidden=true;updateIndicator.hidden=true;homeList.replaceChildren();atualizarContagem(0);notice.textContent='Entre novamente na sua conta da Central de campo.';
   });
   window.addEventListener('online',()=>{checkUpdate();transmitirTudo();});
-  window.addEventListener('offline',()=>refresh().catch(e=>{notice.textContent=e.message;}));
+  window.addEventListener('offline',()=>{atualizarHoje();refresh().catch(e=>{notice.textContent=e.message;});});
+  window.addEventListener('pageshow',event=>{if(event.persisted)transmitirTudo();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();transmitirTudo();}});
   setInterval(()=>{if(!document.hidden){checkUpdate();transmitirTudo();}},300000);
   pacote(usuario).then(current=>{

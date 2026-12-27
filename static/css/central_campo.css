@@ -331,3 +331,33 @@ body.ambiente-teste-ativo .campo-mapa-tela { inset-block-start:52px; }
 .campo-agenda-lista { display: grid; gap: 8px; }
 .campo-agenda-evento { padding: 14px 16px; border: 1px solid var(--border); border-left: 4px solid #286aab; border-radius: 10px; background: var(--surface); }
 .campo-agenda-evento p { margin: 5px 0 0; line-height: 1.4; }
+
+.campo-central {gap:clamp(14px,2.5vw,24px);padding-bottom:76px}
+.campo-hoje-cabecalho {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.campo-hoje-cabecalho h2 {font-size:1.1rem;margin:0}
+.campo-sincronizacao {padding:16px;gap:12px}
+.campo-conexao {display:inline-flex;align-items:center;gap:7px;color:var(--text2);font-size:.82rem}
+.campo-conexao::before {content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.campo-conexao[data-conexao="online"]::before {background:#22a06b}
+.campo-hoje-numeros {margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.campo-hoje-numeros div {display:flex;flex-direction:column-reverse;justify-content:flex-end;background:var(--surface2);padding:10px;border-radius:10px;overflow-wrap:anywhere}
+.campo-hoje-numeros dt,.campo-hoje-nota {font-size:.81rem;color:var(--text2);margin:0}
+.campo-hoje-nota:empty {display:none}
+.campo-hoje-numeros dd {font-size:1.6rem;line-height:1.15;font-weight:700;margin:0 0 4px}
+.campo-hoje-acoes,.campo-diario-item {display:flex;align-items:stretch;gap:8px}
+.campo-hoje-acoes {flex-wrap:wrap}
+.campo-hoje-acoes .btn {min-height:44px;min-width:0;white-space:normal}
+.campo-diario-item .campo-cartao {height:auto;flex:1;min-width:0;overflow-wrap:anywhere}
+.campo-fixar {min-width:44px;padding:0;background:var(--surface);color:var(--text2);font-size:1.45rem;border:1px solid var(--border);border-radius:12px;cursor:pointer}
+.campo-fixar[aria-pressed="true"] {color:var(--brand,var(--text));border-color:currentColor}
+.campo-ferramentas {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.campo-ferramentas .campo-card-ferramenta {padding:16px;border-radius:14px}
+.campo-ferramentas .campo-card-ferramenta strong {font-size:1.1rem}
+.campo-ferramentas .campo-card-ferramenta small {font-size:.85rem}
+.campo-ferramentas:empty {display:none}
+@media(max-width:480px){
+  .campo-ferramentas {grid-template-columns:1fr}
+  .campo-hoje-acoes .btn {flex:1 1 42%}
+  .campo-hoje-acoes .btn:last-child {flex-basis:100%}
+  .campo-hoje-numeros div {padding:8px}
+}

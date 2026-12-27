@@ -402,10 +402,11 @@
     if(state.current&&(state.dirty||state.saving))await flush();if(state.saveError)return;
     if(!navigator.onLine){connection('Sem internet');message('Os rascunhos estão guardados. Sincronize quando houver conexão.');return;}
     await session();message('',true);connection('Sincronizando…',true);
-    const {sent:received,errors}=await store.transmitir(owner,async body=>{
+    const {sent:received,errors,enviados}=await store.transmitir(owner,async body=>{
       try{return await api('/api/formularios','POST',body);}
       catch(e){if(e.type!=='csrf')throw e;await session();return api('/api/formularios','POST',body);}
     },true);
+    if(enviados)window.CampoOffline?.registrarEnvio?.(owner);
     const own=await api('/api/formularios?tipo=rg_atualizacao&proprios=1');
     for(const form of own.formularios||[])if(form.usuario_id===owner)await store.atualizarRecebimento(form);
     connection('Conectado ao sistema',true);message('',true);message(received?`${received} formulário(s) recebido(s) pelo sistema.`:'Conferência concluída. Consulte Envios para acompanhar as pendências.');

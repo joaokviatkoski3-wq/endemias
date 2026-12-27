@@ -344,3 +344,20 @@ versão e pela quantidade de mosaicos gravados.
 O ensaio em navegador usa dados fictícios e verifica retomada de ortofoto,
 reuso do mapa vetorial, respostas da Agenda sem novo corpo, transferência
 incremental do RG, reparo isolado e uso da cópia offline.
+
+## Etapa 6 — tela inicial e navegação dos diários
+
+**Hoje em campo** mostra as visitas registradas no dia pelo sistema, os
+envios pendentes e os rascunhos deste aparelho. A consulta usa a data de
+Brasília. Sem conexão, a Central mostra a última leitura do dia quando
+disponível, com o horário da consulta. Os contadores locais continuam
+separados. O último envio confirmado e o diário fixado ficam guardados
+por conta e por navegador. O atalho de retomada abre a edição local mais
+recente que ainda pode ser retomada ou corrigida.
+
+Em cada diário, use **Ir para** para saltar às seções ativas e **Ir para
+envio** para chegar às ações. **Rascunhos e envios** reúne o trabalho deste
+aparelho e, com conexão, os recebimentos do servidor. Ao voltar à Central
+pelo botão do diário, é feita uma tentativa de guardar alterações em andamento.
+Na tela inicial, a Agenda, as ferramentas do RG e o mapa conservam as
+permissões da conta.
