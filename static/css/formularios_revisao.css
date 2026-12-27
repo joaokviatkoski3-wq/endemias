@@ -77,3 +77,14 @@ body.revisao-embutida .page:focus-visible{outline:2px solid var(--brand);outline
 #fila-previa [hidden],body.revisao-embutida [hidden]{display:none!important}
 .fila-marcar{position:relative;z-index:1;scroll-margin-block-start:90px}
 .fila-card:has(.fila-marcar:checked){border-color:var(--brand);box-shadow:inset 4px 0 var(--brand)}
+
+.form-tabs {flex-wrap:wrap}
+.campo-gestao {display:grid;gap:14px}
+.campo-gestao h2 {font-size:1.2rem}
+.campo-gestao p {max-width:75ch;color:var(--text2)}
+.campo-gestao-filtro {display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.campo-gestao-filtro label {display:grid;gap:4px}
+.campo-gestao-filtro input,.campo-gestao-filtro button {min-height:44px}
+.campo-gestao table {min-width:820px}
+.campo-gestao th,.campo-gestao td {padding:10px;text-align:left}
+.campo-gestao th small {display:block}

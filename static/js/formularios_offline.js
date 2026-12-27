@@ -600,7 +600,7 @@
   const painelHoje=el('campo-hoje-visitas');
   const fixar=[...root.querySelectorAll('[data-fixar]')];
   const nomeDiario=tipo=>root.querySelector('[data-form="'+CSS.escape(tipo)+'"] .campo-nome-diario')?.textContent.trim();
-  let ultimoPedidoHoje=0;
+  let ultimoPedidoHoje=0, dadosLocais=null, ultimoComunicado=null;
   let preferido=lerPreferencia(chaveFavorito);
   function exibirFavorito(){
     const atalho=el('campo-favorito');
@@ -666,6 +666,8 @@
     if(!painelHoje)return;
     const pendentes=items.filter(row=>['fila','corrigir'].includes(row.status));
     const rascunhos=items.filter(row=>row.status==='rascunho');
+    dadosLocais={pendentes:pendentes.length,rascunhos:rascunhos.length,
+      falhas:pendentes.filter(row=>row.erro||row.status==='corrigir').length};
     el('campo-hoje-fila').textContent=String(pendentes.length);
     el('campo-hoje-rascunhos').textContent=String(rascunhos.length);
     const continuar=el('campo-continuar');
@@ -684,6 +686,7 @@
       homeList.replaceChildren();
       atualizarContagem(0);
       atualizarPendencias([]);
+      dadosLocais=null;
       if(el('campo-hoje-fila'))el('campo-hoje-fila').textContent='—';
       if(el('campo-hoje-rascunhos'))el('campo-hoje-rascunhos').textContent='—';
       return;
@@ -871,25 +874,177 @@
   const openUpdate=()=>updateDialog ? updateDialog.showModal() : download();
   updateButton.onclick=openUpdate;
   const syncStatus=document.getElementById('campo-sync-status')||notice;
-  const transmitirTudo=(manual=false)=>run(async()=>{
-    if(blocked)return;
-    if(!navigator.onLine){
-      if(manual)syncStatus.textContent='Sem internet. Os registros continuam neste aparelho.';
-      atualizarHoje();
-      return;
+  const diaHoje=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+  const dialogoDias=el('campo-dialogo-dias'), dialogoAparelho=el('campo-dialogo-aparelho');
+  const endpointAcompanhamento='/api/formularios/campo/acompanhamento';
+  const chaveRecebidos='campo-recebimentos:'+usuario;
+
+  async function comunicar(){
+    if(blocked||!navigator.onLine||!dadosLocais)return;
+    const versao=document.documentElement.dataset.versao;
+    const {pendentes,rascunhos}=dadosLocais;
+    const assinatura=[versao,pendentes,rascunhos].join(':');
+    if(ultimoComunicado?.assinatura===assinatura&&Date.now()-ultimoComunicado.quando<300000)return;
+    const csrf=document.querySelector('[name="csrf-token"]')?.content;
+    if(!csrf)return;
+    try{
+      const dados=await json(endpointAcompanhamento,{usuario,versao,pendentes,rascunhos},csrf,5000);
+      if(blocked||dados.usuario!==usuario)return;
+      ultimoComunicado={assinatura,quando:Date.now()};
+      guardarPreferencia(chaveRecebidos,{...dados,consultado:Date.now()});
+    }catch{ /* A conferência administrativa não condiciona o envio de visitas. */ }
+  }
+  function montarLista(lista,linhas){
+    lista.replaceChildren(...linhas.map(([nome,valor])=>{
+      const item=document.createElement('li');
+      const rotulo=document.createElement('strong');
+      rotulo.textContent=nome;
+      item.append(rotulo,document.createTextNode(' · '+valor));
+      return item;
+    }));
+  }
+  async function conferirProducao(){
+    if(!dialogoDias?.open||blocked)return;
+    const dia=diaHoje();
+    const status=el('campo-producao-status');
+    status.textContent='Conferindo a produção do dia…';
+    el('campo-producao-visitas').href='/formularios/campo-offline/minhas-visitas?'+new URLSearchParams({inicio:dia,fim:dia});
+    let resumo=lerPreferencia(chaveRecebidos);
+    let aoVivo=false;
+    if(navigator.onLine){
+      try{
+        const dados=await json(endpointAcompanhamento,null,null,5000);
+        if(dados.usuario===usuario&&dados.data===dia&&!blocked){
+          resumo={...dados,consultado:Date.now()};
+          guardarPreferencia(chaveRecebidos,resumo);
+          aoVivo=true;
+        }
+      }catch{}
     }
-    if(manual)syncStatus.textContent='Sincronizando envios…';
-    const {sent,errors}=await sync(usuario);
-    atualizarHoje();
-    if(!blocked&&(manual||sent||errors.length)){
-      syncStatus.textContent=(sent?sent+' recebido(s) para revisão.':errors.length?'Envio pendente.':'Nenhum novo envio para revisão.')
-        +(errors.length?' '+errors[0]:'');
-    }
-  },syncStatus);
+    if(!dialogoDias.open||blocked)return;
+    const leitura=lerPreferencia('campo-visitas-hoje:'+usuario);
+    const horario=resumo?.data===dia&&resumo.consultado
+      ?new Date(resumo.consultado).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):null;
+    status.textContent=aoVivo?'Recebimentos consultados no sistema.':horario?
+      'Última consulta dos recebimentos às '+horario+'.':'Conecte-se para consultar os recebimentos do dia.';
+    montarLista(el('campo-producao-lista'),[
+      ['Formulários recebidos hoje',resumo?.data===dia?resumo.recebidos:'Indisponível'],
+      ['Visitas de hoje registradas',leitura?.dia===dia?
+        leitura.total+' (consulta às '+new Date(leitura.consultado).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+')':
+        'Indisponível'],
+      ['Envios pendentes no aparelho',dadosLocais?.pendentes??'Indisponível'],
+      ['Envios com falha no aparelho',dadosLocais?.falhas??'Indisponível'],
+      ['Rascunhos no aparelho',dadosLocais?.rascunhos??'Indisponível']
+    ]);
+  }
+  el('campo-conferir-dia')?.addEventListener('click',()=>{
+    el('campo-producao-sync-status').textContent='';
+    dialogoDias.showModal();
+    conferirProducao();
+  });
+
+  async function conferirPaginas(){
+    const worker=navigator.serviceWorker?.controller;
+    if(!worker)return null;
+    const canal=new MessageChannel();
+    return new Promise(resolve=>{
+      const terminar=resultado=>{clearTimeout(timer);canal.port1.close();resolve(resultado);};
+      const timer=setTimeout(()=>terminar(null),2000);
+      canal.port1.onmessage=event=>terminar(event.data);
+      worker.postMessage({type:'CONFERIR_CAMPO',user:usuario},[canal.port2]);
+    });
+  }
+  async function conferirAparelho(){
+    const info=el('campo-aparelho-status');
+    info.textContent='Verificando…';
+    montarLista(el('campo-aparelho-lista'),[]);
+    const atual=await pacoteSalvo(usuario).catch(()=>null);
+    const paginas=await conferirPaginas().catch(()=>null);
+    const livre=await navigator.storage?.estimate?.().catch(()=>null);
+    const gps=await navigator.permissions?.query({name:'geolocation'}).catch(()=>null);
+    const orto=await copiaOrtofotoCompleta(usuario,atual?.ortofoto).catch(()=>false);
+    const rg=atual?.rg_consulta?await operation('rg_consulta','readonly',s=>s.get([usuario,0])).catch(()=>null):null;
+    const totalRG=rg?await operation('rg_consulta','readonly',store=>store.count(
+      IDBKeyRange.bound([usuario,0],[usuario,Number.MAX_SAFE_INTEGER]))).catch(()=>0):0;
+    let sessao;
+    if(navigator.onLine)sessao=await json('/api/formularios/campo-sessao',null,null,5000).catch(()=>null);
+    if(!dialogoAparelho.open||blocked)return;
+    const validade=Math.min(atual?.validade||0,paginas?.validade||0);
+    const verificaPaginas=Boolean(paginas?.listaConhecida&&paginas.disponiveis===paginas.total);
+    const necessitaMapa=Boolean(atual?.mapa_ovitrampas_disponivel);
+    const mapas=!necessitaMapa||(orto&&atual.base_openfreemap&&atual.mapa_ovitrampas);
+    const ano=Number(diaHoje().slice(0,4));
+    const agenda=!necessitaMapa||[ano-1,ano,ano+1].every(a=>
+      atual.agenda?.some(copia=>copia.ano===a));
+    const rgIntegro=Boolean(rg?.blocos&&totalRG===rg.blocos.length+1);
+    const pronto=validade>Date.now()&&verificaPaginas&&atual.esquemas&&mapas&&agenda&&(!atual.rg_consulta||rgIntegro);
+    info.textContent=pronto?'Preparação offline conferida.':'Confira os itens de preparação abaixo.';
+    const linhas=[
+      ['Conta',sessao?.usuario_id===usuario?'Confirmada pelo sistema':navigator.onLine?'Sem confirmação do sistema':'Confira com internet'],
+      ['Acesso offline',validade>Date.now()?'Válido até '+new Date(validade).toLocaleString('pt-BR'):
+        atual?.validade<Date.now()?'Vencido':'Precisa de preparação'],
+      ['Páginas',paginas?paginas.disponiveis+' de '+paginas.total+(paginas.listaConhecida?' conferida(s)':' verificável(is) nesta versão'):'Sem conferência'],
+      ['Diários',atual?.esquemas?Object.keys(atual.esquemas).length+' definição(ões) guardada(s)':'Sem cópia'],
+      ['Envios pendentes',dadosLocais?.pendentes??'Indisponível'],
+      ['Último envio confirmado',lerPreferencia('campo-ultimo-envio:'+usuario)?
+        new Date(lerPreferencia('campo-ultimo-envio:'+usuario)).toLocaleString('pt-BR'):'Nenhum neste aparelho']
+    ];
+    if(atual?.rg_consulta)linhas.push(['Registro Geográfico',rgIntegro?rg.blocos.length+' quarteirão(ões) guardado(s)':'Cópia ausente ou incompleta']);
+    if(atual?.mapa_ovitrampas_disponivel)linhas.push(
+      ['Agenda',(atual.agenda?.length||0)+' de 3 anos guardados'],
+      ['Mapa municipal',atual.mapa_ovitrampas?'Disponível':'Sem cópia'],
+      ['OpenFreeMap',atual.base_openfreemap?'Disponível':'Sem cópia'],
+      ['Ortofoto 2023',orto?atual.ortofoto.total+' mosaicos conferidos · v'+atual.ortofoto.versao:'Cópia ausente ou incompleta']);
+    if(Number.isFinite(livre?.quota)&&Number.isFinite(livre?.usage))
+      linhas.push(['Espaço estimado pelo navegador',Math.floor(Math.max(0,livre.quota-livre.usage)/1000000)+' MB disponíveis']);
+    linhas.push(['Localização',!navigator.geolocation?'Indisponível':gps?.state==='denied'?'Bloqueada':
+      gps?.state==='granted'?'Permissão concedida. Teste o sinal se necessário.':'Pode solicitar permissão no teste.']);
+    montarLista(el('campo-aparelho-lista'),linhas);
+  }
+  el('campo-conferir-aparelho')?.addEventListener('click',()=>{
+    dialogoAparelho.showModal();
+    conferirAparelho().catch(()=>{el('campo-aparelho-status').textContent='A conferência falhou. Abra novamente para tentar.';});
+  });
+  el('campo-testar-gps')?.addEventListener('click',event=>{
+    const botao=event.currentTarget;
+    const aviso=el('campo-aparelho-gps');
+    if(!navigator.geolocation){aviso.textContent='Localização indisponível.';return;}
+    botao.disabled=true;
+    aviso.textContent='Buscando localização…';
+    const terminar=mensagem=>{botao.disabled=false;if(dialogoAparelho.open&&!blocked)aviso.textContent=mensagem;};
+    navigator.geolocation.getCurrentPosition(
+      ({coords})=>terminar('Localização disponível · precisão aproximada de '+Math.round(coords.accuracy)+' m.'),
+      erro=>terminar(erro.code===1?'Permissão de localização bloqueada.':'Sem sinal de localização. Tente em local aberto.'),
+      {enableHighAccuracy:true,timeout:12000,maximumAge:3000});
+  });
+  const transmitirTudo=(manual=false)=>{
+    const feedback=dialogoDias?.open?el('campo-producao-sync-status'):syncStatus;
+    return run(async()=>{
+      if(blocked)return;
+      if(!navigator.onLine){
+        if(manual)feedback.textContent='Sem internet. Os registros continuam neste aparelho.';
+        atualizarHoje();
+        conferirProducao();
+        return;
+      }
+      if(manual)feedback.textContent='Sincronizando envios…';
+      const {sent,errors}=await sync(usuario);
+      if(!blocked&&(manual||sent||errors.length)){
+        feedback.textContent=(sent?sent+' recebido(s) para revisão.':errors.length?'Envio pendente.':'Nenhum novo envio para revisão.')
+          +(errors.length?' '+errors[0]:'');
+      }
+      await refresh();
+      await Promise.all([atualizarHoje(),comunicar()]);
+      conferirProducao();
+    },feedback);
+  };
   document.getElementById('campo-offline-sincronizar').onclick=()=>transmitirTudo(true);
+  if(el('campo-producao-sync'))el('campo-producao-sync').onclick=()=>transmitirTudo(true);
   window.addEventListener('campo-bloqueado',()=>{
     syncStatus.textContent='';
     atualizarPendencias([]);
+    dadosLocais=null;
+    for(const dialog of [dialogoDias,dialogoAparelho])if(dialog?.open)dialog.close();
     for(const id of ['campo-hoje-visitas','campo-hoje-fila','campo-hoje-rascunhos']){
       if(el(id))el(id).textContent='—';
     }

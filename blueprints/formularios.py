@@ -1,12 +1,13 @@
 import logging
 import os
+from datetime import date
 
 from flask import Blueprint, current_app, jsonify, render_template, request, send_from_directory, session
 
 from app_core import auth as auth_core
 from app_core import blueprint_helpers as bh
 from app_core import formularios as formularios_core
-from app_core import ajuda, campo_push, rg_formulario
+from app_core import ajuda, campo_acompanhamento, campo_push, rg_formulario
 from app_core import audit, avisos_campo, campo_protocolo, escopo_agente, formulario_piloto, formulario_revisao, permissoes, setores
 
 
@@ -58,7 +59,20 @@ def page():
     from app_core import formulario_piloto,formularios_kobo,setores
     rg=list(formularios_core.FORMULARIOS) if setores.atual()!='ambiental' and not usuario.get('somente_laboratorio') else []
     is_admin=permissoes.gerencia(usuario)
-    aba="revisao" if is_admin and request.args.get("aba")=="revisao" else "campo"
+    aba_solicitada=request.args.get("aba")
+    aba=aba_solicitada if is_admin and aba_solicitada in {"revisao","acompanhamento"} else "campo"
+    if aba == "acompanhamento":
+        dia=campo_acompanhamento.hoje()
+        erro_data=None
+        try:
+            consultada=date.fromisoformat(request.args.get("dia",dia.isoformat()))
+            if consultada == date.max:
+                raise ValueError
+            dia=consultada
+        except ValueError:
+            erro_data="Data inválida. Mostrando os recebimentos de hoje."
+        return render_template("formularios.html", is_admin=True, aba=aba, dia=dia,
+            erro_data=erro_data, acompanhamento=campo_acompanhamento.painel(bh.db_target(),usuario,dia))
     itens,filtros,total,pagina=[],{},0,1
     erro=None
     lote=[]

@@ -11,7 +11,7 @@ from flask import Blueprint,jsonify,render_template,request,current_app,redirect
 from app_core import auth,blueprint_helpers as bh,formularios as forms,formularios_kobo as core
 from app_core import audit,db,permissoes,setores,campo_protocolo,formulario_campo,formulario_fluxo,formulario_piloto
 from app_core.formulario_revisao import versao as etag
-from app_core import ajuda, campo_push, campo_release, mapa_ovitrampas_campo, minhas_visitas, rg_consulta_campo
+from app_core import ajuda, campo_acompanhamento, campo_push, campo_release, mapa_ovitrampas_campo, minhas_visitas, rg_consulta_campo
 from app_core import geovsatt_openfreemap, release_notes
 
 bp=Blueprint('formularios_kobo',__name__)
@@ -414,6 +414,18 @@ def pacote_offline():
     if request.args.get("partes") == "1":
         partes = componentes_alterados(resposta["usuario"], partes)
     return jsonify({**resposta, **partes})
+
+
+@bp.route('/api/formularios/campo/acompanhamento', methods=['GET', 'POST'])
+def campo_acompanhamento_dados():
+    usuario = user()
+    if not formulario_piloto.habilitado(usuario):
+        return jsonify(erro="Acompanhamento indisponível para esta conta."), 403
+    if request.method == "POST":
+        campo_acompanhamento.comunicar(bh.db_target(), usuario, request.get_json(silent=True))
+    dia=campo_acompanhamento.hoje()
+    return jsonify(usuario=usuario["id_usuario"], data=dia.isoformat(),
+                   recebidos=campo_acompanhamento.recebidos_no_dia(bh.db_target(), usuario, dia))
 
 
 @bp.get('/api/formularios/kobo/versao-offline')

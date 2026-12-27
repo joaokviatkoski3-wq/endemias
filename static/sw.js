@@ -47,6 +47,11 @@ self.addEventListener('message', event => {
     event.waitUntil(caches.open(CACHE).then(clearPush)
       .then(()=>event.ports[0].postMessage(true),()=>event.ports[0].postMessage(false)));
   }
+  if(event.data?.type === 'CONFERIR_CAMPO' && event.ports[0]) {
+    event.waitUntil(conferirCampo(event.data.user).then(
+      resultado=>event.ports[0].postMessage(resultado),
+      ()=>event.ports[0].postMessage(null)));
+  }
   if(event.data?.type === 'PREPARAR_CAMPO' && event.ports[0]) {
     event.waitUntil(prepareField(event.data.user,event.data.contexto).then(validade=>event.ports[0].postMessage({validade}),
       ()=>event.ports[0].postMessage({erro:'Não foi possível preparar todas as páginas. Confira a conexão e tente de novo.'})));
@@ -73,6 +78,15 @@ self.addEventListener('notificationclick',event=>{
 async function fieldIdentity(cache) {
   const saved=await cache.match(FIELD_IDENTITY);
   return saved ? await saved.json().catch(()=>null) : null;
+}
+async function conferirCampo(user) {
+  const cache=await caches.open(FIELD_CACHE), identidade=await fieldIdentity(cache);
+  if(!identidade||identidade.usuario!==String(user))return null;
+  const paths=[FIELD_HOME,...(identidade.diaries||[])];
+  const respostas=await Promise.all(paths.map(path=>cache.match(fieldKey(path,identidade.pack))));
+  return {validade:identidade.validade, versao:identidade.versao, total: paths.length,
+    disponiveis:respostas.filter(page=>page?.headers.get('X-Endemias-User')===String(user)).length,
+    listaConhecida:Array.isArray(identidade.diaries)};
 }
 async function renovarCampo(user) {
   const epoch=fieldEpoch;

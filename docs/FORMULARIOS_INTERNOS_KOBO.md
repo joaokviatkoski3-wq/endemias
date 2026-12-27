@@ -391,3 +391,29 @@ Chrome no Android. O superadmin também tem acesso ao teste. O envio
 depende da configuração do ambiente e do aparelho inscrito. Os avisos
 externos usam mensagem genérica na tela bloqueada. Pendências, atualização
 do aplicativo e validade offline são sinalizadas na Central.
+
+## Etapa 8 — conferência do aparelho e da produção
+
+Em **Instalação e uso offline → Conferir aparelho**, a Central lê a validade
+informada pelo service worker, confere as páginas, os dados do RG e a
+quantidade de mosaicos da ortofoto. A tela também informa os diários,
+mapas, Agenda, espaço estimado pelo navegador e situação da permissão
+de localização. O teste de GPS é manual e mostra apenas a precisão.
+Em **Hoje em campo → Conferir produção**, os recebimentos do dia aparecem
+ao lado das visitas registradas e das pendências locais de qualquer data.
+Sem conexão, o resumo cita o horário da última consulta do dia disponível.
+
+Em **Formulários → Acompanhamento de campo**, a gestão consulta recebimentos
+por data, conta e setor. As colunas de revisão e registro representam a
+situação atual desses recebimentos. A conferência enviada pelo navegador
+guarda, por conta e setor, o horário no servidor, a versão e os totais de
+pendências e rascunhos. O painel mostra o último aparelho que comunicou
+uma conferência daquela conta. Os valores podem estar desatualizados entre
+comunicações e não são um inventário dos aparelhos do agente.
+
+A comunicação acontece com autenticação da conta e os totais locais são
+separados dos recebimentos calculados pelo servidor. São armazenados
+somente totais, versão e horário. A implantação requer a migração
+PostgreSQL 0070. O ensaio `scripts/testar_integridade_campo.py` cobre
+conferência offline, GPS simulado, fila pendente e recebimento após retorno
+da conexão.

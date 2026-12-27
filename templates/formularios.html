@@ -9,10 +9,44 @@
 </div>
 <nav class="form-tabs" aria-label="Áreas de formulários">
   <a class="{{ 'active' if aba=='campo' }}" href="/formularios" {% if aba=='campo' %}aria-current="page"{% endif %}>Formulários disponíveis</a>
-  {% if is_admin %}<a class="{{ 'active' if aba=='revisao' }}" href="/formularios?aba=revisao" {% if aba=='revisao' %}aria-current="page"{% endif %}>Revisão</a>{% endif %}
+  {% if is_admin %}
+    <a class="{{ 'active' if aba=='revisao' }}" href="/formularios?aba=revisao" {% if aba=='revisao' %}aria-current="page"{% endif %}>Revisão</a>
+    <a class="{{ 'active' if aba=='acompanhamento' }}" href="/formularios?aba=acompanhamento" {% if aba=='acompanhamento' %}aria-current="page"{% endif %}>Acompanhamento de campo</a>
+  {% endif %}
 </nav>
 {% if aba=='revisao' %}
   {% include "formularios_fila.html" %}
+{% elif aba=='acompanhamento' %}
+  <section class="campo-gestao" aria-labelledby="campo-gestao-titulo">
+    <h2 id="campo-gestao-titulo">Produção recebida e situação dos aparelhos</h2>
+    <form method="get" action="/formularios" class="campo-gestao-filtro">
+      <input type="hidden" name="aba" value="acompanhamento">
+      <label>Data de recebimento <input type="date" name="dia" value="{{ dia.isoformat() }}" required></label>
+      <button type="submit" class="btn btn-primary">Consultar</button>
+    </form>
+    {% if erro_data %}<p role="alert">{{ erro_data }}</p>{% endif %}
+    <p>Os recebimentos são do período consultado. As pendências correspondem à última situação enviada por um aparelho da conta, no horário indicado.</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th scope="col">Agente ou conta</th><th scope="col">Recebidos no dia</th><th scope="col">Aguardando conclusão</th><th scope="col">Registrados</th><th scope="col">Última conferência informada</th><th scope="col">Versão</th><th scope="col">Envios e rascunhos informados</th></tr></thead>
+      <tbody>
+        {% for linha in acompanhamento %}
+        {% set c=linha.comunicado %}
+        <tr>
+          <th scope="row">{{ linha.nome }} <small class="sub">{{ linha.conta }}</small></th>
+          <td>{{ linha.recebidos|default(0) }}</td><td>{{ linha.revisao|default(0) }}</td><td>{{ linha.registrados|default(0) }}</td>
+          {% if c %}
+          <td><time datetime="{{ c.comunicado_em }}">{{ c.comunicado_em[8:10] }}/{{ c.comunicado_em[5:7] }}/{{ c.comunicado_em[:4] }} · {{ c.comunicado_em[11:16] }}</time></td>
+          <td>{{ c.versao }}</td><td>{{ c.pendentes }} para enviar · {{ c.rascunhos }} rascunho(s)</td>
+          {% else %}
+          <td>Aguardando primeira conferência</td><td>—</td><td>—</td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="7">Nenhum recebimento ou conferência neste setor.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
 {% else %}
 {% if piloto_offline %}
 <p><a class="btn btn-primary" href="/formularios/campo-offline">Preparar formulários para uso offline</a></p>

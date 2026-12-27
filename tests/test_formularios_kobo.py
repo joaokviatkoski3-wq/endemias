@@ -524,6 +524,30 @@ class ApiFormularioTests(unittest.TestCase):
             refs = cliente.get("/api/formularios/rg/referencias").json
             self.assertIn("1:0001", refs["rg"]["versoes"])
 
+    def test_acompanhamento_separa_recebimentos_e_informe_por_conta_e_setor(self):
+        from app_core import campo_acompanhamento
+        endpoint = "/api/formularios/campo/acompanhamento"
+        ident = self.send().json["id"]
+        data = campo_acompanhamento.hoje().isoformat()
+        self.f.sql("UPDATE formularios SET enviado_em=? WHERE id_formulario=?", (data + "T10:15:00", ident))
+        self.f.sql("UPDATE usuarios SET nivel='usuario', id_agente=1 WHERE id_usuario=5")
+        agente = self.f.client('endemias', 5)
+        inicio = agente.get("/formularios/campo-offline")
+        self.assertIn("geolocation=(self)", inicio.headers["Permissions-Policy"])
+        self.assertIn("geolocation=()", agente.get(endpoint).headers["Permissions-Policy"])
+        dados = dict(usuario=5, versao="2.66.1", pendentes=3, rascunhos=2)
+        self.assertEqual(agente.post(endpoint, json={**dados, "usuario": 3}).status_code, 400)
+        self.assertEqual(agente.post(endpoint, json={**dados, "pendentes": -1}).status_code, 400)
+        self.assertEqual(agente.post(endpoint, json=dados).json["recebidos"], 1)
+        self.assertEqual(agente.get(endpoint).json["recebidos"], 1)
+        self.assertIn("3 para enviar", self.f.client('endemias', 1).get(
+            "/formularios?aba=acompanhamento").text)
+        self.assertNotIn("3 para enviar", agente.get("/formularios?aba=acompanhamento").text)
+        self.assertNotIn("3 para enviar", self.f.client('ambiental', 1).get(
+            "/formularios?aba=acompanhamento").text)
+        self.f.sql("UPDATE formularios SET enviado_em='2026-01-01T10:00:00' WHERE id_formulario=?", (ident,))
+        self.assertEqual(agente.get(endpoint).json["recebidos"], 0)
+
     def test_preparacao_reutiliza_componentes_e_envia_so_quarteirao_alterado(self):
         url = "/api/formularios/kobo/pacote-offline"
         inicial = self.client.get(url, query_string={"partes": "1"}).json

@@ -40,6 +40,7 @@
       <button class="btn btn-outline" id="campo-offline-sincronizar" type="button">Sincronizar envios</button>
       <a class="btn btn-outline" id="campo-continuar" hidden>Continuar rascunho</a>
       <a class="btn btn-primary" id="campo-favorito" hidden></a>
+      <button class="btn btn-outline" id="campo-conferir-dia" type="button">Conferir produção</button>
     </div>
     <p id="campo-ultimo-envio" class="campo-hoje-nota" hidden></p>
     <span id="campo-sync-status" role="status"></span>
@@ -122,6 +123,7 @@
   {% if offline %}
   <details class="campo-painel" id="campo-dispositivo">
     <summary>Instalação e uso offline <span id="campo-atualizacao-indicador" hidden aria-label="Atualização disponível">●</span></summary>
+    <button class="btn btn-outline" id="campo-conferir-aparelho" type="button">Conferir aparelho</button>
     <p id="campo-offline-status" role="status">Verificando este aparelho…</p>
     <p id="campo-offline-espaco"></p>
     <ul id="campo-offline-componentes" class="campo-lista-fila" hidden></ul>
@@ -144,6 +146,32 @@
     </details>
     {% endif %}
   </details>
+  <dialog id="campo-dialogo-aparelho" class="campo-dialogo" aria-labelledby="campo-aparelho-titulo">
+    <div class="campo-atualizacao-corpo">
+      <h2 id="campo-aparelho-titulo">Conferir aparelho</h2>
+      <p id="campo-aparelho-status" role="status">Verificando…</p>
+      <ul id="campo-aparelho-lista" class="campo-lista-fila"></ul>
+      <div class="campo-painel-acoes">
+        <button class="btn btn-outline" id="campo-testar-gps" type="button">Testar localização</button>
+        <form method="dialog"><button class="btn btn-outline">Fechar</button></form>
+      </div>
+      <p id="campo-aparelho-gps" role="status"></p>
+    </div>
+  </dialog>
+  <dialog id="campo-dialogo-dias" class="campo-dialogo" aria-labelledby="campo-producao-titulo">
+    <div class="campo-atualizacao-corpo">
+      <h2 id="campo-producao-titulo">Produção do dia</h2>
+      <p id="campo-producao-status" role="status">Consultando…</p>
+      <ul id="campo-producao-lista" class="campo-lista-fila"></ul>
+      <p class="campo-hoje-nota">As pendências e os rascunhos incluem todas as datas deste aparelho.</p>
+      <p id="campo-producao-sync-status" role="status"></p>
+      <div class="campo-painel-acoes">
+        <button class="btn btn-primary" id="campo-producao-sync" type="button">Sincronizar envios</button>
+        <a class="btn btn-outline" id="campo-producao-visitas" href="/formularios/campo-offline/minhas-visitas">Conferir visitas do dia</a>
+        <form method="dialog"><button class="btn btn-outline">Fechar</button></form>
+      </div>
+    </div>
+  </dialog>
   <dialog id="campo-instalar-instrucoes" class="campo-dialogo" aria-labelledby="campo-instalar-titulo">
     <div class="campo-atualizacao-corpo">
       <h2 id="campo-instalar-titulo">Instalar Central de campo</h2>
