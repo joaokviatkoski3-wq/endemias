@@ -84,6 +84,23 @@ class CampoPushTests(unittest.TestCase):
                 enviar.assert_called_once_with(ENDPOINT_ATUAL,self.key,self.subject)
                 self.assertEqual(cliente.get(url, **https).json["teste_estado"], "aceito")
 
+    def test_agente_fora_do_piloto_pode_aderir_e_receber_resultados(self):
+        self.f.sql("UPDATE usuarios SET nivel='usuario', setor='endemias', id_agente=1 WHERE id_usuario=3")
+        self.f.apps["endemias"].config["ACESSO_EXTERNO"] = True
+        with patch.object(campo_push, "chave", return_value=self.key):
+            cliente = self.f.client("endemias", 3)
+            url = "/api/formularios/campo-push"
+            https = {"base_url": "https://localhost"}
+            self.assertEqual(cliente.get(url, **https).json["modo"], "campo")
+            self.assertIsNone(campo_push.status(self.path, 3)["aparelho"])
+            resposta = cliente.post(url, json={"usuario": 3, "acao": "ativar", "endpoint": ENDPOINT}, **https)
+            self.assertEqual(resposta.status_code, 200, resposta.json)
+        with patch.object(campo_push.avisos_campo, "pendentes_push", return_value=[("ficticio", "1")]) as pendentes, \
+                patch.object(campo_push, "enviar", return_value=201) as envio:
+            campo_push.verificar_resultados(self.path,self.key,self.subject)
+            self.assertEqual(pendentes.call_args.args[1:3], (3, 1))
+            envio.assert_called_once_with(ENDPOINT,self.key,self.subject)
+
     def test_atualizacao_reune_so_os_resumos_das_versoes_puladas(self):
         cliente = self.f.client("endemias")
         with patch.object(campo_release, "APP_VERSION", "2.14.2"), patch.object(

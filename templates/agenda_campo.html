@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/static/css/central_campo.css?v={{ APP_VERSION }}">
 {% endblock %}
 {% block content %}
-<section id="campo-agenda" class="campo-central campo-agenda" data-usuario="{{ usuario_atual.id_usuario }}">
+<section id="campo-agenda" class="campo-central campo-agenda" data-usuario="{{ usuario_atual.id_usuario }}" data-agente="{{ agente_agenda or '' }}">
   <header class="campo-central-titulo">
     <h1>Agenda</h1>
     <a class="btn btn-outline" href="{{ url_for('formularios_kobo.campo_offline') }}">Voltar à Central</a>
@@ -17,11 +17,15 @@
     <button class="btn btn-outline" type="button" id="agenda-proximo" aria-label="Próximo mês">›</button>
     <button class="btn btn-outline" type="button" id="agenda-hoje">Hoje</button>
   </div>
+  <div class="campo-agenda-acoes">
+    {% if agente_agenda %}<label><input id="agenda-meus" type="checkbox"> Minhas atividades e feriados</label>{% endif %}
+    <button class="btn btn-outline" type="button" id="agenda-seguinte" hidden></button>
+  </div>
   <p id="agenda-status" role="status">Carregando agenda…</p>
   <div class="campo-agenda-grade" id="agenda-grade" aria-label="Calendário mensal"></div>
   <div class="campo-agenda-legenda" id="agenda-legenda" aria-label="Legenda das cores"></div>
   <section id="agenda-detalhes" aria-labelledby="agenda-eventos-titulo" hidden>
-    <h2 id="agenda-eventos-titulo">Detalhes do dia</h2>
+    <h2 id="agenda-eventos-titulo" tabindex="-1">Detalhes do dia</h2>
     <div class="campo-agenda-lista" id="agenda-eventos"></div>
   </section>
 </section>

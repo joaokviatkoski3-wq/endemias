@@ -34,6 +34,8 @@
       <div><dt>Rascunhos no aparelho</dt><dd id="campo-hoje-rascunhos">—</dd></div>
     </dl>
     <p id="campo-hoje-fonte" class="campo-hoje-nota"></p>
+    {% if mapa_ovitrampas %}<a class="campo-proxima-atividade" id="campo-proxima-atividade" hidden></a>{% endif %}
+    <p id="campo-validade-aviso" class="campo-hoje-nota" hidden></p>
     <div class="campo-hoje-acoes">
       <button class="btn btn-outline" id="campo-offline-sincronizar" type="button">Sincronizar envios</button>
       <a class="btn btn-outline" id="campo-continuar" hidden>Continuar rascunho</a>

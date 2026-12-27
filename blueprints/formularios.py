@@ -170,11 +170,11 @@ def campo_push_api():
     modo = campo_push.modo(usuario)
     if (not current_app.config.get("ACESSO_EXTERNO") or not request.is_secure
             or setores.atual() != "endemias" or not path or not modo):
-        return jsonify({"erro": "Notificações do aparelho reservadas ao piloto."}), 403
+        return jsonify({"erro": "Notificações do aparelho indisponíveis para esta conta."}), 403
     target = bh.db_target()
     sid = session.get("sessao_id")
     if not sid or (modo == "campo" and not escopo_agente.agente_proprio(target, usuario)):
-        return jsonify({"erro": "Entre com a conta de campo vinculada ao agente do piloto."}), 403
+        return jsonify({"erro": "Entre com uma conta de campo vinculada a um agente ativo."}), 403
     try:
         public = campo_push.chave_publica(campo_push.chave(path))
     except (OSError, ValueError, ImportError):
@@ -185,7 +185,7 @@ def campo_push_api():
                         **campo_push.status(target, ident), "csrf": generate_csrf()})
     body = request.get_json(silent=True)
     if not isinstance(body, dict) or body.get("usuario") != ident:
-        return jsonify({"erro": "Reabra o aplicativo na conta do piloto."}), 403
+        return jsonify({"erro": "Reabra o aplicativo na mesma conta."}), 403
     try:
         acao, endpoint = body.get("acao"), body.get("endpoint")
         if acao == "ativar":

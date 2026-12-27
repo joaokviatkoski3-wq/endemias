@@ -54,6 +54,14 @@
       <label class="campo-mapa-opcao"><input type="checkbox" id="campo-mapa-quarteiroes" checked> Mostrar quarteirões</label>
       <label class="campo-mapa-opcao"><input type="checkbox" id="campo-mapa-etiquetas" checked> Números dos quarteirões</label>
     </div>
+    <div class="campo-mapa-rota" id="campo-mapa-rota" hidden>
+      <p id="campo-mapa-parada" role="status"></p>
+      <div class="campo-painel-acoes">
+        <button class="btn btn-outline" id="campo-mapa-parada-anterior" type="button">Anterior</button>
+        <button class="btn btn-outline" id="campo-mapa-parada-proxima" type="button">Próxima parada</button>
+      </div>
+    </div>
+    <button class="btn btn-outline campo-mapa-enquadrar" id="campo-mapa-enquadrar" type="button">Enquadrar mapa</button>
     <p id="campo-mapa-download-status" role="status"></p>
     <p class="campo-mapa-ajuda">Pressione o mapa para copiar as coordenadas de um ponto.</p>
   </details>

@@ -30,15 +30,16 @@ def conta_piloto():
 
 
 def modo(usuario):
-    piloto = conta_piloto()
-    if not piloto or usuario.get("somente_laboratorio"):
+    if usuario.get("somente_laboratorio") or usuario.get("setor") != "endemias":
         return None
-    if (usuario.get("id_agente") and usuario.get("setor") == "endemias"
-            and usuario.get("nivel") in {"usuario", "operador", "admin", "superadmin"}
-            and str(usuario.get("usuario", "")).casefold() == piloto):
-        return "campo"
-    if usuario.get("nivel") == "superadmin":
+    nivel = usuario.get("nivel")
+    if nivel == "superadmin":
+        if (usuario.get("id_agente") and conta_piloto()
+                and str(usuario.get("usuario", "")).casefold() == conta_piloto()):
+            return "campo"
         return "teste"
+    if usuario.get("id_agente") and nivel in {"usuario", "operador", "admin"}:
+        return "campo"
     return None
 
 
@@ -119,7 +120,7 @@ def inscrever(target, usuario, sid, endpoint):
     endpoint = validar_endpoint(endpoint)
     acesso = modo(usuario)
     if not acesso:
-        raise ValueError("Conta fora do piloto de avisos.")
+        raise ValueError("Notificações indisponíveis para esta conta.")
     agente = usuario["id_agente"] if acesso == "campo" else None
     with closing(db.connect(target)) as conn, conn:
         conn.execute("""INSERT INTO campo_push_aparelhos
@@ -159,7 +160,7 @@ def testar(target, usuario, endpoint):
 
 
 def verificar_resultados(target, key, assunto, agora=None):
-    """Agrupa resultados novos do piloto em um único aviso por verificação."""
+    """Agrupa resultados novos da conta em um único aviso por verificação."""
     agora = agora or datetime.now()
     with closing(visitas_integradas.connect(target)) as conn, conn:
         if conn.backend == "postgresql" and not conn.execute(
@@ -169,8 +170,8 @@ def verificar_resultados(target, key, assunto, agora=None):
                    u.nivel, u.usuario, u.setor, a.ativo AS agente_ativo
             FROM usuarios u LEFT JOIN agentes a ON a.id_agente=u.id_agente
               JOIN campo_push_aparelhos p ON p.id_usuario=u.id_usuario
-            WHERE u.ativo=1 AND (LOWER(u.usuario)=? OR u.nivel='superadmin')
-            ORDER BY u.id_usuario""", (conta_piloto(),)).fetchall()
+            WHERE u.ativo=1 AND u.setor='endemias'
+            ORDER BY u.id_usuario""").fetchall()
         for user in users:
             _verificar_aparelho(conn, dict(user), key, assunto, agora)
 
@@ -223,14 +224,14 @@ def _verificar_aparelho(conn, user, key, assunto, agora):
 
 def iniciar(config):
     path = os.environ.get(CHAVE_ENV)
-    if not path or not config.get("ACESSO_EXTERNO") or not conta_piloto():
+    if not path or not config.get("ACESSO_EXTERNO"):
         return None
     try:
         key = chave(path)
         assunto = "https://" + config["TRUSTED_HOSTS"][0]
         target = db.configured_target(config)
     except Exception:
-        LOG.error("Web Push indisponível. Confira as configurações do piloto.")
+        LOG.error("Web Push indisponível. Confira as configurações de notificações.")
         return None
     parar = Event()
 

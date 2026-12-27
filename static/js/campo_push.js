@@ -7,7 +7,7 @@
     history.replaceState(null,'','/formularios/campo-offline');
     sino.click();
   }
-  if(!box || !window.isSecureContext || !('PushManager' in window) || !('Notification' in window))return;
+  if(!box)return;
   const usuario=Number(document.getElementById('campo-avisos').dataset.usuario);
   const status=document.getElementById('campo-push-status');
   const ativar=document.getElementById('campo-push-ativar');
@@ -15,6 +15,8 @@
   const desativar=document.getElementById('campo-push-desativar');
   const endpoint='/api/formularios/campo-push';
   let registration,config,subscription,busy=false;
+  const compativel=window.isSecureContext&&'PushManager' in window&&'Notification' in window&&
+    navigator.userAgent.includes('Android')&&navigator.userAgent.includes('Chrome/');
   const ativos=()=>config.modo==='teste'?'Avisos de teste ativos neste aparelho.':'Avisos com o app fechado estão ativos neste aparelho.';
   const estadosTeste={
     agendado:'Teste agendado. Feche o app sem tocar em Sair e bloqueie a tela.',
@@ -27,7 +29,7 @@
         body:JSON.stringify({usuario,acao,endpoint:subscription?.endpoint})}:{})});
     const data=await response.json().catch(()=>({}));
     if(!response.ok || (!acao && data.usuario!==usuario)){
-      throw Error(data.erro||'Entre na conta do piloto para configurar os avisos.');
+      throw Error(data.erro||'Entre com a sua conta para configurar os avisos.');
     }
     return data;
   }
@@ -42,7 +44,12 @@
     testar.hidden=desativar.hidden=!ativo;
   }
   async function carregar(){
-    if(busy||!navigator.onLine)return;
+    if(busy)return;
+    if(!navigator.onLine){
+      box.hidden=false;
+      dizer('Conecte-se para conferir ou alterar as notificações deste aparelho.');
+      return;
+    }
     try {
       config=await api();
     } catch {
@@ -50,14 +57,15 @@
       return;
     }
     box.hidden=false;
-    if(!navigator.userAgent.includes('Android') || !navigator.userAgent.includes('Chrome/')){
-      dizer('Para participar do piloto, use o app instalado pelo Chrome no Android.');
+    if(!compativel){
+      dizer('Os avisos com o app fechado estão disponíveis no Chrome para Android.');
+
       return;
     }
     registration=await navigator.serviceWorker.getRegistration();
     const workerVersion=registration?.active && new URL(registration.active.scriptURL).searchParams.get('v');
     if(workerVersion!==document.documentElement.dataset.versao){
-      dizer('Na Central de campo, abra Diários de campo e atualize o aplicativo para ativar os avisos.');
+      dizer('Na Central de campo, abra Instalação e uso offline e atualize o aplicativo para ativar os avisos.');
       return;
     }
     subscription=await registration.pushManager.getSubscription();
@@ -149,7 +157,7 @@
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden&&document.getElementById('campo-avisos')?.open)carregar().catch(()=>{box.hidden=true;});
   });
-  navigator.serviceWorker.addEventListener('message',event=>{
+  navigator.serviceWorker?.addEventListener('message',event=>{
     if(event.data?.type==='BLOQUEAR_CAMPO')box.hidden=true;
   });
   if(document.getElementById('campo-avisos')?.open)carregar().catch(()=>{box.hidden=true;});

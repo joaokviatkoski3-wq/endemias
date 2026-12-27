@@ -26,6 +26,11 @@
   let baseAtiva = null;
   let sequenciaBase = 0;
   let ruas, quadras, rotulos;
+  let paradas=[], indiceParada=-1, posicaoGPS=null, precisaoGPS=null;
+  const chaveVista='campo-mapa-vista:'+owner;
+  let vista;
+  try { vista=JSON.parse(sessionStorage.getItem(chaveVista)||'null'); } catch {}
+
   const versao = encodeURIComponent(document.documentElement.dataset.versao);
   const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 22, maxNativeZoom: 19, attribution: 'Imagens © Esri e colaboradores',
@@ -231,13 +236,33 @@
     $('base').dataset.escolhida = '1';
     selecionarBase();
   });
-  window.addEventListener('offline', async () => {
-    if (!$('base').dataset.escolhida) {
-      const copia = await window.CampoOffline.pacote(owner).catch(() => null);
-      if (copia?.ortofoto) $('base').value = 'ortofoto-offline';
+  async function conferirBases(online=navigator.onLine){
+    const copia=await window.CampoOffline.pacote(owner).catch(()=>null);
+    const protomaps=await window.caches?.match('/static/vendor/protomaps/almirante.pmtiles?v='+versao).catch(()=>null);
+    if(bloqueado)return;
+    const disponiveis={municipal:true,openfreemap:online,ortofoto:online,esri:online,'esri-ruas':online,
+      'openfreemap-offline':Boolean(copia?.base_openfreemap),
+      'ortofoto-offline':Boolean(copia?.ortofoto),protomaps:Boolean(online||protomaps)};
+    for(const opcao of $('base').options){
+      opcao.disabled=!disponiveis[opcao.value];
+      opcao.dataset.rotulo??=opcao.textContent;
+      opcao.textContent=opcao.dataset.rotulo+(opcao.disabled?' · indisponível':'');
     }
-    if ($('base').value !== 'municipal') selecionarBase();
-  });
+    return disponiveis;
+  }
+  async function redeMudou(){
+    const bases=await conferirBases();
+    if(!bases)return;
+    const atual=$('base').value;
+    if(!bases[atual]){
+      $('base').value=bases['ortofoto-offline']?'ortofoto-offline':
+        bases['openfreemap-offline']?'openfreemap-offline':'municipal';
+      await selecionarBase();
+    }
+  }
+  window.addEventListener('offline',redeMudou);
+  window.addEventListener('online',redeMudou);
+
   function aviso(texto) {
     $('retorno').textContent = texto;
     $('retorno').hidden = !texto;
@@ -270,14 +295,68 @@
       ficha.append(texto('dt', label), texto('dd', valor));
     }
     caixa.append(ficha);
+    const i=paradas.findIndex(item=>item===feicao);
+    if(i>=0){
+      const nav=texto('div','');
+      nav.className='campo-painel-acoes';
+      const anterior=texto('button','Anterior'), proxima=texto('button','Próxima parada');
+      anterior.type=proxima.type='button';
+      anterior.className=proxima.className='btn btn-outline';
+      anterior.disabled=i===0;
+      proxima.disabled=i===paradas.length-1;
+      anterior.onclick=()=>mostrarParada(i-1);
+      proxima.onclick=()=>mostrarParada(i+1);
+      nav.append(anterior,proxima);
+      caixa.append(nav);
+    }
     return caixa;
   }
+
+  function atualizarParada(){
+    const item=paradas[indiceParada];
+    let mensagem=item?`Parada ${indiceParada+1} de ${paradas.length} · Ovitrampa ${item.properties.ovitrampa_id}`:
+      `${paradas.length} parada(s) com coordenadas`;
+    if(item&&posicaoGPS){
+      const [lon,lat]=item.geometry.coordinates;
+      const metros=mapa.distance(posicaoGPS,[lat,lon]);
+      mensagem+=' · cerca de '+(metros>=1000?(metros/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km':Math.round(metros)+' m');
+      if(precisaoGPS>50)mensagem+=' · GPS com baixa precisão';
+    }
+    $('parada').textContent=mensagem;
+    $('parada-anterior').disabled=indiceParada<=0;
+    $('parada-proxima').disabled=indiceParada>=paradas.length-1;
+  }
+  function mostrarParada(indice){
+    const item=paradas[indice];
+    if(!item||bloqueado)return;
+    indiceParada=indice;
+    acompanhando=false;
+    const [lon,lat]=item.geometry.coordinates;
+    const onde=[lat,lon];
+    mapa.setView(onde,Math.max(17,mapa.getZoom()),{animate:false});
+    L.popup().setLatLng(onde).setContent(detalhes(item)).openOn(mapa);
+    atualizarParada();
+  }
+  $('parada-anterior').onclick=()=>mostrarParada(indiceParada-1);
+  $('parada-proxima').onclick=()=>mostrarParada(indiceParada+1);
+  $('enquadrar').onclick=()=>{
+    acompanhando=false;
+    const limites=$('diario').value?marcas?.getBounds():quadras?.getBounds();
+    if(limites?.isValid())mapa.fitBounds(limites,{maxZoom:17,padding:[25,25],animate:false});
+  };
 
   function atualizarPontos(ajustar = false) {
     if (!dados) return;
     const diario = $('diario').value;
     const pontos = dados.ovitrampas.features.filter(({properties: p}) =>
       !diario || p.diarios.some(d => String(d.id) === diario));
+    mapa.closePopup();
+    const ordem=feature=>Number(feature.properties.diarios.find(item=>String(item.id)===diario)?.ordem)||Infinity;
+    paradas=diario?pontos.filter(item=>item.properties.situacao!=='Inativa').sort((a,b)=>
+      ordem(a)-ordem(b)||String(a.properties.ovitrampa_id).localeCompare(String(b.properties.ovitrampa_id),'pt-BR',{numeric:true})):[];
+    indiceParada=-1;
+    $('rota').hidden=!diario;
+    atualizarParada();
     marcas?.remove();
     marcas = L.geoJSON(pontos, {
       pointToLayer: (feature, posicao) => {
@@ -290,7 +369,10 @@
       },
       onEachFeature: (feature, marker) => {
         marker.on('click', () => {
-          if (!modoColeta) L.popup().setLatLng(marker.getLatLng()).setContent(detalhes(feature)).openOn(mapa);
+          if(modoColeta)return;
+          const indice=paradas.indexOf(feature);
+          if(indice>=0){indiceParada=indice;atualizarParada();}
+          L.popup().setLatLng(marker.getLatLng()).setContent(detalhes(feature)).openOn(mapa);
         });
       },
     }).addTo(mapa);
@@ -335,6 +417,7 @@
     acompanhando = false;
     gps?.remove();
     gps = null;
+    posicaoGPS=null;precisaoGPS=null;atualizarParada();
     $('gps').setAttribute('aria-pressed', 'false');
     $('gps').textContent = 'Minha localização';
   }
@@ -349,6 +432,7 @@
     $('gps').textContent = 'Parar localização';
     vigia = navigator.geolocation.watchPosition(({coords}) => {
       const centro = [coords.latitude, coords.longitude];
+      posicaoGPS=centro;precisaoGPS=coords.accuracy;atualizarParada();
       if (!gps) gps = L.layerGroup([
         L.circle(centro, {pane: 'gps', radius: coords.accuracy, color: '#176ed0', weight: 1, interactive: false}),
         L.circleMarker(centro, {pane: 'gps', radius: 8, color: '#fff', weight: 2, fillColor: '#176ed0',
@@ -413,9 +497,12 @@
   window.addEventListener('pagehide', pararGPS);
   window.addEventListener('campo-bloqueado', () => {
     bloqueado = true;
+    try {sessionStorage.removeItem(chaveVista);} catch {}
     pararGPS();
     mapa.remove();
     $('ponto').hidden = true;
+    $('rota').hidden=true;
+    $('enquadrar').disabled=true;
     $('diario').replaceChildren(new Option('Todos', ''));
     for (const id of ['diario', 'gps', 'base', 'quarteiroes', 'etiquetas']) $(id).disabled = true;
     $('status').textContent = 'Entre novamente na sua conta para abrir o mapa.';
@@ -447,11 +534,27 @@
       $('diario').add(new Option(nome, id));
     }
     if (quadras.getBounds().isValid()) mapa.fitBounds(quadras.getBounds(), {animate: false});
+    if(vista && [...$('diario').options].some(opcao=>opcao.value===vista.diario))$('diario').value=vista.diario;
     atualizarPontos();
+    if(Array.isArray(vista?.centro)&&vista.centro.length===2&&vista.centro.every(Number.isFinite)&&
+        Number.isFinite(vista.zoom)&&vista.zoom>=10&&vista.zoom<=22){
+      mapa.setView(vista.centro,vista.zoom,{animate:false});
+    }
+    const guardarVista=()=>{
+      if(bloqueado)return;
+      const centro=mapa.getCenter();
+      try {sessionStorage.setItem(chaveVista,JSON.stringify({
+        diario:$('diario').value,centro:[centro.lat,centro.lng],zoom:mapa.getZoom()
+      }));} catch {}
+    };
+    mapa.on('moveend',guardarVista);
+    $('diario').addEventListener('change',guardarVista);
     etiquetas(ruas, quadras);
     if (!$('base').dataset.escolhida) {
-      const copia = await window.CampoOffline.pacote(owner).catch(() => null);
-      $('base').value = dados.offline ? (copia?.ortofoto ? 'ortofoto-offline' : 'openfreemap-offline') : 'openfreemap';
+      const bases=await conferirBases(!dados.offline&&navigator.onLine);
+      if(!bases)return;
+      $('base').value=bases.openfreemap?'openfreemap':bases['ortofoto-offline']?'ortofoto-offline':
+        bases['openfreemap-offline']?'openfreemap-offline':'municipal';
       await selecionarBase();
     }
     atualizarCamadas();

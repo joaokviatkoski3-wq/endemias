@@ -22,6 +22,7 @@ SITUACOES = {
     "oficializado": "Registrado",
 }
 TIPOS_OFICIAIS = (*work_types.WORK_TYPE_CODES, "LIRA")
+EM_ANDAMENTO = ("enviado", "em_revisao", "aprovado")
 ATIVIDADES_VISITA = {"kobo_" + codigo for codigo in (*work_types.WORK_TYPE_CODES, "BRI", "RECOLHIMENTO", "ESPOROTRICOSE")}
 TUBO = re.compile(r"(?:(?:numero|nmero|num|n)(?:do|de)?)?(?:tubo|tubito)[0-9]*$")
 CAMPOS_DIARIO = {
@@ -77,7 +78,10 @@ def _diarios(conn, ident, tipos, status):
     marcas = ",".join("?" for _ in tipos)
     params = [ident, *tipos]
     where = ""
-    if status:
+    if status == "revisao":
+        where = " AND status IN (?,?,?)"
+        params.extend(EM_ANDAMENTO)
+    elif status:
         where = " AND status=?"
         params.append(status)
     rows = conn.execute(
@@ -259,7 +263,7 @@ def pesquisar(target, usuario, args, *, copia=False):
     tipo, status = args.get("tipo", ""), args.get("status", "")
     if tipo and tipo not in catalogo:
         raise ValueError("Selecione uma atividade disponível para esta conta.")
-    if status and status not in SITUACOES:
+    if status and status not in SITUACOES and status != "revisao":
         raise ValueError("Selecione uma situação válida.")
     try:
         inicio, fim = (date.fromisoformat(args[key]).isoformat() if args.get(key) else ""
@@ -307,7 +311,8 @@ def pesquisar(target, usuario, args, *, copia=False):
         finally:
             conn.close()
     if status:
-        itens = [item for item in itens if item["status"] == status]
+        aceitos = EM_ANDAMENTO if status == "revisao" else (status,)
+        itens = [item for item in itens if item["status"] in aceitos]
     totais = {
         "visitas": sum(item["status"] == "oficializado" and item["tipo"] in ATIVIDADES_VISITA for item in itens),
         "revisao": sum(item["status"] in {"enviado","em_revisao","devolvido","aprovado"}

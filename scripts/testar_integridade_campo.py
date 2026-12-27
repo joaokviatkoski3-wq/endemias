@@ -46,6 +46,34 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
     with closing(db.connect(str(dbpath))) as conn, conn:
         formularios.ensure_schema(conn)
         conn.execute("UPDATE usuarios SET id_agente=1 WHERE usuario='ficticio4'")
+    from datetime import date
+    from app_core import mapa_ovitrampas_campo, ovitrampas
+    original_mapa = mapa_ovitrampas_campo.pacote
+
+    def mapa_ficticio(*args):
+        dados = original_mapa(*args)
+        dados["diarios"] = [{"id": 1, "nome": "Diário teste", "sem_coordenadas": 0}]
+        dados["ovitrampas"] = {"type": "FeatureCollection", "features": [
+            {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-49.31 + parada/1000, -25.32]},
+             "properties": {"ovitrampa_id": f"OX{parada}", "situacao": "Ativa",
+                            "diarios": [{"id": 1, "nome": "Diário teste", "ordem": parada}]}}
+            for parada in (2, 1)
+        ]}
+        return dados
+
+    def agenda_ficticia(target, ano):
+        hoje = date.today()
+        dia = hoje if ano == hoje.year else date(ano, 1, 10)
+        return {"eventos": [
+            {"data": dia.isoformat(), "movimento": "troca", "movimento_label": "Troca",
+             "grupo_nome": "Grupo A", "grupo_cor": "#15833a", "agentes": [{"id_agente": 1}]},
+            {"data": dia.isoformat(), "movimento": "troca", "movimento_label": "Troca",
+             "grupo_nome": "Grupo B", "grupo_cor": "#234589", "agentes": [{"id_agente": 2}]},
+            {"data": dia.isoformat(), "movimento": "feriado", "grupo_nome": "Feriado de teste"}
+        ]}
+
+    mapa_ovitrampas_campo.pacote = mapa_ficticio
+    ovitrampas.calendario_dados = agenda_ficticia
     from app import create_app
     from waitress import create_server
     from playwright.sync_api import sync_playwright, expect
@@ -107,7 +135,7 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
                                "tipo": "image/jpeg", "proximo": None if cursor else "12/1/2"})
 
         page.route("**/openfreemap", base_offline)
-        page.route("**/ortofoto", lambda rota: rota.fulfill(json={"id": "ortofoto-teste", "versao": 13}))
+        page.route("**/ortofoto", lambda rota: rota.fulfill(json={"id": "ortofoto-teste", "versao": 13, "limites": [-49.5, -25.5, -49.2, -25.2], "zoom_min": 12, "zoom_max": 18}))
         page.route("**/ortofoto/13/pacote?*", ortofoto_offline)
         page.locator("#campo-dispositivo > summary").click()
         page.click("#campo-offline-preparar")
@@ -134,6 +162,30 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         assert len(estados_rg[-1]["linhas"]) == 1
         assert transferencias == {"inicio": 1, "restante": 2, "base": 1, "reuso": 1}, transferencias
         context.set_offline(True)
+        page.click("#campo-proxima-atividade")
+        expect(page.locator("#agenda-status")).to_contain_text("Cópia offline")
+        expect(page.locator(".campo-agenda-marcas span")).to_have_count(3)
+        page.check("#agenda-meus")
+        expect(page.locator(".campo-agenda-marcas span")).to_have_count(2)
+        page.click("#agenda-seguinte")
+        expect(page.locator("#agenda-eventos")).to_contain_text("Grupo A")
+        expect(page.locator("#agenda-eventos")).to_contain_text("Feriado de teste")
+        expect(page.locator("#agenda-eventos")).not_to_contain_text("Grupo B")
+        page.goto(home+"/mapa-ovitrampas")
+        expect(page.locator("#campo-mapa-status")).to_contain_text("2 ovitrampas")
+        page.locator("#campo-mapa-menu > summary").click()
+        expect(page.locator('#campo-mapa-base option[value="esri"]')).to_be_disabled()
+        expect(page.locator("#campo-mapa-base")).to_have_value("ortofoto-offline")
+        page.select_option("#campo-mapa-diario","1")
+        page.click("#campo-mapa-parada-proxima")
+        expect(page.locator(".leaflet-popup")).to_contain_text("Ovitrampa OX1")
+        page.locator(".leaflet-popup").get_by_role("button",name="Próxima parada").click()
+        expect(page.locator(".leaflet-popup").filter(has_text="Ovitrampa OX2")).to_be_visible()
+        context.grant_permissions(["geolocation"])
+        context.set_geolocation({"latitude": -25.32, "longitude": -49.3098, "accuracy": 12})
+        page.click("#campo-mapa-gps")
+        expect(page.locator("#campo-mapa-parada")).to_contain_text("cerca de")
+        page.click("#campo-mapa-gps")
         page.goto(home)
         expect(page.locator("#campo-conexao")).to_have_text("Sem internet")
         expect(page.locator("#campo-hoje-fonte")).to_contain_text("Visitas consultadas")
@@ -231,8 +283,11 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         expect(page.locator("#rgc-envios")).to_contain_text("Em revisão")
         page.goto(url+"/formularios/campo-offline/minhas-visitas")
         expect(page.get_by_role("button", name="Ver devolvidos")).to_have_count(0)
+        page.click('[data-situacao="revisao"]')
         expect(page.locator(".campo-visita-situacao").get_by_text("Em revisão", exact=True)).to_be_visible()
+        page.locator("#campo-visitas-itens summary").first.click()
+        expect(page.locator(".campo-visita-passos")).to_contain_text("Recebido pelo sistema")
         assert not errors, errors
         browser.close()
     server.close()
-    print("OK - painel e diários offline, retomada, RG e sincronização sem duplicação.")
+    print("OK - Central offline, Agenda com sobreposição, rota com GPS simulado e acompanhamento dos envios.")

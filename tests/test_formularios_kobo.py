@@ -372,7 +372,7 @@ class ApiFormularioTests(unittest.TestCase):
         dados = {'eventos': [
             {'data': '2026-12-10', 'movimento': 'troca', 'movimento_label': 'Troca',
              'grupo_nome': 'Grupo fictício', 'grupo_localidades': 'Localidade fictícia',
-             'agentes_nomes': 'Agente fictício', 'ciclo': '14', 'observacoes': 'Ensaio'},
+             'agentes_nomes': 'Agente fictício', 'agentes': [{'id_agente': 1}], 'ciclo': '14', 'observacoes': 'Ensaio'},
             {'data': '2026-12-25', 'movimento': 'feriado', 'movimento_label': 'Feriado',
              'grupo_nome': 'Natal'},
         ]}
@@ -382,6 +382,7 @@ class ApiFormularioTests(unittest.TestCase):
             self.assertEqual(resposta.json['usuario'], 5)
             self.assertEqual([item['movimento'] for item in resposta.json['eventos']], ['troca', 'feriado'])
             self.assertEqual(resposta.json['eventos'][0]['observacoes'], 'Ensaio')
+            self.assertEqual(resposta.json['eventos'][0]['agentes_ids'], [1])
             self.assertEqual(consulta.call_args.args[1], 2026)
             self.assertIn('no-store', resposta.headers['Cache-Control'])
             self.assertEqual(self.client.get(url, query_string={'ano': 'abc'}).status_code, 400)

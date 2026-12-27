@@ -11,6 +11,8 @@
   const atividades = new Map(Array.from(form.elements.tipo.options, o => [o.value, o.text]));
   const situacoes = new Map(Array.from(form.elements.status.options, o => [o.value, o.text]));
   const rg = 'rg_atualizacao';
+  const emAndamento = ['enviado','em_revisao','aprovado'];
+  const atalhos = [...root.querySelectorAll('[data-situacao]')];
   const inicio = new URLSearchParams(location.search);
   for (const campo of filtros) form.elements[campo].value = (privados.includes(campo) ? null : inicio.get(campo)) || '';
   let pagina = Math.max(Number.parseInt(inicio.get('pagina'), 10) || 1, 1);
@@ -50,7 +52,8 @@
         status: row.pendente_envio ? (row.erro ? 'corrigir' : row.status === 'enviado' ? 'fila' : 'rascunho')
           : row.servidor_status || row.status, localidade: payload.localidade, quarteirao: payload.quarteirao,
         logradouro: [...new Set((payload.linhas || []).map(linha => linha.logradouro).filter(Boolean))].join(' · '),
-        href: '/formularios/rg-campo?aba=envios' };
+        href: row.pendente_envio && (row.status==='rascunho'||row.erro)
+          ? '/formularios/rg-campo?local='+encodeURIComponent(row.uuid) : '/formularios/rg-campo?aba=envios' };
     }
 
     const cache = pacote?.esquemas?.[row.tipo];
@@ -83,13 +86,10 @@
     const li = elemento('li', '', 'campo-visita');
     li.dataset.status = item.status;
     const endereco = item.tipo === rg ? '' : item.endereco || item.logradouro;
-    const expansivel = Boolean(item.motivo || item.id != null || item.href || endereco || item.situacao_imovel);
-    const detalhes = expansivel ? document.createElement('details') : li;
-    if (expansivel) {
-      detalhes.setAttribute('name', 'campo-minhas-visitas-detalhes');
-      li.append(detalhes);
-    }
-    const resumo = elemento(expansivel ? 'summary' : 'div', '', 'campo-visita-resumo');
+    const detalhes=document.createElement('details');
+    detalhes.setAttribute('name','campo-minhas-visitas-detalhes');
+    li.append(detalhes);
+    const resumo=elemento('summary','','campo-visita-resumo');
     const dia = item.data ? item.data.split('-').reverse().join('/') : 'Data não informada';
     const dados = elemento('span', '', 'campo-visita-dados');
     dados.append(elemento('strong', atividades.get(item.tipo)),
@@ -97,15 +97,33 @@
         .filter(Boolean).join(' · '), 'campo-visita-meta'),
       elemento('span', situacoes.get(item.status), 'campo-visita-situacao'));
     resumo.append(dados);
-    if (expansivel) {
-      const seta = elemento('span', '', 'campo-central-chevron');
-      seta.setAttribute('aria-hidden', 'true');
-      resumo.append(seta);
-    }
+    const seta=elemento('span','','campo-central-chevron');
+    seta.setAttribute('aria-hidden','true');
+    resumo.append(seta);
     detalhes.append(resumo);
-    if (!expansivel) return li;
     const corpo = elemento('div', '', 'campo-visita-conteudo');
     detalhes.append(corpo);
+    const passos = elemento('ol', '', 'campo-visita-passos');
+    passos.setAttribute('aria-label', 'Andamento do registro');
+    const locais = {
+      rascunho: ['Rascunho salvo'],
+      fila: ['Rascunho salvo', 'Aguardando conexão para enviar'],
+      corrigir: ['Rascunho salvo', 'Falha no envio']
+    };
+    let etapas = locais[item.status];
+    if (!etapas) {
+      etapas = item.origem ? ['Registrado oficialmente'] : ['Recebido pelo sistema'];
+      if (!item.origem && item.status !== 'enviado')
+        etapas.push(item.status==='em_revisao'?'Em revisão':'Revisado pela administração');
+      if (!item.origem && item.status==='aprovado') etapas.push('Aguardando registro oficial');
+      if (!item.origem && item.status==='oficializado') etapas.push('Registrado oficialmente');
+    }
+    for(const [i, etapa] of etapas.entries()){
+      const passo=elemento('li',etapa);
+      if(i===etapas.length-1)passo.setAttribute('aria-current','step');
+      passos.append(passo);
+    }
+    corpo.append(passos);
     if (item.motivo) corpo.append(elemento('p', item.motivo, 'campo-visita-motivo'));
     const campos = [
       ['Endereço', endereco],
@@ -140,7 +158,7 @@
     }
     if (ficha.childElementCount) corpo.append(ficha);
     if (item.href) {
-      const label = item.tipo === rg ? 'Abrir envios de RG'
+      const label = item.tipo === rg ? (item.href.includes('?local=')?'Continuar RG':'Abrir envios de RG')
         : item.status === 'rascunho' || item.status === 'corrigir' ? 'Continuar diário' : 'Abrir diário';
       const link = elemento('a', label, 'campo-visita-editar');
       link.href = item.href;
@@ -202,6 +220,7 @@
     if (bloqueado) return;
     const filtrosAtuais = Object.fromEntries(filtros.map(key => [key, form.elements[key].value]));
     const {inicio, fim, tipo, status} = filtrosAtuais;
+    for(const botao of atalhos)botao.setAttribute('aria-pressed',String(botao.dataset.situacao===status));
     const busca = normalizar(filtrosAtuais.busca.slice(0, 120));
     const params = new URLSearchParams(Object.entries(filtrosAtuais).filter(([, valor]) => valor));
     if (pagina > 1) params.set('pagina', pagina);
@@ -217,7 +236,7 @@
       return;
     }
     const corresponde = (item) => atividades.has(item.tipo)
-      && (!tipo || item.tipo === tipo) && (!status || item.status === status)
+      && (!tipo || item.tipo === tipo) && (!status || (status==='revisao'?emAndamento.includes(item.status):item.status===status))
       && (!inicio || item.data >= inicio) && (!fim || item.data <= fim) && correspondeBusca(item, busca)
       && normalizar(item.localidade).includes(normalizar(filtrosAtuais.localidade))
       && normalizar(item.tipo_imovel).includes(normalizar(filtrosAtuais.imovel))
@@ -254,6 +273,7 @@
       const exibidos = servidor?.itens ?? baixados.slice((pagina - 1) * porPagina, pagina * porPagina);
       $('aparelho').replaceChildren(...noAparelho.map(card));
       $('aparelho-area').hidden = !noAparelho.length;
+      if(['rascunho','fila','corrigir'].includes(status))$('aparelho-area').open=true;
       $('aparelho-contagem').textContent = '(' + noAparelho.length + ')';
       $('itens').replaceChildren(...exibidos.map(card));
       const totais = servidor?.totais || {
@@ -293,6 +313,11 @@
     $('filtros-toggle').setAttribute('aria-expanded', String(aberto));
   }
 
+  for(const botao of atalhos)botao.addEventListener('click',()=>{
+    form.elements.status.value=botao.dataset.situacao;
+    pagina=1;
+    carregar();
+  });
   $('filtros-toggle').addEventListener('click', () => mostrarFiltros(form.hidden));
   form.addEventListener('submit', event => {
     event.preventDefault();

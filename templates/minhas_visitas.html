@@ -18,6 +18,13 @@
         <img class="icon-svg" src="/static/icons/busca.svg" alt=""> <span id="campo-visitas-filtros-rotulo">Filtros</span>
       </button>
     </div>
+    <div class="campo-visitas-atalhos" aria-label="Filtrar por situação">
+      <button class="btn btn-outline" type="button" data-situacao="" aria-pressed="true">Todas</button>
+      <button class="btn btn-outline" type="button" data-situacao="rascunho" aria-pressed="false">Rascunhos</button>
+      <button class="btn btn-outline" type="button" data-situacao="fila" aria-pressed="false">Aguardando envio</button>
+      <button class="btn btn-outline" type="button" data-situacao="revisao" aria-pressed="false">Em revisão</button>
+      <button class="btn btn-outline" type="button" data-situacao="oficializado" aria-pressed="false">Registradas</button>
+    </div>
     <form class="campo-visitas-filtros" id="campo-visitas-filtros" data-csrf="{{ csrf_token() }}" hidden>
       <label class="campo-visitas-busca">Buscar visita
         <input type="search" name="busca" maxlength="120" placeholder="Endereço, quarteirão ou envio">
@@ -34,7 +41,7 @@
         {% for tipo, titulo in atividades.items() %}<option value="{{ tipo }}">{{ titulo }}</option>{% endfor %}
       </select></label>
       <label>Situação do registro <select name="status">
-        <option value="">Todas</option>
+        <option value="">Todas</option><option value="revisao">Em revisão ou aguardando registro</option>
         {% for status, titulo in situacoes.items() %}<option value="{{ status }}">{{ titulo }}</option>{% endfor %}
       </select></label>
       <label>Localidade <input name="localidade" maxlength="120"></label>

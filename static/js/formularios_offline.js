@@ -310,7 +310,7 @@
     if(!response.ok)throw Error('Não foi possível atualizar a cópia offline.');
     const dados=await response.json();
     if(dados?.usuario!==usuario || !validar(dados))throw Error('Cópia offline incompleta.');
-    return {...dados,etag:response.headers.get('ETag')};
+    return {...dados,etag:response.headers.get('ETag'),baixado_em:new Date().toISOString()};
   }
   async function atualizarPartes(url,usuario,copia,nomes,timeout=25000){
     const params=new URLSearchParams({partes:'1'});
@@ -745,7 +745,29 @@
       await refresh().catch(()=>{syncStatus.textContent='Não foi possível conferir as pendências. Reabra a Central sem limpar os dados.';});
     }
   }
+  function atualizarLembretes(current){
+    const proxima=el('campo-proxima-atividade');
+    const vencimento=el('campo-validade-aviso');
+    if(proxima){
+      const hoje=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+      const eventos=(current.agenda||[]).flatMap(ano=>ano.eventos||[]);
+      const item=eventos.filter(e=>e.movimento!=='feriado'&&e.data>=hoje)
+        .sort((a,b)=>a.data.localeCompare(b.data))[0];
+      proxima.hidden=!item;
+      if(item){
+        proxima.textContent='Próxima atividade na agenda baixada · '+item.data.slice(5).split('-').reverse().join('/')+
+          ' · '+(item.grupo_nome||'Ovitrampas');
+        proxima.href='/formularios/campo-offline/agenda?data='+encodeURIComponent(item.data);
+      }
+    }
+    if(vencimento){
+      const restante=current.validade-Date.now();
+      vencimento.hidden=restante<=0||restante>3*86400000;
+      if(!vencimento.hidden)vencimento.textContent='Acesso offline válido até '+new Date(current.validade).toLocaleDateString('pt-BR')+'.';
+    }
+  }
   function ready(current){
+    atualizarLembretes(current);
     const versao=current.release?.versao;
     const componentes=[
       ['Diários',Boolean(current.esquemas)],
@@ -875,6 +897,7 @@
     if(el('campo-hoje-fonte'))el('campo-hoje-fonte').textContent='';
     if(el('campo-conexao')){el('campo-conexao').textContent='Entre novamente';el('campo-conexao').dataset.conexao='offline';}
     exibirFavorito();
+    for(const id of ['campo-proxima-atividade','campo-validade-aviso'])if(el(id))el(id).hidden=true;
     const lista=document.getElementById('campo-offline-componentes');
     if(lista){lista.hidden=true;lista.replaceChildren();}
     const reparo=document.getElementById('campo-offline-reparo');

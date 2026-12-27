@@ -153,7 +153,7 @@ def agenda_campo_page():
     if not mapa_ovitrampas_campo.permitido(usuario):
         return render_template('403.html'), 403
     response = current_app.make_response(render_template(
-        'agenda_campo.html', central_campo=True,
+        'agenda_campo.html', central_campo=True, agente_agenda=usuario.get('id_agente'),
         avisos_campo=mostrar_avisos_campo(usuario), avisos_push_campo=campo_push.modo(usuario),
         ajuda_campo=ajuda.orientacoes_campo(),
     ))
@@ -178,7 +178,8 @@ def agenda_campo_dados():
     campos = ('data', 'movimento', 'movimento_label', 'grupo_nome', 'grupo_localidades',
               'grupo_cor', 'agentes_nomes', 'ciclo', 'observacoes')
     return componente_offline({'usuario': usuario['id_usuario'], 'ano': ano,
-                        'eventos': [{campo: evento.get(campo) for campo in campos}
+                        'eventos': [{**{campo: evento.get(campo) for campo in campos},
+                                     'agentes_ids': [a['id_agente'] for a in evento.get('agentes', [])]}
                                     for evento in dados['eventos']]})
 
 

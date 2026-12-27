@@ -361,3 +361,33 @@ aparelho e, com conexão, os recebimentos do servidor. Ao voltar à Central
 pelo botão do diário, é feita uma tentativa de guardar alterações em andamento.
 Na tela inicial, a Agenda, as ferramentas do RG e o mapa conservam as
 permissões da conta.
+
+## Etapa 7 — acompanhamento em campo
+
+**Minhas visitas** tem filtros rápidos para rascunhos, envios na fila,
+registros em revisão e registros oficializados. Ao abrir um cartão, a
+linha do tempo distingue a fila local, o recebimento, a revisão e a
+oficialização. Os registros históricos importados de outras fontes já
+aparecem como oficiais. A consulta offline segue o limite da cópia
+preparada. O atalho do RG abre a edição local quando há um rascunho
+ou falha de envio.
+
+Na **Agenda**, as marcações representam os grupos e feriados do dia.
+O seletor **Minhas atividades e feriados** usa o vínculo com o agente.
+Uma Agenda baixada antes de incluir os vínculos precisa ser renovada para
+habilitar esse filtro offline. A Central pode abrir a próxima atividade
+da Agenda baixada. A página da Agenda consulta as informações atuais
+quando há conexão.
+
+No **Mapa de ovitrampas**, o filtro de diário permite avançar ou voltar
+entre os pontos ativos na ordem registrada, quando há coordenadas. O
+mapa mostra distância em linha reta com o GPS ativo, indica disponibilidade
+das bases e conserva o enquadramento na sessão do navegador. A ação
+**Enquadrar mapa** ajusta a vista à seleção atual.
+
+Os avisos de laboratório com o aplicativo fechado estão disponíveis
+mediante adesão para contas de Endemias vinculadas a agentes ativos em
+Chrome no Android. O superadmin também tem acesso ao teste. O envio
+depende da configuração do ambiente e do aparelho inscrito. Os avisos
+externos usam mensagem genérica na tela bloqueada. Pendências, atualização
+do aplicativo e validade offline são sinalizadas na Central.
