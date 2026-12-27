@@ -126,11 +126,61 @@ falha em um destino, repetição seletiva e remoção por conta.
 
 ### Etapa 11 — Desempenho e escala
 
-Simular a equipe inteira baixando a ortofoto e atualizando os quarteirões.
-Medir tempo, falhas e volume transferido. Interromper a conexão e retomar.
-Testar aprovação de 100, 500 e 1.000 registros sintéticos, com filtros,
-repetição e falha parcial. Conferir os destinos e otimizar consultas do RG
-e da revisão com base nas medições.
+Ensaios locais na candidata 2.68.0 com 15 contas fictícias. O script
+`scripts/testar_escala_campo.py` exige cópia isolada. Executar sem argumentos
+para os três lotes. Use `rapido` para apenas 100 fichas, `consulta` para
+paginação, `rg` para PostgreSQL
+(esquema descartável em `endemias_teste`) ou `mapa <arquivo.mbtiles>` para a
+ortofoto de 2023. As medições usam clientes Flask locais e incluem leitura
+das respostas. Os volumes são dos corpos das respostas sem compressão HTTP.
+São observações com outras tarefas em execução, sem garantia de tempo em campo.
+
+- **Ortofoto.** Em 141,60 s os 15 clientes receberam 60.020 mosaicos JPEG
+  distintos cada, sem falhas inesperadas. Incluindo a repetição do 11º pacote
+  após descarte da resposta, foram 5.404.101.360 bytes no total, cerca de
+  360 MB por conta. O teste separado no Edge interrompeu a preparação com
+  uma ortofoto pequena, retomou pelo reparo e abriu o mapa sem rede.
+  Preparar os aparelhos no Wi-Fi e escalonar se a conexão for limitada.
+- **RG.** 47.828 imóveis sintéticos em 1.412 quarteirões. Uma cópia integral
+  teve 9.995.672 bytes e levou 2,48 s antes e 2,75 a 3,14 s depois.
+  Com 15 consultas simultâneas sem mudança, o tempo caiu de 18,73 s para
+  1,20 a 1,25 s (525 bytes somados). Após mudar uma observação, caiu de
+  19,14 s para 1,29 a 1,42 s (3.656.865 bytes somados). Cada resposta
+  trouxe o índice, as assinaturas e as linhas só do quarteirão alterado.
+  A recomposição coincidiu com a cópia integral. Passaram também a alteração
+  da localidade, a remoção do último imóvel e o reparo de uma assinatura.
+  O servidor confere o conteúdo no PostgreSQL na mesma transação do índice.
+  Reutiliza em memória só as assinaturas. Após reinício, recalcula as versões
+  preservando o protocolo e a cópia do aparelho.
+- **Revisão.** Com 1.001 fichas BRI em SQLite de teste, a primeira página
+  por tipo passou de 75,7 para 19,2 ms e a consulta com data de 76,3 para
+  43,6 ms. A lista reaproveita as definições dos campos por versão e evita
+  resumir fichas fora da página quando dispensa filtros de conteúdo.
+  A seleção continua a incluir todas as páginas. Conferidas as páginas
+  1, 2, 34 e 35, inclusive a última parcial e a seguinte vazia.
+
+| Fichas BRI | Conferência | Aceite |
+| ---: | ---: | ---: |
+| 100 | 0,89 s | 14,63 s |
+| 500 | 4,31 s | 95,49 s |
+| 1.000 | 10,97 s | 425,10 s |
+
+Os tempos de gravação são do ensaio inicial com SQLite, em grupos de cinco,
+antes do ajuste da listagem. O processamento de aceite foi mantido.
+Em cada lote uma versão vencida foi recusada, as outras quatro passaram e a
+repetição com versão correta registrou só a pendente. Ao final, 1.600 fichas
+oficializadas e 1.600 entradas adicionais em BRI com identificadores distintos.
+Uma ficha fora da data continuou pendente. No Edge, edição e aceite entre
+páginas passaram com 32 registros. Após o ajuste, a repetição isolada do
+lote de 100 confirmou os números e identificadores distintos, com 26,40 s
+no aceite sob carga concorrente. Houve variação entre rodadas e aumento
+do tempo por ficha nos lotes maiores do ensaio inicial. Medir também
+o aceite em PostgreSQL antes de prever a duração operacional de grandes lotes.
+O ensaio não substitui rede móvel, armazenamento em aparelhos físicos ou
+conciliação dos demais diários da etapa 13.
+
+Passaram 104 testes focados, incluindo a regressão de Minhas visitas, e
+o teste de isolamento do armazenamento offline por usuário.
 
 ### Etapa 12 — Preparação da equipe
 

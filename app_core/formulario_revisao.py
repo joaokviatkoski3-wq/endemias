@@ -36,7 +36,14 @@ def resumir(payload, tipo, definicoes, agentes):
             schema = kobo.compilar(original)
             if code in formulario_piloto.TIPOS and (code=="PE_CADASTRO" or schema["versao"]!=key[1]):
                 schema = kobo.compilar(formulario_piloto.adaptar(original,code))
-            definicoes[key] = {node["path"]:node for node in kobo.percorrer(schema["nodes"])}
+            definicoes[key] = {
+                node["path"]: {**node, "_resumo": (
+                    formulario_campo.chave(node["path"].rsplit("/", 1)[-1]),
+                    node.get("kind"), formulario_campo.equipe(node),
+                    {c["value"]: c["label"] for c in node.get("options", [])},
+                )}
+                for node in kobo.percorrer(schema["nodes"])
+            }
         except (KeyError, ValueError, OSError):
             definicoes[key] = {}
     reference = payload.get("referencia_campo") or {}
@@ -46,14 +53,15 @@ def resumir(payload, tipo, definicoes, agentes):
     for path, value in (payload.get("values") or {}).items():
         if not value:
             continue
-        node=definicoes[key].get(path,{})
-        name=formulario_campo.chave(path.rsplit("/",1)[-1])
-        options={c["value"]:c["label"] for c in node.get("options",[])}
-        if formulario_campo.equipe(node):
-            picks=[str(value)] if node["kind"]=="select_one" else str(value).split()
+        campo = definicoes[key].get(path, {}).get("_resumo")
+        if campo is None:
+            campo = (formulario_campo.chave(path.rsplit("/", 1)[-1]), None, False, {})
+        name, kind, equipe, options = campo
+        if equipe:
+            picks=[str(value)] if kind=="select_one" else str(value).split()
             result["equipe"].extend(options.get(v,v) for v in picks)
         elif ((name in {"data","digiteadata","datavisita","datadavisita","datadacoleta"})
-              or node.get("kind")=="date") and not result["data"]:
+              or kind=="date") and not result["data"]:
             result["data"]=str(value)[:10]
         elif name.startswith(("localidade","vsattlocalidade")) and not result["localidade"]:
             result["localidade"]=options.get(str(value),value)
@@ -101,28 +109,33 @@ def listar(target, usuario, args, *, lote=None):
             params.append(filtros["status"])
         rows=conn.execute("SELECT id_formulario,tipo_formulario,status,agente_nome,enviado_em,payload_json"
             " FROM formularios WHERE "+" AND ".join(where)+" ORDER BY id_formulario DESC",params)
+        primeiro = (pagina - 1) * POR_PAGINA
+        filtrar = any(filtros[k] for k in ("inicio", "fim", "agente", "autor", "localidade", "busca"))
         total=0
         for row in rows:
-            resumo=resumir(json.loads(row["payload_json"]),row["tipo_formulario"],definicoes,agentes)
-            dia=resumo.get("data") or (row["enviado_em"] or "")[:10]
-            if ((filtros["inicio"] and dia<filtros["inicio"]) or
-                (filtros["fim"] and dia>filtros["fim"])):
-                continue
-            id_form=row["id_formulario"]
-            titulo=catalogo[row["tipo_formulario"]]
-            checks={"agente": " ".join(resumo["equipe"]), "autor": row["agente_nome"],
-                    "localidade": resumo["localidade"]}
-            checks["busca"]=" ".join(str(part or "") for part in (*checks.values(),id_form,titulo,
-                resumo["quadra"],resumo["endereco"],resumo["complemento"]))
-            if any(formulario_campo.chave(filtros[k]) not in formulario_campo.chave(value)
-                   for k,value in checks.items() if filtros[k]):
-                continue
+            id_form = row["id_formulario"]
+            titulo = catalogo[row["tipo_formulario"]]
+            # O aceite abrange todas as páginas. Sem filtros de conteúdo,
+            # basta calcular a versão das fichas que ficam fora da página.
+            if filtrar or primeiro <= total < primeiro + POR_PAGINA:
+                resumo=resumir(json.loads(row["payload_json"]),row["tipo_formulario"],definicoes,agentes)
+                dia=resumo.get("data") or (row["enviado_em"] or "")[:10]
+                if ((filtros["inicio"] and dia<filtros["inicio"]) or
+                    (filtros["fim"] and dia>filtros["fim"])):
+                    continue
+                checks={"agente": " ".join(resumo["equipe"]), "autor": row["agente_nome"],
+                        "localidade": resumo["localidade"]}
+                checks["busca"]=" ".join(str(part or "") for part in (*checks.values(),id_form,titulo,
+                    resumo["quadra"],resumo["endereco"],resumo["complemento"]))
+                if any(formulario_campo.chave(filtros[k]) not in formulario_campo.chave(value)
+                       for k,value in checks.items() if filtros[k]):
+                    continue
             total+=1
             if (lote is not None and row["tipo_formulario"].startswith("kobo_")
                     and row["status"] in ("enviado", "em_revisao", "aprovado")
                     and not (row["tipo_formulario"] == "kobo_PE_CADASTRO" and row["status"] == "aprovado")):
                 lote.append(dict(id=id_form, tipo=row["tipo_formulario"][5:], etag=versao(row)))
-            if (pagina-1)*POR_PAGINA<total<=pagina*POR_PAGINA:
+            if primeiro < total <= primeiro + POR_PAGINA:
                 itens.append({**resumo, "tipo":row["tipo_formulario"],"id":id_form,"titulo":titulo,
                               "status":row["status"],"autor":row["agente_nome"],"data":dia,
                               "etag":versao(row)})

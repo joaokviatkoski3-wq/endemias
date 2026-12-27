@@ -373,10 +373,10 @@ def rg_consulta_pacote():
         if not isinstance(dados, dict) or not isinstance(dados.get("assinaturas"), dict):
             raise ValueError("Informe as versões dos quarteirões deste aparelho.")
         base = dados["assinaturas"]
-    pacote = rg_consulta_campo.pacote(bh.db_target())
+    pacote = rg_consulta_campo.pacote(bh.db_target(), base=base, assinar=versao_componente)
     linhas = pacote["linhas"]
-    assinaturas = {str(bloco["id"]): versao_componente(linhas[bloco["id"]]) for bloco in pacote["blocos"]}
-    resposta = {"usuario": usuario["id_usuario"], **pacote, "assinaturas": assinaturas}
+    assinaturas = pacote["assinaturas"]
+    resposta = {"usuario": usuario["id_usuario"], **pacote}
     versao = versao_componente([resposta["usuario"], pacote["blocos"], assinaturas])
     if base is None:
         return componente_offline({**resposta, "versao": versao})

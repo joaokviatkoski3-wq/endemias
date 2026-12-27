@@ -28,9 +28,14 @@ def _blocos(conn, ident=None):
              "imoveis": row["imoveis"]} for row in rows]
 
 
-def _linhas(conn, ident=None):
+def _linhas(conn, ident=None, *, ids=None):
     where = "WHERE i.id_quarteirao=?" if ident is not None else ""
     params = (ident,) if ident is not None else ()
+    if ids is not None:
+        if not ids:
+            return
+        where = "WHERE i.id_quarteirao = ANY(?)"
+        params = (ids,)
     agentes = rg._string_aggregate(conn, "a.nome")
     rows = conn.execute(f"""
         SELECT i.id_quarteirao, i.quarteirao, i.lado, i.logradouro, i.numero, i.sequencia,
@@ -63,7 +68,30 @@ def detalhe(target, ident):
         return {**blocos[0], "linhas": [linha for _, linha in _linhas(conn, ident)]}
 
 
-def pacote(target):
+# Apenas duas assinaturas por quarteirão, nunca endereços ou dados do usuário.
+# Substituir o conjunto inteiro permite leituras concorrentes sem mutação.
+_ultimas = {}
+
+
+def _marcas(conn):
+    # Cobrir também mudanças de ordem, vínculos e nomes sem depender de timestamps.
+    rows = conn.execute("""
+        SELECT i.id_quarteirao,
+               sha256(convert_to(string_agg(ROW(
+                   i.id_imovel, i.ordem, i.quarteirao, i.lado, i.logradouro, i.numero,
+                   i.sequencia, i.tipo, i.condominio, i.observacao, i.data_atualizacao,
+                   i.agentes_texto, ia.id_agente, a.nome
+               )::text, '' ORDER BY i.id_imovel, ia.id_agente), 'UTF8')) AS marca
+        FROM registro_geografico_imoveis i
+        LEFT JOIN registro_geografico_imovel_agentes ia ON ia.id_imovel=i.id_imovel
+        LEFT JOIN agentes a ON a.id_agente=ia.id_agente
+        GROUP BY i.id_quarteirao
+    """)
+    return {row["id_quarteirao"]: bytes(row["marca"]) for row in rows}
+
+
+def pacote(target, *, base=None, assinar=None):
+    global _ultimas
     with closing(db.connect(target)) as conn:
         # O índice e as linhas devem corresponder à mesma versão do cadastro.
         if conn.backend == "postgresql":
@@ -71,8 +99,26 @@ def pacote(target):
         else:
             conn.execute("BEGIN")
         blocos = _blocos(conn)
-        linhas = {bloco["id"]: [] for bloco in blocos}
-        for ident, linha in _linhas(conn):
+        ids = [bloco["id"] for bloco in blocos]
+        incremental = conn.backend == "postgresql" and assinar is not None
+        marcas = _marcas(conn) if incremental else {}
+        anteriores = _ultimas
+        assinaturas = {}
+        if incremental and base is not None:
+            for ident in ids:
+                anterior = anteriores.get(ident)
+                if (anterior and anterior[0] == marcas.get(ident)
+                        and anterior[1] == base.get(str(ident))):
+                    assinaturas[str(ident)] = anterior[1]
+        linhas = {ident: [] for ident in ids if str(ident) not in assinaturas}
+        consultar = list(linhas) if assinaturas else None
+        for ident, linha in _linhas(conn, ids=consultar):
             if ident in linhas:
                 linhas[ident].append(linha)
-        return {"blocos": blocos, "linhas": linhas}
+        resultado = {"blocos": blocos, "linhas": linhas}
+        if assinar is not None:
+            assinaturas.update({str(i): assinar(itens) for i, itens in linhas.items()})
+            resultado["assinaturas"] = assinaturas
+            if incremental:
+                _ultimas = {i: (marcas.get(i), assinaturas[str(i)]) for i in ids}
+        return resultado

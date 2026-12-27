@@ -5,9 +5,11 @@ regras de trabalho e isolamento de testes.
 
 ## Central de Campo em homologação
 
-A etapa 10 está preparada na candidata **2.68.0** em
+As etapas 10 e 11 estão preparadas na candidata **2.68.0** em
 `codex/campo-integridade`, na cópia de trabalho `campo-aparelhos/endemias`.
-Inclui acompanhamento e notificações por aparelho e exige a migração 0071.
+A etapa 10 inclui acompanhamento e notificações por aparelho e exige a migração 0071.
+A etapa 11 otimiza a atualização do RG e a revisão, sem nova migração.
+Os ensaios são locais. Permanecem a preparação da equipe e os testes físicos.
 A cópia `campo-integridade/endemias` atende ao piloto isolado na versão
 2.67.0. Consulte [ensaios e plano de encerramento](HOMOLOGACAO_CENTRAL_CAMPO.md).
 
