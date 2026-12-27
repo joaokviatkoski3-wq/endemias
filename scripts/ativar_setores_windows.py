@@ -68,24 +68,30 @@ def proposed_config(original):
     return result
 
 
-def fingerprints(connection, previous=None):
+def fingerprints(connection, previous=None, *, schema="public", reclassificar_devolvidos=False):
     """Projeta somente colunas anteriores: ADD COLUMN nao mascara perda de dados."""
     from psycopg2 import sql
     with connection.cursor() as cursor:
         if previous is None:
-            cursor.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename<>'endemias_schema_migrations' ORDER BY tablename")
+            cursor.execute("SELECT tablename FROM pg_tables WHERE schemaname=%s AND tablename<>'endemias_schema_migrations' ORDER BY tablename", (schema,))
             tables=[r[0] for r in cursor.fetchall()]
         else:
             tables=list(previous)
         result={}
         for table in tables:
             if previous is None:
-                cursor.execute('SELECT column_name FROM information_schema.columns WHERE table_schema=%s AND table_name=%s ORDER BY ordinal_position',('public',table))
+                cursor.execute('SELECT column_name FROM information_schema.columns WHERE table_schema=%s AND table_name=%s ORDER BY ordinal_position',(schema,table))
                 columns=[r[0] for r in cursor.fetchall()]
             else:
                 columns=previous[table]['columns']
-            statement=sql.SQL('SELECT row_to_json(t)::text FROM (SELECT {} FROM public.{}) t ORDER BY row_to_json(t)::text').format(
-                sql.SQL(',').join(map(sql.Identifier,columns)),sql.Identifier(table))
+            projection = [
+                sql.SQL("CASE WHEN status='devolvido' THEN 'em_revisao' ELSE status END AS status")
+                if reclassificar_devolvidos and table == "formularios" and column == "status"
+                else sql.Identifier(column)
+                for column in columns
+            ]
+            statement=sql.SQL('SELECT row_to_json(t)::text FROM (SELECT {} FROM {}.{}) t ORDER BY row_to_json(t)::text').format(
+                sql.SQL(',').join(projection),sql.Identifier(schema),sql.Identifier(table))
             cursor.execute(statement)
             checksum=hashlib.sha256();count=0
             for row in cursor:
@@ -94,9 +100,9 @@ def fingerprints(connection, previous=None):
     return result
 
 
-def database_fingerprints(config, previous=None):
+def database_fingerprints(config, previous=None, **options):
     connection=connect(config,readonly=True)
-    try:return fingerprints(connection,previous)
+    try:return fingerprints(connection,previous,**options)
     finally:connection.close()
 
 

@@ -60,6 +60,26 @@ def wait_closed(timeout=35, ports=(5000,5001,5004)):
     return False
 
 
+MIGRACAO_DEVOLUCOES = "0069_formularios_devolvidos_em_revisao.sql"
+
+
+def historico_devolucoes(connection, *, migrado):
+    """Compara a autoria, a data e os quatro campos de cada devolução arquivada."""
+    with connection.cursor() as cursor:
+        if migrado:
+            cursor.execute("""SELECT id_formulario, usuario_id, alterado_em,
+                              alteracoes_json::jsonb->'devolucao_anterior'
+                              FROM formularios_edicoes ORDER BY id_formulario, id_edicao""")
+        else:
+            cursor.execute("""SELECT id_formulario, COALESCE(revisado_por_usuario_id, usuario_id, 0),
+                              COALESCE(revisado_em, enviado_em, criado_em),
+                              jsonb_build_object('motivo', motivo_devolucao,
+                                  'revisor_id', revisado_por_usuario_id, 'revisor_nome', revisado_por_nome,
+                                  'revisado_em', revisado_em)
+                              FROM formularios WHERE status='devolvido' ORDER BY id_formulario""")
+        return cursor.fetchall()
+
+
 def apply(args,origin=ORIGIN,target=TARGET,marker=MARKER, migration=None, piloto=None, push=False, geo=False):
     from app_core import postgresql_migrations,backup_completo,db
     if not ctypes.windll.shell32.IsUserAnAdmin():raise PermissionError('Execute como administrador do Windows.')
@@ -140,7 +160,17 @@ def apply(args,origin=ORIGIN,target=TARGET,marker=MARKER, migration=None, piloto
         save('backup_postgresql');report['backup']=backup_before_change(original,state)
         save('parando_aplicacao');task.Stop(0);stopped=True
         if not wait_closed(ports=ports):raise RuntimeError('Uma entrada continua ativa; não integrar templates.')
-        before=database_fingerprints(original);files_before=operational_files(original)
+        devolucoes = None
+        if MIGRACAO_DEVOLUCOES in pendentes:
+            connection = connect(original, readonly=True)
+            try:
+                devolucoes = historico_devolucoes(connection, migrado=False)
+            finally:
+                connection.close()
+            before = database_fingerprints(original, reclassificar_devolvidos=True)
+        else:
+            before = database_fingerprints(original)
+        files_before = operational_files(original)
         (state/'assinaturas-antes.json').write_text(json.dumps(before),encoding='utf-8')
         save('backup_completo')
         info=backup_completo.criar_backup_completo(destino_dir=env['ENDEMIAS_BACKUP_COMPLETO_DIR'],raiz=OFFICIAL,manter=None,
@@ -161,6 +191,14 @@ def apply(args,origin=ORIGIN,target=TARGET,marker=MARKER, migration=None, piloto
         report['tables_compared']=len(before)
         if before!=database_fingerprints(original,before) or files_before!=operational_files(original):
             raise RuntimeError('Dados/arquivos divergiram; não restaurar automaticamente.')
+        if devolucoes is not None:
+            connection = connect(original, readonly=True)
+            try:
+                if historico_devolucoes(connection, migrado=True) != devolucoes:
+                    raise RuntimeError('Histórico da migração de devoluções divergiu.')
+            finally:
+                connection.close()
+            report['returned_forms_archived'] = len(devolucoes)
         save('ensaio_identidade_limitada');await_probe(task,proposed,report)
         if any(digest(p)!=checksum for p,checksum in immutable.items()):raise RuntimeError('Arquivo protegido mudou.')
         proposed['probe_only']=False

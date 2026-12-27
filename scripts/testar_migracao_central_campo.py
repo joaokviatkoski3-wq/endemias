@@ -11,6 +11,8 @@ sys.path.insert(0, str(ROOT))
 
 from app_core import postgresql
 from app_core.postgresql_migrations import discover
+from scripts.ativar_interface_setores_windows import historico_devolucoes
+from scripts.ativar_setores_windows import fingerprints
 
 
 def conferir():
@@ -20,7 +22,8 @@ def conferir():
             cursor.execute("SELECT current_database()")
             if cursor.fetchone()[0] != "endemias_teste":
                 raise RuntimeError("O ensaio exige endemias_teste.")
-            esquema = sql.Identifier("ensaio_campo_" + uuid4().hex)
+            nome_esquema = "ensaio_campo_" + uuid4().hex
+            esquema = sql.Identifier(nome_esquema)
             cursor.execute(sql.SQL("CREATE SCHEMA {}").format(esquema))
             cursor.execute(sql.SQL("SET LOCAL search_path TO {}, pg_catalog").format(esquema))
             migrations = discover(ROOT / "migrations" / "postgresql")
@@ -47,6 +50,9 @@ def conferir():
                 return cursor.fetchall()
 
             antes = formularios()
+            esperado = fingerprints(conn, schema=nome_esquema, reclassificar_devolvidos=True)
+            historico = historico_devolucoes(conn, migrado=False)
+            assert len(historico) == 1
             cursor.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema=current_schema()")
             tabelas_antes = cursor.fetchone()[0]
             novas = [m for m in migrations if "0067" < m.version <= "0070"]
@@ -55,6 +61,8 @@ def conferir():
                 cursor.execute(migration.sql)
             esperados = [(*row[:-1], "em_revisao" if row[-1] == "devolvido" else row[-1]) for row in antes]
             assert formularios() == esperados
+            assert fingerprints(conn, esperado, schema=nome_esquema) == esperado
+            assert historico_devolucoes(conn, migrado=True) == historico
             cursor.execute("SELECT alteracoes_json FROM formularios_edicoes")
             registro, = cursor.fetchall()
             assert json.loads(registro[0])["devolucao_anterior"]["motivo"] == "Conferir"
