@@ -95,12 +95,34 @@ O teste em aparelhos físicos permanece pendente. O piloto isolado continua disp
 
 ### Etapa 10 — Acompanhamento por aparelho
 
-Identificar cada aparelho e mostrar a última comunicação, os rascunhos,
-a última sincronização confirmada e os envios pendentes por agente e aparelho.
-Alertar sobre versões antigas, falhas e pendências prolongadas. Permitir avisos
-em mais de um dispositivo e revisar os textos de validade offline e de piloto.
-Conferir que três pendências no celular continuam visíveis quando o tablet
-comunica zero. Distinguir falta de comunicação de fila vazia.
+Implementada na candidata 2.68.0, branch `codex/campo-integridade`. A
+migração 0071 foi ensaiada em transação descartável de PostgreSQL, com
+preservação das colunas anteriores e das inscrições existentes. A implantação
+depende da aplicação da migração junto com o código.
+
+Em **Instalação e uso offline → Conferir aparelho**, o agente encontra o
+código curto do navegador. Cada conta recebe uma identificação por perfil de
+navegador, persistida no IndexedDB. Limpar o armazenamento gera outro código.
+No **Acompanhamento de campo**, a administração pode abrir os totais por
+agente e identificar os aparelhos, a versão, o horário da comunicação, a
+última fila vazia confirmada e o último envio recebido. A data do filtro
+seleciona os recebimentos. Os dados locais refletem o último contato de cada
+aparelho. Uma conta sem informe aparece aguardando a primeira conferência.
+O informe de cliente antigo fica separado dos totais quando já existem
+informes com código para a conta, para evitar dupla contagem.
+
+Os alertas destacam falhas, versões anteriores, filas a partir de 24 horas e
+aparelhos sem comunicação há pelo menos 24 horas. O acesso offline continua
+válido por 30 dias após a preparação ou renovação. No sino, ative os avisos
+de laboratório em cada Chrome para Android. A lista de inscrições permite
+desativar outro navegador da própria conta e mostra o aceite pelo serviço de
+notificações. A exibição na tela bloqueada exige teste físico.
+
+Passaram 104 testes focados. No Edge, dois perfis de navegador reproduziram
+três fichas em correção no celular simulado e zero no tablet. A gestão viu
+as três pendências e os alertas. O ensaio de atualização da interface 2.66.1
+preservou a ortofoto de teste e o rascunho. O teste de notificações simulou
+falha em um destino, repetição seletiva e remoção por conta.
 
 ### Etapa 11 — Desempenho e escala
 

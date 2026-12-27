@@ -3,6 +3,14 @@
 Atualizado em 27/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Central de Campo em homologação
+
+A etapa 10 está preparada na candidata **2.68.0** em
+`codex/campo-integridade`, na cópia de trabalho `campo-aparelhos/endemias`.
+Inclui acompanhamento e notificações por aparelho e exige a migração 0071.
+A cópia `campo-integridade/endemias` atende ao piloto isolado na versão
+2.67.0. Consulte [ensaios e plano de encerramento](HOMOLOGACAO_CENTRAL_CAMPO.md).
+
 ## Central de Campo em produção
 
 A versão **2.67.0**, release `2e4aa581`, foi ativada em 27/12/2026.

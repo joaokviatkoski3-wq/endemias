@@ -92,7 +92,12 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         page.goto(url+"/login")
         page.locator("[name=usuario]").fill("ficticio4")
         page.locator("[name=senha]").fill("SenhaSomenteDeTeste123!")
-        page.get_by_role("button",name="Entrar",exact=True).click()
+        def informe(resposta):
+            return resposta.url.endswith("/campo/acompanhamento") and resposta.request.method == "POST"
+
+        with page.expect_response(informe) as inicial:
+            page.get_by_role("button",name="Entrar",exact=True).click()
+        assert inicial.value.ok
         page.wait_for_url(url+"/formularios/campo-offline")
         expect(page.get_by_role("heading",name="Central de campo")).to_be_visible()
         expect(page.locator("#sidebarMobileOpen")).to_have_count(0)
@@ -313,6 +318,38 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         expect(page.locator(".campo-visita-situacao").get_by_text("Em revisão", exact=True)).to_be_visible()
         page.locator("#campo-visitas-itens summary").first.click()
         expect(page.locator(".campo-visita-passos")).to_contain_text("Recebido pelo sistema")
+        # Injetar três fichas locais em correção sem criar visitas oficiais.
+        with page.expect_response(informe):
+            page.goto(home)
+        page.evaluate("""async () => {
+            for(let i=0;i<3;i++) {
+                await CampoOffline.salvar({usuario:4,uuid:crypto.randomUUID(),tipo:'BRI',
+                    status:'corrigir',erro:'Conferir número',atualizado:Date.now()-90000000});
+            }
+        }""")
+        with page.expect_response(informe) as celular:
+            page.reload()
+        assert celular.value.ok
+        assert celular.value.request.post_data_json["aparelho"] == codigo
+        assert celular.value.request.post_data_json["pendentes"] == 3
+        tablet = browser.new_context(viewport={"width":1024,"height":768})
+        tablet.add_cookies(context.cookies())
+        segunda = tablet.new_page()
+        with segunda.expect_response(informe) as vazio:
+            segunda.goto(home)
+        assert vazio.value.ok
+        assert vazio.value.request.post_data_json["aparelho"] != codigo
+        assert vazio.value.request.post_data_json["pendentes"] == 0
+        gestor = browser.new_page()
+        gestor.goto(url+"/login")
+        gestor.locator("[name=usuario]").fill("admin")
+        gestor.locator("[name=senha]").fill("SenhaSomenteDeTeste123!")
+        gestor.get_by_role("button",name="Entrar",exact=True).click()
+        gestor.goto(url+"/formularios?aba=acompanhamento")
+        detalhe = gestor.locator(".campo-informes").filter(has_text=codigo[:8].upper())
+        expect(detalhe.locator("summary")).to_contain_text("3 para enviar")
+        expect(detalhe).to_contain_text("Fila há 24 h")
+        expect(detalhe).to_contain_text("Envios com falha · 3")
         assert not errors, errors
         browser.close()
     server.close()
