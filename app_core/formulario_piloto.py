@@ -75,6 +75,26 @@ def _address(rows):
     return [row for _, row in sorted(fields, key=lambda pair: pair[0])] + rest
 
 
+DIARIOS_BTI = frozenset({"PE", "TB", "TBO", "PVE", "LIRAA"})
+DICA_BTI = "1 g corresponde aproximadamente a uma colher medidora pequena."
+PERGUNTAS_BTI = {"Houve_tratamento_quimico", "O_im_vel_foi_Tratado_com_Larvi", "foi_tratado"}
+CAMPOS_CARGA_BTI = {"Quantidade_carga", "Quantidade_carga_gr"}
+
+
+def _campo_bti(row, nome):
+    if nome in PERGUNTAS_BTI:
+        return dict(row, label="Houve tratamento com BTI?", required=True)
+    if nome in CAMPOS_CARGA_BTI or nome.startswith("Quantidade_de_carga_usada_"):
+        complemento = f" — {nome.rsplit('_', 1)[-1]}" if nome.startswith("Quantidade_de_carga_usada_") else ""
+        return dict(row, type="decimal", label="Quantidade de BTI usada (g)" + complemento,
+                    required=True, hint=DICA_BTI, constraint=". > 0",
+                    constraint_message="Informe uma quantidade de BTI maior que zero.")
+    if nome == "Quantidade_dep_sitos_tratados":
+        return dict(row, label="Quantidade de depósitos tratados", required=True,
+                    constraint=". > 0", constraint_message="Informe ao menos um depósito tratado.")
+    return row
+
+
 def _tratamento_pe(rows):
     # No grupo de tratamento do PE, o Kobo usa bti__p também como código de Sim.
     campos = {_source(row): row for row in rows}
@@ -86,22 +106,19 @@ def _tratamento_pe(rows):
         nome = _source(row)
         if nome in {"Tipo", "Quantidade_usada"}:
             continue
-        if nome == "Quantidade_carga":
-            row = dict(row, type="decimal", required=True,
-                       label="Quantidade de BTI usada (g)",
-                       hint="1 g corresponde aproximadamente a uma colher medidora pequena.")
-        elif nome == "Houve_tratamento_quimico":
-            row = dict(row, label="Houve tratamento com BTI?")
-        elif nome == "Quantidade_dep_sitos_tratados":
-            row = dict(row, label="Quantidade de depósitos tratados")
-        saida.append(row)
+        saida.append(_campo_bti(row, nome))
     return saida
 
 
-def adaptar(definition, tipo, *, pe_anterior=False):
+def adaptar(definition, tipo, *, tratamento_anterior=False):
     """Preserva nomes e caminhos que o importador usa, inclusive nas repetições."""
     variants = dict(definition, tipo=tipo)
     choices = list(definition["choices"])
+    if tipo == "LIRAA":
+        if tratamento_anterior:
+            return variants
+        variants["survey"] = [_campo_bti(row, _source(row)) for row in definition["survey"]]
+        return variants
     choices += _choice_group("vsatt_depositos", {k: f"{k} - {v}" for k, v in DEPOSITOS.items()})
     choices += _choice_group("vsatt_sim_nao", {"sim": "Sim", "nao": "Não"})
     variants["choices"] = choices
@@ -143,7 +160,7 @@ def adaptar(definition, tipo, *, pe_anterior=False):
 
     rows = original
     if tipo == "PE":
-        if not pe_anterior:
+        if not tratamento_anterior:
             rows = group(rows, "group_rb5ho54", _tratamento_pe)
         rows = group(rows, "group_zn1kq42", lambda fields: registered(fields, "pe"))
         start = next((i for i, row in enumerate(rows) if _source(row) == "group_zn1kq42"), None)
@@ -176,8 +193,6 @@ def adaptar(definition, tipo, *, pe_anterior=False):
         options = next((row.get("select_from_list_name") for row in rows if _source(row) == DESTINO), None)
         if options:
             choices += _choice_group(options, CATEGORIAS)
-        if not pe_anterior:
-            rows = group(rows, "group_rb5ho54", _tratamento_pe)
         rows = group(rows, "group_zn1kq42", lambda fields: registered(fields, "pe"))
         rows = group(rows, "group_cu8sh31", lambda fields: registered(fields, "ovitrampa"))
         rows = group(rows, "group_pt6ft99", _address)
@@ -212,6 +227,13 @@ def adaptar(definition, tipo, *, pe_anterior=False):
                            label="Código do depósito")
         if row["type"] == "begin_repeat" and _source(row) == "group_jr1vc40":
             rows[i] = dict(row, label="Tubitos")
+    if not tratamento_anterior and tipo in {"TB", "PVE"}:
+        rows = group(rows, "group_rb5ho54", lambda campos: [
+            _campo_bti(row, _source(row)) for row in campos if _source(row) != "Tipo_L1"
+        ])
+    if not tratamento_anterior and tipo == "TBO":
+        rows = [_campo_bti(row, _source(row)) for row in rows
+                if not _source(row).startswith("Tipo_de_tratamento_")]
     variants["survey"] = rows
     return variants
 

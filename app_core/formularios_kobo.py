@@ -99,16 +99,20 @@ def percorrer(nodes):
 def esquema_campo(definition, tipo, versao=None):
     from app_core import formulario_piloto
     tree = compilar(formulario_piloto.adaptar(definition, tipo))
-    tree["campo_v2"] = True
-    if tipo == "PE":
-        anterior = compilar(formulario_piloto.adaptar(definition, tipo, pe_anterior=True))
+    campo_v2 = tipo in formulario_piloto.TIPOS
+    if campo_v2:
+        tree["campo_v2"] = True
+    if tipo in formulario_piloto.DIARIOS_BTI:
+        anterior = compilar(formulario_piloto.adaptar(definition, tipo, tratamento_anterior=True))
         if anterior["versao"] != tree["versao"]:
             if versao == anterior["versao"]:
-                return dict(anterior, campo_v2=True, pe_anterior=True)
-            # O pacote offline mantém apenas a seção antiga para reabrir rascunhos.
-            grupo = next(n for n in anterior["nodes"] if n["name"] == "group_rb5ho54")
-            tree["tratamento_anterior"] = {"versao": anterior["versao"], "grupo": grupo}
-            tree["pe_bti"] = True
+                return dict(anterior, campo_v2=campo_v2, tratamento_legado=True)
+            atuais = {n["path"]: n for n in tree["nodes"]}
+            anteriores = {n["path"]: n for n in anterior["nodes"]}
+            alterados = [n for path, n in anteriores.items() if atuais.get(path) != n]
+            if set(atuais) == set(anteriores):
+                tree["tratamento_anterior"] = {"versao": anterior["versao"], "grupos": alterados}
+            tree["tratamento_bti"] = True
     return tree
 
 
@@ -117,7 +121,7 @@ def esquema(tipo,usuario,target,versao=None):
     from app_core import formulario_piloto
     definition=carregar('PE' if tipo=='PE_CADASTRO' else tipo)
     original=compilar(definition)
-    if tipo in formulario_piloto.TIPOS and (tipo=='PE_CADASTRO' or versao!=original['versao']):
+    if tipo == 'LIRAA' or tipo in formulario_piloto.TIPOS and (tipo=='PE_CADASTRO' or versao!=original['versao']):
         tree=esquema_campo(definition,tipo,versao)
     else:
         tree=original
@@ -206,8 +210,16 @@ def registro(tree,payload,uuid_cliente):
                 if opcao["value"] == values[houve] and opcao["label"].casefold() in {"sim", "não", "nao"}:
                     values[houve] = opcao["label"]
                     break
-        if tree.get("pe_bti") and "group_rb5ho54/Quantidade_carga" in values:
-            values["group_rb5ho54/Tipo"] = "bti__p"
+    if tree.get("tratamento_bti"):
+        for campo in tuple(values):
+            grupo, _, nome = campo.rpartition("/")
+            if tree["tipo"] == "PE" and nome == "Quantidade_carga":
+                values[f"{grupo}/Tipo"] = "bti__p"
+            elif tree["tipo"] in {"TB", "PVE"} and nome == "Quantidade_carga_gr":
+                values[f"{grupo}/Tipo_L1"] = "bti__p"
+            elif tree["tipo"] == "TBO" and nome.startswith("Quantidade_de_carga_usada_"):
+                deposito = nome.rsplit("_", 1)[-1]
+                values[f"{grupo}/Tipo_de_tratamento_{deposito}"] = "bti__p"
     if tree.get('campo_v2'):
         from app_core import formulario_piloto
         formulario_piloto.registro(tree['tipo'],values,payload.get('referencia_campo'))

@@ -50,6 +50,70 @@ def preenchimento(tree):
 
 
 class ValidacaoFormularioTests(unittest.TestCase):
+    def test_tratamento_bti_preserva_rascunhos_e_exporta_carga_por_diario(self):
+        from app_core import kobo_api, liraa_kobo
+        import etl
+
+        for tipo in ("TB", "PVE", "TBO", "LIRAA"):
+            with self.subTest(tipo=tipo):
+                definicao = definicao_pe()
+                definicao["tipo"] = tipo
+                grupo = "Depositos_inspecionados" if tipo == "TBO" else "tratamento_001" if tipo == "LIRAA" else "group_rb5ho54"
+                if tipo == "TBO":
+                    definicao["survey"] = [
+                        dict(name=grupo, type="begin_group"),
+                        dict(name="Inspecionado_A1", type="integer"),
+                        dict(name="Tratado_A1", type="integer"),
+                        dict(name="Tipo_de_tratamento_A1", type="select_one", select_from_list_name="produto"),
+                        dict(name="Quantidade_de_carga_usada_A1", type="integer", required=True,
+                             relevant="${Tratado_A1} >= 1"),
+                        dict(type="end_group"),
+                    ]
+                    valores = {grupo+"/Inspecionado_A1": 1, grupo+"/Tratado_A1": 1, "vsatt_ovitrampas": "OX1"}
+                    carga = grupo+"/Quantidade_de_carga_usada_A1"
+                else:
+                    pergunta = "foi_tratado" if tipo == "LIRAA" else "O_im_vel_foi_Tratado_com_Larvi"
+                    tratamento = [
+                        dict(name=grupo, type="begin_group"),
+                        dict(name=pergunta, type="select_one", select_from_list_name="yn"),
+                    ]
+                    condicao = "${"+pergunta+"} = 'sim'"
+                    if tipo != "LIRAA":
+                        tratamento.append(dict(name="Tipo_L1", type="select_one", select_from_list_name="produto",
+                                               relevant=condicao))
+                    for nome, kind in (("Quantidade_carga_gr", "decimal"), ("Quantidade_dep_sitos_tratados", "integer")):
+                        tratamento.append(dict(name=nome, type=kind, relevant=condicao))
+                    definicao["survey"] = tratamento + [dict(type="end_group")]
+                    definicao["choices"] += [dict(list_name="yn", name="sim", label="Sim"),
+                                             dict(list_name="yn", name="nao", label="Não")]
+                    valores = {grupo+"/"+pergunta: "sim", grupo+"/Quantidade_dep_sitos_tratados": 3}
+                    carga = grupo+"/Quantidade_carga_gr"
+                arvore = core.esquema_campo(definicao, tipo)
+                antes = core.esquema_campo(definicao, tipo, arvore["tratamento_anterior"]["versao"])
+                self.assertTrue(antes["tratamento_legado"])
+                self.assertEqual(bool(arvore.get("campo_v2")), tipo != "LIRAA")
+                campos = {n["name"]:n for n in core.percorrer(arvore["nodes"])}
+                self.assertNotIn("Tipo_L1", campos)
+                self.assertNotIn("Tipo_de_tratamento_A1", campos)
+                self.assertIn("colher medidora pequena", campos[carga.split("/")[-1]]["hint"])
+                payload = dict(versao=arvore["versao"], values=valores)
+                with self.assertRaisesRegex(ValueError, "obrigatório"):
+                    core.validar(arvore, payload)
+                valores[carga] = 0
+                with self.assertRaisesRegex(ValueError, "maior que zero"):
+                    core.validar(arvore, payload)
+                valores[carga] = "1,5"
+                registro = core.registro(arvore, payload, str(uuid4()))
+                linha = kobo_api._ensure_visit_columns(kobo_api._flat_record(registro), tipo, {}, registro)
+                if tipo == "TBO":
+                    deposito, = etl.extrair_depositos(linha, tipo)
+                    self.assertEqual((deposito["qtd_carga"], deposito["tipo_tratamento"]), (1.5, "bti__p"))
+                elif tipo == "LIRAA":
+                    self.assertEqual(json.loads(liraa_kobo._tratamento(registro))["Quantidade_carga_gr"], 1.5)
+                else:
+                    self.assertEqual(etl.extrair_tratamentos(linha, tipo), [
+                        dict(tipo="bti__p", quantidade_carga=1.5, qtd_depositos_tratados=3)])
+
     def setUp(self):self.tree=core.compilar(definicao());self.payload=preenchimento(self.tree)
 
     def test_dez_tipos_compativeis_registrados(self):

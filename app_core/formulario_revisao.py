@@ -34,7 +34,7 @@ def resumir(payload, tipo, definicoes, agentes):
         try:
             original = kobo.carregar("PE" if code=="PE_CADASTRO" else code)
             schema = kobo.compilar(original)
-            if code in formulario_piloto.TIPOS and (code=="PE_CADASTRO" or schema["versao"]!=key[1]):
+            if code == "LIRAA" or code in formulario_piloto.TIPOS and (code=="PE_CADASTRO" or schema["versao"]!=key[1]):
                 schema = kobo.esquema_campo(original, code, key[1])
             definicoes[key] = {
                 node["path"]: {**node, "_resumo": (

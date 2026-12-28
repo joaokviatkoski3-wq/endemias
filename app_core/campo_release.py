@@ -7,7 +7,7 @@ from app_core.version import APP_VERSION
 
 RESUMOS = {
     "2.68.1": [
-        "Na visita de PE, informe a quantidade de BTI uma única vez, em gramas.",
+        "Os diários de larvicida pedem a quantidade de BTI em gramas.",
         "Visitas de hoje inclui as recebidas para revisão e as já registradas.",
     ],
     "2.68.0": [

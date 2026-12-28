@@ -7,7 +7,7 @@
   const embedded=review&&new URLSearchParams(location.search).get('embutido')==='1';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let schema,current,busy=false,dirty=false,seq=0,listRequest=0,geoRequest=0,geoTimer;
-  let esquemaAtualPE=null;
+  let esquemaAtual=null;
   let localPack=null,referenceCatalog=null,deviceLocked=false;
   const fieldStore=window.CampoOffline;
   function urlEnvio(id) {
@@ -349,7 +349,7 @@
     status('Preencha e salve o rascunho ou envie para revisão.');
   }
   function novoPreenchimento(agenda=null){
-    if(schema.pe_anterior&&esquemaAtualPE)schema=esquemaAtualPE;
+    if(schema.tratamento_legado&&esquemaAtual)schema=esquemaAtual;
     current={uuid:uuid(),status:'novo',captura:{versao:1,revisao:0,dispositivo:uuid()},payload:{versao:schema.versao,values:{},repeats:{},responsavel:schema.responsavel,inicio:timestamp()}};
     if(agenda)current.payload.acompanhamento=agenda;
     initial(schema.nodes,current.payload.values);
@@ -685,8 +685,8 @@
       schema=await api(base+'/esquema'+(id?'?envio='+id:''));
       if(schema.campo_v2)referenceCatalog=await api(base+'/catalogos');
     }
-    if(tipo==='PE'&&!review){
-      esquemaAtualPE=schema.pe_anterior?await api(base+'/esquema'):schema;
+    if(!review){
+      esquemaAtual=schema.tratamento_legado?await api(base+'/esquema'):schema;
     }
     await carregarContexto();
     $('fk-novo').disabled=review;
@@ -697,8 +697,9 @@
       if(!row||row.tipo!==tipo||!row.payload)throw Error('Rascunho indisponível neste aparelho.');
       const anterior=schema.tratamento_anterior;
       if(anterior&&row.payload.versao===anterior.versao){
-        schema={...schema,versao:anterior.versao,pe_anterior:true,pe_bti:false,
-          nodes:schema.nodes.map(n=>n.path===anterior.grupo.path?anterior.grupo:n)};
+        const grupos=new Map(anterior.grupos.map(grupo=>[grupo.path,grupo]));
+        schema={...schema,versao:anterior.versao,tratamento_legado:true,tratamento_bti:false,
+          nodes:schema.nodes.map(n=>grupos.get(n.path)||n)};
       }
       if(row.payload.versao!==schema.versao){
         // O esquema novo pode ter outros códigos e condições. Nunca converter em silêncio.

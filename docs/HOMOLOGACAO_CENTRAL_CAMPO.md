@@ -7,15 +7,19 @@ referência usada no ensaio de atualização foi a 2.66.1, release `68fc3638`.
 
 ## PE e visitas de hoje
 
-Candidata 2.68.1 em teste. Na visita de Ponto Estratégico, a pergunta
-“Houve tratamento com BTI?” abre a quantidade de depósitos e um único
-campo decimal em gramas. A referência de 1 g por colher medidora pequena
-é aproximada, conforme orientação da equipe. Não é uma conversão automática.
-O tratamento é registrado como BTI (pó). A resposta negativa é identificada
-pelo rótulo da opção, pois o modelo do Kobo reutiliza um código de produto
-para “Não”. A interpretação é feita na Central ao preparar o registro.
-O formulário externo, lançamentos já oficializados e outros diários ficam
-inalterados. Rascunhos da versão anterior mantêm as perguntas de origem.
+Na candidata 2.68.1, PE, TB, PVE e LIRAa pedem a quantidade de depósitos
+tratados e a quantidade de BTI em gramas quando o agente marca “Sim”.
+As duas quantidades devem ser positivas. O campo em gramas aceita casas
+decimais e informa que 1 g corresponde aproximadamente a uma colher
+medidora pequena, conforme orientação da equipe. No TBO, a quantidade
+é lançada por categoria de depósito com tratamento informado.
+O BRI mantém os campos próprios para a aplicação residual.
+
+No PE, o sistema interpreta a opção “Não” pelo rótulo, pois o modelo do
+Kobo reutiliza nessa pergunta um código de produto. A Central atribui
+BTI (pó) ao registro quando há tratamento. Rascunhos da versão anterior
+abrem com as perguntas e valores originais. O Kobo usa seu formulário
+externo, e a mudança se aplica aos novos registros da Central.
 
 No painel, “Visitas de hoje” soma as visitas da data já recebidas pelo
 sistema, em revisão ou registradas. A aprovação muda a distribuição

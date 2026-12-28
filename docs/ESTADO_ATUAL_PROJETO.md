@@ -5,8 +5,8 @@ regras de trabalho e isolamento de testes.
 
 ## Central de Campo 2.68.1 em teste
 
-A candidata `codex/campo-pe` simplifica o tratamento da visita de PE e
-inclui visitas recebidas para revisão no total diário. Sem migração,
+A candidata `codex/campo-pe` padroniza o tratamento com BTI em PE, TB,
+TBO, PVE e LIRAa e inclui visitas recebidas para revisão no total diário. Sem migração,
 sem alteração do Kobo e sem ativação em produção. Consulte
 [os critérios de conferência](HOMOLOGACAO_CENTRAL_CAMPO.md#pe-e-visitas-de-hoje).
 
