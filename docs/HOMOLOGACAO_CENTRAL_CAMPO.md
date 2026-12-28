@@ -5,6 +5,32 @@ administrativa, ficha do RG, mapas, Agenda e uso offline. A versão 2.67.0
 foi ativada em produção em 27/12/2026, release `2e4aa581`. A versão de
 referência usada no ensaio de atualização foi a 2.66.1, release `68fc3638`.
 
+## PE e visitas de hoje
+
+Candidata 2.68.1 em teste. Na visita de Ponto Estratégico, a pergunta
+“Houve tratamento com BTI?” abre a quantidade de depósitos e um único
+campo decimal em gramas. A referência de 1 g por colher medidora pequena
+é aproximada, conforme orientação da equipe. Não é uma conversão automática.
+O tratamento é registrado como BTI (pó). A resposta negativa é identificada
+pelo rótulo da opção, pois o modelo do Kobo reutiliza um código de produto
+para “Não”. A interpretação é feita na Central ao preparar o registro.
+O formulário externo, lançamentos já oficializados e outros diários ficam
+inalterados. Rascunhos da versão anterior mantêm as perguntas de origem.
+
+No painel, “Visitas de hoje” soma as visitas da data já recebidas pelo
+sistema, em revisão ou registradas. A aprovação muda a distribuição
+sem duplicar o total. A contagem considera a data da visita. Já o indicador
+de formulários recebidos usa a data de recebimento e inclui outros tipos
+de ficha. Cadastro de PE e atualização de RG não contam como visitas.
+Sem rede, o painel identifica a última consulta do dia e mostra a fila
+local à parte. Sincronize para incluir as visitas offline no total.
+O histórico e os relatórios oficiais continuam diferenciando os estados.
+
+Para conferir em ambiente isolado, execute o teste de PE em
+`tests/test_formularios_kobo.py` e `scripts/testar_integridade_campo.py`.
+Verifique a reabertura de um rascunho anterior, um novo PE sem seleção
+de produto, a fila offline, a sincronização e a passagem pelo aceite.
+
 ## Ensaios técnicos concluídos
 
 | Fluxo | Resultado |

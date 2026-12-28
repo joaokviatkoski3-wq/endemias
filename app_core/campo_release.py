@@ -6,6 +6,10 @@ from app_core.version import APP_VERSION
 
 
 RESUMOS = {
+    "2.68.1": [
+        "Na visita de PE, informe a quantidade de BTI uma única vez, em gramas.",
+        "Visitas de hoje inclui as recebidas para revisão e as já registradas.",
+    ],
     "2.68.0": [
         "Confira o código do aparelho na Central para identificar envios pendentes com a gestão.",
         "Ative os avisos de coleta em cada aparelho compatível.",

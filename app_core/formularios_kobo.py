@@ -96,14 +96,29 @@ def percorrer(nodes):
         yield from percorrer(node.get('children',[]))
 
 
+def esquema_campo(definition, tipo, versao=None):
+    from app_core import formulario_piloto
+    tree = compilar(formulario_piloto.adaptar(definition, tipo))
+    tree["campo_v2"] = True
+    if tipo == "PE":
+        anterior = compilar(formulario_piloto.adaptar(definition, tipo, pe_anterior=True))
+        if anterior["versao"] != tree["versao"]:
+            if versao == anterior["versao"]:
+                return dict(anterior, campo_v2=True, pe_anterior=True)
+            # O pacote offline mantém apenas a seção antiga para reabrir rascunhos.
+            grupo = next(n for n in anterior["nodes"] if n["name"] == "group_rb5ho54")
+            tree["tratamento_anterior"] = {"versao": anterior["versao"], "grupo": grupo}
+            tree["pe_bti"] = True
+    return tree
+
+
 def esquema(tipo,usuario,target,versao=None):
     if not permitido(tipo,usuario):raise PermissionError('Formulário não permitido para este perfil/setor.')
     from app_core import formulario_piloto
     definition=carregar('PE' if tipo=='PE_CADASTRO' else tipo)
     original=compilar(definition)
     if tipo in formulario_piloto.TIPOS and (tipo=='PE_CADASTRO' or versao!=original['versao']):
-        tree=compilar(formulario_piloto.adaptar(definition,tipo))
-        tree['campo_v2']=True
+        tree=esquema_campo(definition,tipo,versao)
     else:
         tree=original
     from app_core.formulario_campo import preparar
@@ -181,6 +196,18 @@ def registro(tree,payload,uuid_cliente):
     from uuid import UUID
     uid=str(UUID(uuid_cliente))
     values=validar(tree,payload)
+    if tree["tipo"] == "PE":
+        # A pergunta Sim/Não reutiliza códigos de produtos no Kobo.
+        # Traduzir só a resposta desta pergunta, nunca o produto histórico.
+        houve = "group_rb5ho54/Houve_tratamento_quimico"
+        if houve in values:
+            pergunta = next(n for n in percorrer(tree["nodes"]) if n["path"] == houve)
+            for opcao in pergunta["options"]:
+                if opcao["value"] == values[houve] and opcao["label"].casefold() in {"sim", "não", "nao"}:
+                    values[houve] = opcao["label"]
+                    break
+        if tree.get("pe_bti") and "group_rb5ho54/Quantidade_carga" in values:
+            values["group_rb5ho54/Tipo"] = "bti__p"
     if tree.get('campo_v2'):
         from app_core import formulario_piloto
         formulario_piloto.registro(tree['tipo'],values,payload.get('referencia_campo'))

@@ -3,6 +3,13 @@
 Atualizado em 28/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Central de Campo 2.68.1 em teste
+
+A candidata `codex/campo-pe` simplifica o tratamento da visita de PE e
+inclui visitas recebidas para revisão no total diário. Sem migração,
+sem alteração do Kobo e sem ativação em produção. Consulte
+[os critérios de conferência](HOMOLOGACAO_CENTRAL_CAMPO.md#pe-e-visitas-de-hoje).
+
 ## Central de Campo 2.68.0 em produção
 
 Ativada em 28/12/2026, release `2285f0d1`, com as correções da 2.67.2.

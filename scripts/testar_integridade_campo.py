@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
     tmp = Path(directory)
     dbpath = tmp / "teste.db"
     os.environ.update(ENDEMIAS_AMBIENTE="teste", ENDEMIAS_DB_BACKEND="sqlite",
-        ENDEMIAS_DB_PATH=str(dbpath), ENDEMIAS_INSTANCE_DIR=str(tmp),
+        ENDEMIAS_DB_PATH=str(dbpath), ENDEMIAS_TEST_DB_ISOLATED="1", ENDEMIAS_INSTANCE_DIR=str(tmp),
         ENDEMIAS_SECRET_KEY_PATH=str(tmp/"secret.key"), ENDEMIAS_ANEXOS_DIR=str(tmp/"anexos"),
         ENDEMIAS_UPLOAD_TEMP=str(tmp/"uploads"), ENDEMIAS_LOG_PATH=str(tmp/"teste.log"),
         ENDEMIAS_KOBO_CONFIG_PATH=str(tmp/"kobo.json"), ENDEMIAS_BACKUP_DIR=str(tmp/"backup"),
@@ -39,6 +39,8 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
             dict(list_name="equipe",name="a2",label="Agente Dois"),
             dict(list_name="loc",name="Tamboara",label="Tamboara"),
         ]))
+    from tests.test_formularios_kobo import definicao_pe
+    forms[0] = definicao_pe()
     (tmp/"schemas.json").write_text(json.dumps({"forms":forms}),encoding="utf-8")
     from scripts.preparar_massa_web_teste import preparar
     preparar(dbpath)
@@ -318,6 +320,46 @@ with tempfile.TemporaryDirectory(prefix="central-campo-", dir=root / ".venv", ig
         expect(page.locator(".campo-visita-situacao").get_by_text("Em revisão", exact=True)).to_be_visible()
         page.locator("#campo-visitas-itens summary").first.click()
         expect(page.locator(".campo-visita-passos")).to_contain_text("Recebido pelo sistema")
+        # Uma visita PE recebida para revisão já entra no dia. O RG não é visita.
+        page.goto(home)
+        expect(page.locator("#campo-hoje-visitas")).to_have_text("0")
+        context.set_offline(True)
+        antigo = page.evaluate("""async () => {
+            const pe=(await CampoOffline.pacote(4)).esquemas.PE;
+            const uuid=crypto.randomUUID();
+            await CampoOffline.salvar({usuario:4,uuid,tipo:'PE',status:'rascunho',atualizado:Date.now(),
+                payload:{versao:pe.tratamento_anterior.versao,repeats:{},values:{
+                    'group_rb5ho54/Houve_tratamento_quimico':'bti__p',
+                    'group_rb5ho54/Tipo':'natular__pastilha',
+                    'group_rb5ho54/Quantidade_usada':'4',
+                    'group_rb5ho54/Quantidade_carga':'4'}}});
+            return uuid;
+        }""")
+        page.goto(url+"/formularios/kobo/PE?local="+antigo)
+        expect(page.locator('[data-field][data-path$="/Tipo"]')).to_have_value("natular__pastilha")
+        expect(page.locator('[data-field][data-path$="/Quantidade_usada"]')).to_have_value("4")
+        page.click("#fk-novo")
+        page.locator('[data-field][data-path="Digite_a_data"]').fill(date.today().isoformat())
+        houve = page.locator('[data-field][data-path$="/Houve_tratamento_quimico"]')
+        carga = page.locator('[data-field][data-path$="/Quantidade_carga"]')
+        houve.select_option("natular__pastilha")  # Código original de Não.
+        expect(carga).to_be_hidden()
+        houve.select_option("bti__p")
+        expect(page.locator('[data-field][data-path$="/Tipo"], [data-field][data-path$="/Quantidade_usada"]')).to_have_count(0)
+        expect(page.locator("#fk-campos")).to_contain_text("colher medidora pequena")
+        carga.fill("2.5")
+        page.locator('[data-field][data-path$="/Quantidade_dep_sitos_tratados"]').fill("3")
+        page.click('[data-action="enviado"]')
+        expect(page.locator("#fk-acao-status")).to_contain_text("fila")
+        page.click("#fk-voltar-campo")
+        expect(page.locator("#campo-hoje-fila")).to_have_text("1")
+        expect(page.locator("#campo-hoje-visitas")).to_have_text("0")
+        context.set_offline(False)
+        expect(page.locator("#campo-hoje-visitas")).to_have_text("1")
+        expect(page.locator("#campo-hoje-fonte")).to_contain_text("Em revisão: 1")
+        page.click("#campo-conferir-dia")
+        expect(page.locator("#campo-producao-lista")).to_contain_text("Visitas de hoje em revisão · 1")
+        page.locator("#campo-dialogo-dias").get_by_role("button",name="Fechar").click()
         # Injetar três fichas locais em correção sem criar visitas oficiais.
         with page.expect_response(informe):
             page.goto(home)

@@ -632,15 +632,17 @@
     const pedido=++ultimoPedidoHoje;
     const conexao=el('campo-conexao'), fonte=el('campo-hoje-fonte');
     const dia=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
-    const chave='campo-visitas-hoje:'+usuario;
+    const chave='campo-visitas-dia:'+usuario;
     let hoje=lerPreferencia(chave), confirmado=false;
     const online=navigator.onLine;
     if(online&&!blocked){
       try{
         const dados=await json('/api/formularios/campo/minhas-visitas?'+new URLSearchParams({inicio:dia,fim:dia}),null,null,5000);
-        if(dados.usuario!==usuario||!Number.isInteger(dados.totais?.visitas))throw Error('Consulta indisponível.');
+        if(dados.usuario!==usuario||!Number.isInteger(dados.totais?.visitas)||!Number.isInteger(dados.totais?.revisao))throw Error('Consulta indisponível.');
         if(pedido!==ultimoPedidoHoje||blocked)return;
-        hoje={dia,total:dados.totais.visitas,consultado:Date.now()};
+        // A consulta já reúne diário e visita oficial pelo identificador da captura.
+        const {visitas,revisao}=dados.totais;
+        hoje={dia,total:visitas+revisao,registradas:visitas,revisao,consultado:Date.now()};
         guardarPreferencia(chave,hoje);
         confirmado=true;
       }catch{ /* Uma leitura salva para a data ajuda em conexões instáveis. */ }
@@ -653,6 +655,9 @@
     fonte.textContent=confirmado?'':leituraValida
       ?'Visitas consultadas às '+new Date(hoje.consultado).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})
       :'Conecte-se ao sistema para consultar as visitas de hoje.';
+    if(leituraValida){
+      fonte.textContent+=(fonte.textContent?' · ':'')+'Em revisão: '+hoje.revisao+' · Registradas: '+hoje.registradas;
+    }
     const ultimo=lerPreferencia('campo-ultimo-envio:'+usuario);
     const legenda=el('campo-ultimo-envio');
     legenda.hidden=!ultimo;
@@ -947,16 +952,18 @@
       }catch{}
     }
     if(!dialogoDias.open||blocked)return;
-    const leitura=lerPreferencia('campo-visitas-hoje:'+usuario);
+    const leitura=lerPreferencia('campo-visitas-dia:'+usuario);
     const horario=resumo?.data===dia&&resumo.consultado
       ?new Date(resumo.consultado).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):null;
     status.textContent=aoVivo?'Recebimentos consultados no sistema.':horario?
       'Última consulta dos recebimentos às '+horario+'.':'Conecte-se para consultar os recebimentos do dia.';
     montarLista(el('campo-producao-lista'),[
       ['Formulários recebidos hoje',resumo?.data===dia?resumo.recebidos:'Indisponível'],
-      ['Visitas de hoje registradas',leitura?.dia===dia?
+      ['Visitas de hoje',leitura?.dia===dia?
         leitura.total+' (consulta às '+new Date(leitura.consultado).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+')':
         'Indisponível'],
+      ['Visitas de hoje em revisão',leitura?.dia===dia?leitura.revisao:'Indisponível'],
+      ['Visitas de hoje registradas',leitura?.dia===dia?leitura.registradas:'Indisponível'],
       ['Envios pendentes no aparelho',dadosLocais?.pendentes??'Indisponível'],
       ['Envios com falha no aparelho',dadosLocais?.falhas??'Indisponível'],
       ['Rascunhos no aparelho',dadosLocais?.rascunhos??'Indisponível']
@@ -965,7 +972,7 @@
   el('campo-conferir-dia')?.addEventListener('click',()=>{
     el('campo-producao-sync-status').textContent='';
     dialogoDias.showModal();
-    conferirProducao();
+    atualizarHoje().then(conferirProducao);
   });
 
   async function conferirPaginas(){

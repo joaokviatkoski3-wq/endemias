@@ -22,6 +22,26 @@ def definicao(tipo='BRI'):
         'choices':[{'list_name':'destino','name':'outro','label':['Outro']}]}
 
 
+def definicao_pe():
+    sim = "${Houve_tratamento_quimico} = 'bti__p'"
+    return {"tipo": "PE", "survey": [
+        dict(name="Digite_a_data", type="date", required=True),
+        dict(name="Digite_a_hora", type="time"),
+        dict(name="group_rb5ho54", type="begin_group"),
+        dict(name="Houve_tratamento_quimico", type="select_one", select_from_list_name="houve"),
+        dict(name="Tipo", type="select_one", select_from_list_name="produto", relevant=sim, required=True),
+        dict(name="Quantidade_usada", type="decimal", relevant=sim, required=True),
+        dict(name="Quantidade_dep_sitos_tratados", type="integer", relevant=sim, required=True),
+        dict(name="Quantidade_carga", type="integer", relevant=sim, required=True),
+        dict(type="end_group"),
+    ], "choices": [
+        dict(list_name="houve", name="bti__p", label="Sim"),
+        dict(list_name="houve", name="natular__pastilha", label="Não"),
+        dict(list_name="produto", name="bti__p", label="BTI (pó)"),
+        dict(list_name="produto", name="natular__pastilha", label="Natular"),
+    ]}
+
+
 def preenchimento(tree):
     return {'versao':tree['versao'],'values':{'Digite_a_data':'2026-06-03','Digite_a_hora':'08:00',
         'Onde_vai_ser_realizado_o_trata':'outro','group_pt6ft99/localidade_001':'Localidade Ficticia',
@@ -128,6 +148,54 @@ class ApiFormularioTests(unittest.TestCase):
     def send(self):
         return self.client.post('/api/formularios/kobo/BRI',json={'usuario':5,'uuid':str(uuid4()),'status':'enviado',
             'payload':self.payload,'captura':{'versao':1,'revisao':1,'dispositivo':str(uuid4())}})
+
+    def test_pe_bti_e_contagem_antes_e_depois_do_aceite(self):
+        url = "/api/formularios/kobo/PE"
+        dia = "2026-06-03"
+        def totais():
+            return self.client.get("/api/formularios/campo/minhas-visitas",
+                                   query_string=dict(inicio=dia, fim=dia, tipo="kobo_PE")).json["totais"]
+        with mock.patch.object(core, "carregar", side_effect=lambda tipo: definicao_pe() if tipo == "PE" else definicao(tipo)):
+            schema = self.client.get(url+"/esquema").json
+            prefix = "group_rb5ho54/"
+            nomes = {n["name"]:n for n in core.percorrer(schema["nodes"])}
+            self.assertNotIn("Quantidade_usada", nomes)
+            self.assertNotIn("Tipo", nomes)
+            self.assertIn("colher medidora pequena", nomes["Quantidade_carga"]["hint"])
+            valores = {"Digite_a_data":dia, "Digite_a_hora":"09:00", prefix+"Houve_tratamento_quimico":"bti__p",
+                       prefix+"Quantidade_carga":"2,5", prefix+"Quantidade_dep_sitos_tratados":"3"}
+            payload = dict(versao=schema["versao"], values=valores)
+            sem = copy.deepcopy(payload)
+            sem["values"][prefix+"Houve_tratamento_quimico"] = "natular__pastilha"
+            registro = core.registro(schema, sem, str(uuid4()))
+            self.assertEqual(registro[prefix+"Houve_tratamento_quimico"], "Não")
+            from app_core import kobo_api
+            import etl
+            linha = kobo_api._ensure_visit_columns(kobo_api._flat_record(registro), "PE", {}, registro)
+            self.assertEqual(etl.extrair_tratamentos(linha, "PE"), [])
+            self.assertNotIn(prefix+"Tipo", registro)
+            self.assertNotIn(prefix+"Quantidade_carga", registro)
+            anterior = core.esquema_campo(definicao_pe(), "PE", schema["tratamento_anterior"]["versao"])
+            antigo = dict(valores)
+            antigo.update({prefix+"Tipo":"natular__pastilha", prefix+"Quantidade_usada":4, prefix+"Quantidade_carga":4})
+            historico = core.registro(anterior, dict(versao=anterior["versao"], values=antigo), str(uuid4()))
+            self.assertEqual(historico[prefix+"Tipo"], "natular__pastilha")
+            antes = totais()
+            uid = str(uuid4())
+            body = dict(usuario=5, uuid=uid, status="enviado", payload=payload,
+                        captura=dict(versao=1, revisao=1, dispositivo=str(uuid4())))
+            resposta = self.client.post(url, json=body)
+            self.assertEqual(resposta.status_code, 200, resposta.json)
+            ident = resposta.json["id"]
+            self.assertEqual(totais(), dict(antes, revisao=antes["revisao"]+1))
+            item = self.client.get(f"{url}/{ident}").json
+            aceite = self.client.post(f"{url}/{ident}/revisar", json=dict(
+                payload=item["payload"], etag=item["etag"], decisao="aprovado"))
+            self.assertEqual(aceite.status_code, 200, aceite.json)
+            self.assertEqual(totais(), dict(antes, visitas=antes["visitas"]+1))
+            dados = db.query(str(self.f.path), """SELECT t.tipo, t.quantidade_carga, t.qtd_depositos_tratados
+                FROM tratamentos t JOIN visitas v ON v.id_visita=t.id_visita WHERE v.kobo_uuid=?""", ("vsatt-"+uid,))
+            self.assertEqual([dict(r) for r in dados], [dict(tipo="BTI (pó)", quantidade_carga=2.5, qtd_depositos_tratados=3)])
 
     def test_contexto_recente_ignora_rascunho_e_envio_de_outra_conta(self):
         self.assertEqual(self.send().status_code, 200)

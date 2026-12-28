@@ -75,7 +75,30 @@ def _address(rows):
     return [row for _, row in sorted(fields, key=lambda pair: pair[0])] + rest
 
 
-def adaptar(definition, tipo):
+def _tratamento_pe(rows):
+    # No grupo de tratamento do PE, o Kobo usa bti__p também como código de Sim.
+    campos = {_source(row): row for row in rows}
+    if not {"Tipo", "Quantidade_usada", "Quantidade_carga", "Houve_tratamento_quimico",
+            "Quantidade_dep_sitos_tratados"}.issubset(campos):
+        return rows
+    saida = []
+    for row in rows:
+        nome = _source(row)
+        if nome in {"Tipo", "Quantidade_usada"}:
+            continue
+        if nome == "Quantidade_carga":
+            row = dict(row, type="decimal", required=True,
+                       label="Quantidade de BTI usada (g)",
+                       hint="1 g corresponde aproximadamente a uma colher medidora pequena.")
+        elif nome == "Houve_tratamento_quimico":
+            row = dict(row, label="Houve tratamento com BTI?")
+        elif nome == "Quantidade_dep_sitos_tratados":
+            row = dict(row, label="Quantidade de depósitos tratados")
+        saida.append(row)
+    return saida
+
+
+def adaptar(definition, tipo, *, pe_anterior=False):
     """Preserva nomes e caminhos que o importador usa, inclusive nas repetições."""
     variants = dict(definition, tipo=tipo)
     choices = list(definition["choices"])
@@ -120,6 +143,8 @@ def adaptar(definition, tipo):
 
     rows = original
     if tipo == "PE":
+        if not pe_anterior:
+            rows = group(rows, "group_rb5ho54", _tratamento_pe)
         rows = group(rows, "group_zn1kq42", lambda fields: registered(fields, "pe"))
         start = next((i for i, row in enumerate(rows) if _source(row) == "group_zn1kq42"), None)
         if start is not None:
@@ -151,6 +176,8 @@ def adaptar(definition, tipo):
         options = next((row.get("select_from_list_name") for row in rows if _source(row) == DESTINO), None)
         if options:
             choices += _choice_group(options, CATEGORIAS)
+        if not pe_anterior:
+            rows = group(rows, "group_rb5ho54", _tratamento_pe)
         rows = group(rows, "group_zn1kq42", lambda fields: registered(fields, "pe"))
         rows = group(rows, "group_cu8sh31", lambda fields: registered(fields, "ovitrampa"))
         rows = group(rows, "group_pt6ft99", _address)
