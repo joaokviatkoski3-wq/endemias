@@ -1,7 +1,24 @@
 # Estado atual e passagem de contexto do projeto
 
-Atualizado em 27/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
+Atualizado em 28/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
+
+## Pacientes Dengue em produção
+
+A versão **2.67.1**, release `037589d3`, foi ativada em 28/12/2026.
+A revisão preserva o vínculo de origem das fichas importadas, sinaliza colisões
+entre ficha manual e espelho, mantém os filtros ao editar e sinaliza resultados
+e bloqueios que precisam de conferência.
+
+O procedimento comparou 134 tabelas, verificou a preservação dos dados e dos
+arquivos operacionais, confirmou as entradas e restabeleceu a automação Kobo.
+A atualização não exigiu migração. Os logins de Endemias e da VE responderam
+com a nova versão. Passaram 15 testes focados em SQLite e um ensaio em
+PostgreSQL isolado com massa fictícia. A concorrência entre sincronização
+do espelho e edição permanece sem ensaio.
+
+[Operação](PACIENTES_DENGUE.md). Relatório de ativação em
+`C:/ProgramData/EndemiasWeb/ativacao-dengue2671-resultado.json`.
 
 ## Central de Campo em produção
 
