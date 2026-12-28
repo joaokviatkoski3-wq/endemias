@@ -95,10 +95,11 @@ O teste em aparelhos físicos permanece pendente. O piloto isolado continua disp
 
 ### Etapa 10 — Acompanhamento por aparelho
 
-Implementada na candidata 2.68.0, branch `codex/campo-integridade`. A
-migração 0071 foi ensaiada em transação descartável de PostgreSQL, com
-preservação das colunas anteriores e das inscrições existentes. A implantação
-depende da aplicação da migração junto com o código.
+Ativada em produção na 2.68.0 em 28/12/2026, com a migração 0071.
+A conferência após a ativação confirmou os 60.020 mosaicos ativos da
+ortofoto de 2023 e 12 contas de campo de nível usuário criadas em 27/12
+com 12 vínculos distintos a agentes ativos. A instalação em produção não
+encerrou o piloto separado nem substitui a conferência dos aparelhos.
 
 Em **Instalação e uso offline → Conferir aparelho**, o agente encontra o
 código curto do navegador. Cada conta recebe uma identificação por perfil de

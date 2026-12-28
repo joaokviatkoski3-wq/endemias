@@ -3,12 +3,17 @@
 Atualizado em 28/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
-## Central de Campo em homologação
+## Central de Campo 2.68.0 em produção
 
-As etapas 10 e 11 estão preparadas na candidata **2.68.0** em
-`codex/campo-integridade`, na cópia de trabalho `campo-aparelhos/endemias`.
-A etapa 10 inclui acompanhamento e notificações por aparelho e exige a migração 0071.
-A etapa 11 otimiza a atualização do RG e a revisão, sem nova migração.
+Ativada em 28/12/2026, release `2285f0d1`, com as correções da 2.67.2.
+A migração 0071 habilitou o acompanhamento e as notificações por aparelho.
+A versão otimiza a atualização do RG e a revisão. Passaram 104 testes de
+formulários e campo, 15 de dengue e os ensaios de migração e navegador.
+A ativação validou o catálogo do backup PostgreSQL, gerou o backup completo,
+preservou as 134 tabelas comparadas e os arquivos operacionais e restabeleceu
+a automação Kobo. Endemias, Ambiental e GeoVSATT responderam com a versão nova.
+Relatório em `C:/ProgramData/EndemiasWeb/ativacao-central-campo2680-resultado.json`.
+
 Na etapa 12 foram preparados o [guia rápido](campo/primeiro-acesso.pdf),
 o [manual ilustrado](campo/manual-agente.pdf) e a [ficha de controle](campo/controle-equipe.pdf).
 Permanecem pendentes a entrega individual e a conferência em aparelhos reais.
