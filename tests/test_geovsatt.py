@@ -1300,6 +1300,48 @@ class GeoVSATTTests(unittest.TestCase):
         self.endemias.config["WTF_CSRF_ENABLED"] = False
 
 
+    def test_dengue_notificacoes_exibem_detalhes_apenas_para_gestao_e_ve(self):
+        gestor = self.client(self.endemias)
+        dados = dict(notificacao="721", nome="Paciente de teste", data_notificacao="2026-03-01",
+                     endereco="Rua de exemplo, 55", origem="Unidade notificadora fictícia",
+                     resultado="Confirmado", sintomas="2026-02-27",
+                     realizou_coleta="Sim", data_coleta="2026-03-04",
+                     criterio="Laboratorial", contaminacao="Autóctone",
+                     celular="41999999990", observacoes="Observação reservada de teste")
+        resposta = gestor.post("/pacientes-dengue/novo", data=dados)
+        self.assertEqual(resposta.status_code, 303)
+        lista = "/pacientes-dengue?ano=2026&aba=notificacoes"
+        senha = "Somente-Ensaio-973!"
+        usuarios.criar(str(self.path), dict(nome="VE de teste", usuario="vevisu",
+                       senha=senha, somente_epidemiologia="1"), actor_id=1)
+        ve = self.endemias.test_client()
+        self.assertEqual(ve.post("/vigilancia-epidemiologica/login", data=dict(
+            usuario="vevisu", senha=senha)).location, "/pacientes-dengue")
+        detalhes = ("Rua de exemplo, 55", "Unidade notificadora fictícia",
+                    "2026-03-04", "2026-02-27", "Laboratorial", "Autóctone")
+        for client in (gestor, ve):
+            pagina = client.get(lista)
+            self.assertEqual(pagina.status_code, 200)
+            for detalhe in detalhes:
+                self.assertIn(detalhe, pagina.text)
+            self.assertNotIn(dados["celular"], pagina.text)
+            self.assertNotIn(dados["observacoes"], pagina.text)
+        pendencias = gestor.get(lista.replace("notificacoes", "pendencias")).text
+        self.assertNotIn(dados["endereco"], pendencias)
+        self.assertNotIn(dados["data_coleta"], pendencias)
+
+        admin_geo = self.client()
+        self.assertEqual(admin_geo.post("/geovsatt/admin/camadas/dengue", data=dict(
+            nome="Dengue", grupo="Vigilância", usuarios="2")).status_code, 303)
+        leitor = self.client(self.endemias, uid=2)
+        leitura = leitor.get(lista)
+        self.assertEqual(leitura.status_code, 200)
+        self.assertIn("721", leitura.text)
+        for detalhe in (*detalhes, dados["nome"], "Abrir ficha"):
+            self.assertNotIn(detalhe, leitura.text)
+        self.assertEqual(leitor.get(resposta.location).status_code, 403)
+
+
     def _malha_vigilancia(self):
         area = box(-49.32, -25.32, -49.30, -25.30)
         base = {"type": "FeatureCollection", "features": [{"type": "Feature",

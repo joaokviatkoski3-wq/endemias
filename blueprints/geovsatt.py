@@ -174,14 +174,22 @@ def pacientes_dengue():
         abort(404)
     usuario = bh.usuario_atual()
     _acesso_dengue(usuario)
+    aba = request.args.get("aba") or ("pendencias" if request.args.get("revisao") == "1" else "visao-geral")
+    if aba not in ABAS_DENGUE:
+        abort(404)
     dados = _dados_dengue(tolerar_base_indisponivel=True)
     gerencia = permissoes.gerencia(usuario) or permissoes.epidemiologia_exclusiva(usuario)
     with closing(bh.get_db()) as conn:
         localidades = pacientes.localidades_ubs(conn)
-        fichas = {row["chave"]: dict(row) for row in conn.execute(
-            "SELECT chave,nome,nascimento,bloqueio,encerrada,revisar_importacao,"
-            "ubs_divergencia_confirmada FROM pacientes_dengue"
-        )} if gerencia and db.table_exists(conn, "pacientes_dengue") else {}
+        fichas = {}
+        if gerencia and db.table_exists(conn, "pacientes_dengue"):
+            colunas = ("chave", "nome", "nascimento", "bloqueio", "encerrada",
+                       "revisar_importacao", "ubs_divergencia_confirmada")
+            if aba == "notificacoes":
+                colunas += ("sintomas", "realizou_coleta", "data_coleta", "criterio", "contaminacao")
+            fichas = {row["chave"]: dict(row) for row in conn.execute(
+                f"SELECT {','.join(colunas)} FROM pacientes_dengue"
+            )}
     for caso in dados["casos"]:
         caso["ficha"] = fichas.get(caso["chave"], {})
         caso["bloqueio"] = caso["ficha"].get("bloqueio") or ""
@@ -194,9 +202,6 @@ def pacientes_dengue():
               "confirmados": sum(c["situacao"] == "Positivo ou confirmado" for c in casos),
               "resultado_a_revisar": sum(c["situacao"] == dengue.RESULTADO_A_REVISAR for c in casos),
               "pendencias": sum(bool(c["motivos"]) for c in casos)}
-    aba = request.args.get("aba") or ("pendencias" if request.args.get("revisao") == "1" else "visao-geral")
-    if aba not in ABAS_DENGUE:
-        abort(404)
     numero, situacao = request.args.get("notificacao", "").strip(), request.args.get("resultado", "")
     # A forma preenchida com zeros identifica um número completo. As demais
     # buscas continuam usando a comparação por trecho.

@@ -1,6 +1,9 @@
 {% extends ('dengue_portal_base.html' if EPIDEMIOLOGIA_EXCLUSIVA else 'base.html') %}
 {% block title %}Pacientes de dengue{% endblock %}
 {% block page_title %}Pacientes de dengue{% endblock %}
+{% macro detalhe(rotulo, valor) -%}
+  {% if valor %}<div><dt>{{ rotulo }}</dt><dd>{{ valor }}</dd></div>{% endif %}
+{%- endmacro %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dengue.css', v=APP_VERSION) }}">
 <div class="dengue-painel">
@@ -52,7 +55,8 @@
     <a class="dengue-card dengue-revisao" href="{{ url_for('geovsatt.pacientes_dengue', aba='pendencias', **filtros) }}"><span>Para revisão</span><strong>{{ resumo.pendencias }}</strong></a>
   </div>
   {% else %}
-  <section class="dengue-lista">
+  {% set notificacoes = aba == 'notificacoes' %}
+  <section class="dengue-lista{% if notificacoes %} dengue-notificacoes{% endif %}">
     <header><h2>{{ abas[aba] }}</h2><div class="dengue-acoes"><span>{{ casos|length }} registros</span>{% if aba == 'pendencias' and pode_padronizar %}<a class="btn btn-outline btn-sm" href="{{ url_for('geovsatt.padronizar_ubs_dengue') }}">Prévia de padronização de UBS</a>{% endif %}</div></header>
     {% if aba == 'bloqueios' and bloqueios_sem_data %}
       <p class="dengue-aviso">
@@ -62,28 +66,45 @@
       </p>
     {% endif %}
     <div class="table-scroll">
-      <table aria-label="{{ abas[aba] }} de dengue">
-        <thead><tr><th>Notificação</th>{% if gerencia %}<th>Paciente</th>{% endif %}<th>Localidade e UBS</th><th>Resultado</th><th>{{ 'Pendências' if aba == 'pendencias' else 'Bloqueio' }}</th><th>Ações</th></tr></thead>
-        <tbody>
+      <table aria-label="{{ abas[aba] }} de dengue"{% if notificacoes %} role="table"{% endif %}>
+        <thead{% if notificacoes %} role="rowgroup"{% endif %}><tr{% if notificacoes %} role="row"{% endif %}><th scope="col">Notificação</th>{% if gerencia %}<th scope="col">Paciente</th>{% endif %}<th scope="col">{{ 'Endereço e UBS' if notificacoes and gerencia else 'Localidade e UBS' }}</th><th scope="col">{{ 'Investigação' if notificacoes and gerencia else 'Resultado' }}</th><th scope="col">{{ 'Pendências' if aba == 'pendencias' else 'Bloqueio' }}</th><th scope="col">Ações</th></tr></thead>
+        <tbody{% if notificacoes %} role="rowgroup"{% endif %}>
         {% for caso in casos %}
-          <tr>
-            <td><strong>{{ caso.notificacao or 'Sem número' }}</strong><br><small>{{ caso.data_notificacao or '—' }}</small>
+          <tr{% if notificacoes %} role="row"{% endif %}>
+            <td{% if notificacoes %} role="cell"{% endif %} data-rotulo="Notificação"><strong>{{ caso.notificacao or 'Sem número' }}</strong><br><small>{{ caso.data_notificacao or '—' }}</small>
               {% if caso.identidade_a_revisar %}<br><small>{{ 'Ficha manual' if caso.cadastro_manual else 'Espelho histórico' }}</small>
                 {% if aba != 'pendencias' %}<br><small>Identidade a revisar</small>{% endif %}
               {% endif %}
             </td>
-            {% if gerencia %}<td>{{ caso.ficha.get('nome', '—') }}{% if caso.ficha.get('encerrada') %}<br><small>Encerrada: {{ caso.ficha.encerrada }}</small>{% endif %}</td>{% endif %}
-            <td>{{ caso.localidade or 'Localidade pendente' }}<br><small>{{ caso.unidade or 'UBS não informada' }}</small></td>
-            <td><span class="dengue-tag {{ 'dengue-confirmado' if caso.situacao == 'Positivo ou confirmado' else ('dengue-investigacao' if caso.situacao == 'Suspeito ou em investigação' else '') }}">{{ caso.resultado or caso.situacao }}</span>
-              {% if aba != 'pendencias' and caso.situacao == resultado_a_revisar and caso.resultado != resultado_a_revisar %}<br><small>{{ resultado_a_revisar }}</small>{% endif %}
+            {% if gerencia %}<td{% if notificacoes %} role="cell"{% endif %} data-rotulo="Paciente">{{ caso.ficha.get('nome', '—') }}{% if caso.ficha.get('encerrada') %}<br><small>Encerrada: {{ caso.ficha.encerrada }}</small>{% endif %}</td>{% endif %}
+            <td{% if notificacoes %} role="cell"{% endif %} class="dengue-territorio" data-rotulo="{{ 'Endereço e UBS' if notificacoes and gerencia else 'Localidade e UBS' }}">
+              {{ caso.localidade or 'Localidade pendente' }}<br><small>{{ caso.unidade or 'UBS não informada' }}</small>
+              {% if notificacoes and caso.ficha %}
+                <dl class="dengue-sublinhas">
+                  {{ detalhe('Endereço', caso.endereco or 'Não informado') }}
+                  {{ detalhe('Unidade notificadora', caso.origem) }}
+                </dl>
+              {% endif %}
             </td>
-            <td>{% if aba == 'pendencias' %}<ul class="dengue-motivos">{% for motivo in caso.motivos %}<li>{{ motivo }}</li>{% endfor %}</ul>{% else %}{{ caso.bloqueio or '—' }}{% if caso.bloqueio_sem_data %}<br><small>Sem data</small>{% elif caso.data_bloqueio %}<br><small>{{ caso.data_bloqueio }}</small>{% endif %}{% endif %}</td>
-            <td><div class="dengue-acoes">
+            <td{% if notificacoes %} role="cell"{% endif %} class="dengue-investigacao-celula" data-rotulo="{{ 'Investigação' if notificacoes and gerencia else 'Resultado' }}"><span class="dengue-tag {{ 'dengue-confirmado' if caso.situacao == 'Positivo ou confirmado' else ('dengue-investigacao' if caso.situacao == 'Suspeito ou em investigação' else '') }}">{{ caso.resultado or caso.situacao }}</span>
+              {% if aba != 'pendencias' and caso.situacao == resultado_a_revisar and caso.resultado != resultado_a_revisar %}<br><small>{{ resultado_a_revisar }}</small>{% endif %}
+              {% if notificacoes and caso.ficha %}
+                <dl class="dengue-sublinhas">
+                  {{ detalhe('Coleta de sorologia', caso.ficha.realizou_coleta or ('Não informada' if not caso.ficha.data_coleta else '')) }}
+                  {{ detalhe('Data da coleta de sorologia', caso.ficha.data_coleta) }}
+                  {{ detalhe('Início dos sintomas', caso.ficha.sintomas) }}
+                  {{ detalhe('Critério', caso.ficha.criterio) }}
+                  {{ detalhe('Contaminação', caso.ficha.contaminacao) }}
+                </dl>
+              {% endif %}
+            </td>
+            <td{% if notificacoes %} role="cell"{% endif %} data-rotulo="Bloqueio">{% if aba == 'pendencias' %}<ul class="dengue-motivos">{% for motivo in caso.motivos %}<li>{{ motivo }}</li>{% endfor %}</ul>{% else %}{{ caso.bloqueio or '—' }}{% if caso.bloqueio_sem_data %}<br><small>Sem data</small>{% elif caso.data_bloqueio %}<br><small>{{ caso.data_bloqueio }}</small>{% endif %}{% endif %}</td>
+            <td{% if notificacoes %} role="cell"{% endif %} class="dengue-coluna-acoes"><div class="dengue-acoes">
               {% if caso.ficha %}<a class="btn btn-outline btn-sm" href="{{ url_for('geovsatt.ficha_dengue', chave=caso.chave, **contexto_ficha) }}">Abrir ficha</a>{% endif %}
               {% if caso.ano >= 2026 and caso.centro and caso.situacao != 'Negativo ou descartado' %}<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="{{ url_for('geovsatt.imprimir_dengue', chave=caso.chave) }}">Imprimir mapa de bloqueio</a>{% endif %}
             </div></td>
           </tr>
-        {% else %}<tr><td colspan="{{ 6 if gerencia else 5 }}">Nenhum registro neste recorte.</td></tr>{% endfor %}
+        {% else %}<tr{% if notificacoes %} role="row"{% endif %}><td{% if notificacoes %} role="cell"{% endif %} class="dengue-vazio" colspan="{{ 6 if gerencia else 5 }}">Nenhum registro neste recorte.</td></tr>{% endfor %}
         </tbody>
       </table>
     </div>
