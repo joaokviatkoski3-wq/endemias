@@ -55,3 +55,10 @@ O pacote usa o esquema existente. Passaram 15 testes focados em SQLite com
 massa fictícia. Um PostgreSQL isolado confirmou vínculo, retorno de ano,
 colisão e bloqueio entre escritas concorrentes de fichas. A concorrência entre
 sincronização do espelho e edição não foi ensaiada.
+
+## Lista de Notificações · 2.67.2
+
+A aba Notificações mostra endereço, UBS, unidade notificadora, coleta de
+sorologia, sintomas, critério e contaminação em sublinhas para os perfis com
+acesso à ficha. No celular, os detalhes são empilhados. Telefones e observações
+continuam na ficha individual.
