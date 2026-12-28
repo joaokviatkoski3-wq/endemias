@@ -34,3 +34,31 @@ A aplicação registra auditoria e ignora fichas que foram editadas após a pré
 Referências desconhecidas, divergências territoriais e questões das abas por UBS
 continuam disponíveis para conferência. A migração `0067_portal_epidemiologia.sql`
 adiciona os campos com valores iniciais compatíveis com os registros e contas atuais.
+
+## Revisão de integridade das fichas · 2.67.1
+
+A correção mantém a origem das fichas importadas da aba Geral de 2026 quando
+ano ou número são corrigidos. Ficha manual e espelho com identidade coincidente
+ficam sinalizados para revisão. Os totais contam registros nesses recortes.
+
+A edição preserva campos omitidos e recusa revisões obsoletas. Uma ficha nova
+ou com datas alteradas sinaliza nascimento posterior à notificação e exige a
+correção para salvar. As inconsistências legadas permanecem visíveis em
+Pendências, com edição disponível para os demais campos.
+
+A busca aceita número completo com zeros iniciais. A ficha preserva a aba
+e os filtros ao voltar. Pendências reúne resultados que precisam de revisão e
+bloqueios realizados sem data. Estes podem ser salvos e ficam fora dos totais
+quando há filtro por data do bloqueio.
+
+O pacote usa o esquema existente. Passaram 15 testes focados em SQLite com
+massa fictícia. Um PostgreSQL isolado confirmou vínculo, retorno de ano,
+colisão e bloqueio entre escritas concorrentes de fichas. A concorrência entre
+sincronização do espelho e edição não foi ensaiada.
+
+## Lista de Notificações · 2.67.2
+
+A aba Notificações mostra endereço, UBS, unidade notificadora, coleta de
+sorologia, sintomas, critério e contaminação em sublinhas para os perfis com
+acesso à ficha. No celular, os detalhes são empilhados. Telefones e observações
+continuam na ficha individual.

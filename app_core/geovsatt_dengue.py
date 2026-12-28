@@ -9,7 +9,11 @@ from app_core import db, registro_geografico as rg
 from app_core.geovsatt_enderecos import ensure_schema, ponto
 
 
+# Por contrato, a única carga que cria fichas a partir do espelho é a Geral de 2026.
+ANO_CARGA_GERAL = 2026
+
 ANO = re.compile(r"20[0-9]{2}")
+RESULTADO_A_REVISAR = "Resultado a revisar"
 COLUNAS = ("chave", "ano", "notificacao", "data_notificacao", "data_bloqueio", "origem",
            "unidade", "resultado", "endereco", "latitude", "longitude", "conflito")
 
@@ -135,22 +139,38 @@ def casos(target, chave=None):
         if not db.table_exists(conn, "geovsatt_dengue"):
             return []
         colunas = ", ".join(COLUNAS[:-1])
-        consulta = f"SELECT {colunas}, conflito, 0 AS cadastro_interno, NULL AS localidade_confirmada FROM geovsatt_dengue e WHERE ativo=1"
+        consulta = f"""
+            SELECT {colunas}, conflito, 0 AS cadastro_interno, 0 AS cadastro_manual,
+                   NULL AS localidade_confirmada
+              FROM geovsatt_dengue e WHERE ativo=1
+        """
         if db.table_exists(conn, "pacientes_dengue"):
             consulta += f"""
-                AND NOT EXISTS (SELECT 1 FROM pacientes_dengue p WHERE p.ano=e.ano
-                    AND (p.notificacao=e.notificacao OR p.notificacao_origem=e.notificacao AND e.notificacao<>''))
+                AND NOT EXISTS (
+                    SELECT 1 FROM pacientes_dengue p
+                     WHERE p.importado=1 AND e.ano={ANO_CARGA_GERAL}
+                       AND p.notificacao_origem=e.notificacao AND e.notificacao<>''
+                       AND e.chave=(CAST(e.ano AS TEXT) || ':' || e.notificacao)
+                )
                 UNION ALL
                 SELECT {colunas}, CASE WHEN EXISTS (
                     SELECT 1 FROM pacientes_dengue outro WHERE outro.chave<>p.chave
                        AND outro.ano=p.ano AND outro.notificacao=p.notificacao
                 ) THEN 1 ELSE 0 END AS conflito, 1 AS cadastro_interno,
+                    CASE WHEN p.importado=0 THEN 1 ELSE 0 END AS cadastro_manual,
                     (SELECT l.nome FROM localidades l WHERE l.id_localidade=p.id_localidade) AS localidade_confirmada
                 FROM pacientes_dengue p
             """
         condicao, parametros = ("WHERE chave=?", (chave,)) if chave else ("", ())
         return [db.serialize_row(row) for row in conn.execute(f"""
-            SELECT * FROM ({consulta}) casos {condicao} ORDER BY data_notificacao DESC, notificacao
+            WITH casos AS ({consulta})
+            SELECT c.*, EXISTS (
+                SELECT 1 FROM casos outro
+                 WHERE c.notificacao<>'' AND c.ano=outro.ano AND c.notificacao=outro.notificacao
+                   AND ((c.cadastro_manual=1 AND outro.cadastro_interno=0)
+                     OR (c.cadastro_interno=0 AND outro.cadastro_manual=1))
+            ) AS identidade_a_revisar
+            FROM casos c {condicao} ORDER BY data_notificacao DESC, notificacao
         """, parametros)]
     finally:
         conn.close()
@@ -166,4 +186,4 @@ def situacao(resultado):
         return "Positivo ou confirmado"
     if not valor or re.match(r"^(?:suspeit|aguard|pend|inconcl|em investig)", valor):
         return "Suspeito ou em investigação"
-    return "Resultado a revisar"
+    return RESULTADO_A_REVISAR

@@ -53,11 +53,41 @@ def localidades_ubs(conn):
             for linha in conn.execute("SELECT id_localidade,nome FROM localidades ORDER BY nome")]
 
 
+AVISO_NASCIMENTO = "Nascimento posterior à data da notificação."
+AVISO_BLOQUEIO_SEM_DATA = "Bloqueio realizado sem data"
+
+
+def bloqueio_realizado_sem_data(registro):
+    status = bloqueio(registro.get("bloqueio") or "")
+    return rg._norm(status) == "realizado" and not (registro.get("data_bloqueio") or "").strip()
+
+
+def avisos_importacao(ficha):
+    # A ausência da data é reavaliada na ficha atual. O texto importado pode
+    # continuar gravado mesmo quando a equipe já corrigiu o bloqueio.
+    return [aviso for aviso in (ficha.get("revisar_importacao") or "").splitlines()
+            if aviso != AVISO_BLOQUEIO_SEM_DATA]
+
+
+def nascimento_posterior(nascimento, notificacao):
+    nascimento = geovsatt_dengue._data(nascimento or "")
+    notificacao = geovsatt_dengue._data(notificacao or "")
+    return bool(nascimento and notificacao and nascimento > notificacao)
+
+
 def pendencias(caso, ficha):
     motivos = []
     if caso["conflito"]:
         motivos.append("Notificação com número repetido ou inconsistente")
-    motivos.extend((ficha.get("revisar_importacao") or "").splitlines())
+    if caso.get("identidade_a_revisar"):
+        motivos.append("Identidade a revisar")
+    motivos.extend(avisos_importacao(ficha))
+    if caso.get("situacao") == geovsatt_dengue.RESULTADO_A_REVISAR:
+        motivos.append(geovsatt_dengue.RESULTADO_A_REVISAR)
+    if caso.get("bloqueio_sem_data"):
+        motivos.append(AVISO_BLOQUEIO_SEM_DATA)
+    if nascimento_posterior(ficha.get("nascimento"), caso.get("data_notificacao")):
+        motivos.append(AVISO_NASCIMENTO)
     if caso.get("cadastro_interno"):
         if not caso.get("centro"):
             motivos.append("Endereço sem localização confirmada")
@@ -126,7 +156,17 @@ def _insert(conn, chave, dados):
 
 
 def salvar(conn, valores, chave=None):
-    dados = {campo: str(valores.get(campo) or "").strip() for campo in CAMPOS_CSV}
+    """Atualiza os campos enviados. Um valor vazio explícito pode limpar um campo opcional."""
+    _bloquear_escrita(conn)
+    anterior = ficha(conn, chave) if chave else None
+    if chave and (not anterior or str(anterior["revisao"]) != valores.get("revisao")):
+        raise ValueError("A ficha foi alterada. Reabra o registro antes de salvar.")
+
+    anteriores = anterior or {}
+    dados = {}
+    for campo in CAMPOS_CSV:
+        valor = valores.get(campo, anteriores.get(campo))
+        dados[campo] = "" if valor is None else str(valor).strip()
     dados["notificacao"] = geovsatt_dengue._notificacao(dados["notificacao"])
     if not dados["nome"] or not dados["notificacao"]:
         raise ValueError("Informe o nome e o número da notificação.")
@@ -140,6 +180,10 @@ def salvar(conn, valores, chave=None):
     for campo, label in DATAS.items():
         if dados[campo] and geovsatt_dengue._data(dados[campo]) != dados[campo]:
             raise ValueError(f"Confira o campo {label}.")
+    datas_alteradas = any(dados[campo] != anteriores.get(campo)
+                          for campo in ("nascimento", "data_notificacao"))
+    if datas_alteradas and nascimento_posterior(dados["nascimento"], dados["data_notificacao"]):
+        raise ValueError(AVISO_NASCIMENTO)
     lat, lon = dados["latitude"], dados["longitude"]
     coordenadas = ponto(lat, lon)
     if (lat or lon) and not coordenadas:
@@ -148,11 +192,7 @@ def salvar(conn, valores, chave=None):
     if any(len(v) > (8000 if k == "observacoes" else 500) for k, v in dados.items() if isinstance(v, str)):
         raise ValueError("Um dos campos excede o tamanho permitido.")
 
-    _bloquear_escrita(conn)
-    anterior = ficha(conn, chave) if chave else None
-    if chave and (not anterior or str(anterior["revisao"]) != valores.get("revisao")):
-        raise ValueError("A ficha foi alterada. Reabra o registro antes de salvar.")
-    localidade_id = str(valores.get("id_localidade") or "").strip()
+    localidade_id = str(valores.get("id_localidade", anteriores.get("id_localidade")) or "").strip()
     localidade = None
     if localidade_id:
         if not localidade_id.isascii() or not localidade_id.isdecimal() or len(localidade_id) > 9:
@@ -167,17 +207,34 @@ def salvar(conn, valores, chave=None):
         if not canonica and (not anterior or anterior["unidade"] != unidade):
             raise ValueError("Selecione uma UBS de referência do cadastro territorial.")
         dados["unidade"] = canonica or unidade
-    elif localidade:
+    elif localidade and not anterior:
         dados["unidade"] = ubs_canonica(localidade["nome"])
     esperada = ubs_canonica(localidade["nome"]) if localidade else ""
     divergencia = bool(esperada and ubs_canonica(dados["unidade"]) and dados["unidade"] != esperada)
-    dados["ubs_divergencia_confirmada"] = int(divergencia and valores.get("ubs_divergencia_confirmada") == "1")
+    mesma_referencia = (dados["id_localidade"] == anteriores.get("id_localidade")
+                        and dados["unidade"] == anteriores.get("unidade"))
+    confirmacao_anterior = anteriores.get("ubs_divergencia_confirmada") if mesma_referencia else 0
+    confirmacao = valores.get("ubs_divergencia_confirmada", str(confirmacao_anterior))
+    dados["ubs_divergencia_confirmada"] = int(divergencia and confirmacao == "1")
     identidade = (dados["ano"], dados["notificacao"])
     if not anterior or identidade != (anterior["ano"], anterior["notificacao"]):
-        for tabela in ("pacientes_dengue", "geovsatt_dengue"):
-            if conn.execute(f"SELECT 1 FROM {tabela} WHERE ano=? AND notificacao=?", identidade).fetchone():
-                raise ValueError("Esse número já consta neste ano. Consulte o registro existente.")
+        origem = anteriores.get("notificacao_origem")
+        ano_origem = geovsatt_dengue.ANO_CARGA_GERAL
+        espelho_proprio = f"{ano_origem}:{origem}" if anteriores.get("importado") and origem else ""
+        outra_ficha = conn.execute(
+            "SELECT 1 FROM pacientes_dengue WHERE ano=? AND notificacao=? AND chave<>?",
+            (*identidade, chave or ""),
+        ).fetchone()
+        outro_espelho = conn.execute(
+            "SELECT 1 FROM geovsatt_dengue WHERE ano=? AND notificacao=? AND chave<>?",
+            (*identidade, espelho_proprio),
+        ).fetchone()
+        if outra_ficha or outro_espelho:
+            raise ValueError("Esse número já consta neste ano. Consulte o registro existente.")
     if anterior:
+        campos_derivados = {"ano", "ubs_divergencia_confirmada"}
+        dados = {campo: valor for campo, valor in dados.items()
+                 if campo in valores or campo in campos_derivados}
         if valores.get("revisado") == "1":
             dados["revisar_importacao"] = ""
         atribuicoes = ",".join(f"{campo}=?" for campo in dados)
@@ -219,8 +276,8 @@ def ler_geral(arquivo):
             alertas.append("Coordenadas incompletas ou inválidas")
         dados["latitude"], dados["longitude"] = posicao or (None, None)
         dados["bloqueio"] = bloqueio(dados["bloqueio"])
-        if dados["bloqueio"] == "Realizado" and not dados["data_bloqueio"]:
-            alertas.append("Bloqueio realizado sem data")
+        if bloqueio_realizado_sem_data(dados):
+            alertas.append(AVISO_BLOQUEIO_SEM_DATA)
         dados["revisar_importacao"] = "\n".join(alertas)
         registros.append(dados)
     if not registros:

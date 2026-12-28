@@ -30,6 +30,37 @@
 .dengue-lista small { color: var(--text2, #425670); }
 .dengue-tag { display: inline-block; padding: 4px 8px; border-radius: 8px; font-weight: 650; }
 .dengue-motivos { margin: 0; padding-left: 16px; }
+.dengue-notificacoes td { vertical-align: top; padding-top: 12px; padding-bottom: 12px; overflow-wrap: anywhere; }
+.dengue-notificacoes .dengue-territorio { width: 25%; }
+.dengue-notificacoes .dengue-investigacao-celula { width: 27%; }
+.dengue-sublinhas { display: grid; gap: 5px; margin: 8px 0 0; font-size: 12px; line-height: 1.4; }
+.dengue-sublinhas div { display: flex; flex-wrap: wrap; gap: 0 5px; }
+.dengue-sublinhas dt { color: var(--text2, #425670); font-weight: 650; }
+.dengue-sublinhas dt::after { content: ":"; }
+.dengue-sublinhas dd { margin: 0; min-width: 0; }
+@media (max-width: 760px) {
+    .dengue-notificacoes table, .dengue-notificacoes tbody { display: block; min-width: 0; }
+    .dengue-notificacoes thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .dengue-notificacoes tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 14px;
+        padding: 14px;
+        border-top: 1px solid var(--border);
+    }
+    .dengue-notificacoes td { display: block; padding: 0; border: 0; }
+    .dengue-notificacoes td[data-rotulo]::before {
+        content: attr(data-rotulo);
+        display: block;
+        margin-bottom: 3px;
+        color: var(--text2, #425670);
+        font-weight: 650;
+    }
+    .dengue-notificacoes td.dengue-territorio, .dengue-notificacoes td.dengue-investigacao-celula,
+    .dengue-notificacoes .dengue-coluna-acoes, .dengue-notificacoes .dengue-vazio { grid-column: 1 / -1; width: auto; }
+    .dengue-notificacoes .dengue-coluna-acoes:empty,
+    .dengue-notificacoes .dengue-acoes:empty { display: none; }
+}
 .dengue-ficha fieldset { margin: 0 0 16px; padding: 16px; }
 .dengue-ficha legend { padding: 0 8px; font-weight: 750; }
 .dengue-aviso { background: #fff3d6; color: #6d460a; padding: 12px 14px; border-radius: 8px; }
