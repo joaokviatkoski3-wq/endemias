@@ -3,14 +3,21 @@
 Atualizado em 28/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
-## Central de Campo 2.68.1 em teste
+## Central de Campo 2.68.1 em produção
 
-A candidata `codex/campo-pe` padroniza o tratamento com BTI em PE, TB,
-TBO, PVE e LIRAa e inclui visitas recebidas para revisão no total diário. Sem migração,
-sem alteração do Kobo e sem ativação em produção. Consulte
-[os critérios de conferência](HOMOLOGACAO_CENTRAL_CAMPO.md#pe-e-visitas-de-hoje).
+Ativada em 28/12/2026, release `969e399c`. Padroniza os lançamentos de BTI
+em PE, TB, TBO, PVE e LIRAa e inclui as visitas recebidas para revisão no
+total diário. Passaram 106 testes e os ensaios de captura offline e de
+revisão administrativa no Edge.
 
-## Central de Campo 2.68.0 em produção
+A ativação criou os backups e comparou os dados de 134 tabelas. Confirmou
+os 60.020 mosaicos da ortofoto e o restabelecimento da automação Kobo.
+Os endereços públicos de Endemias, Ambiental e GeoVSATT responderam com a
+2.68.1. A versão dispensou migração. Relatório em
+`C:/ProgramData/EndemiasWeb/ativacao-central-campo2681-resultado.json`.
+Consulte [os critérios de conferência](HOMOLOGACAO_CENTRAL_CAMPO.md#pe-e-visitas-de-hoje).
+
+## Ativação anterior da Central de Campo 2.68.0
 
 Ativada em 28/12/2026, release `2285f0d1`, com as correções da 2.67.2.
 A migração 0071 habilitou o acompanhamento e as notificações por aparelho.

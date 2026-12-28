@@ -7,7 +7,7 @@ referência usada no ensaio de atualização foi a 2.66.1, release `68fc3638`.
 
 ## PE e visitas de hoje
 
-Na candidata 2.68.1, PE, TB, PVE e LIRAa pedem a quantidade de depósitos
+Na 2.68.1, ativada em 28/12/2026, PE, TB, PVE e LIRAa pedem a quantidade de depósitos
 tratados e a quantidade de BTI em gramas quando o agente marca “Sim”.
 As duas quantidades devem ser positivas. O campo em gramas aceita casas
 decimais e informa que 1 g corresponde aproximadamente a uma colher
