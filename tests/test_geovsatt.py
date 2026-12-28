@@ -1015,6 +1015,291 @@ class GeoVSATTTests(unittest.TestCase):
             self.assertEqual([r[0] for r in conn.execute("SELECT unidade FROM pacientes_dengue ORDER BY chave")],
                              ["UBS Graziela", "UBS Roma", "Ignorada"])
 
+
+    def test_dengue_identidade_importada_pode_ser_restaurada(self):
+        target = str(self.path)
+        client = self.client(self.endemias)
+        base = dict(notificacao="99", nome="Ficha fictícia", data_notificacao="2026-03-01")
+        with closing(db.connect(target)) as conn:
+            geovsatt_enderecos.ensure_schema(conn)
+            conn.execute("""INSERT INTO geovsatt_dengue (chave,ano,notificacao)
+                            VALUES ('2026:99',2026,'99'), ('2026:97',2026,'97')""")
+            conn.commit()
+            pacientes_dengue.importar(conn, [base | dict(
+                ano=2026, importado=1, notificacao_origem="99")])
+            conn.commit()
+        url = "/pacientes-dengue/2026:99/ficha"
+        self.assertEqual(client.post(url, data=base | dict(notificacao="98", revisao="1")).status_code, 303)
+        self.assertEqual(client.post(url, data=base | dict(revisao="2")).status_code, 303)
+        self.assertEqual(client.post(url, data=base | dict(notificacao="97", revisao="3")).status_code, 400)
+        self.assertEqual(client.post(url, data=base | dict(data_notificacao="2025-03-01", revisao="3")).status_code, 303)
+        casos = geovsatt_dengue.casos(target, "2026:99")
+        self.assertEqual([(row["ano"], row["cadastro_interno"]) for row in casos], [(2025, 1)])
+        self.assertEqual(client.post(url, data=base | dict(revisao="4")).status_code, 303)
+
+    def test_dengue_edicao_parcial_preserva_campos_e_aceita_limpeza_explicita(self):
+        client = self.client(self.endemias)
+        dados = dict(nome="Ficha fictícia", notificacao="123", data_notificacao="2026-03-01",
+                     resultado="Confirmado", latitude="-25.31", longitude="-49.31",
+                     id_localidade="1", unidade="UBS Roma", observacoes="Acompanhar")
+        url = client.post("/pacientes-dengue/novo", data=dados).location
+        edicao = {campo: dados[campo] for campo in ("notificacao", "data_notificacao")}
+        edicao.update(nome="Ficha revista", revisao="1")
+        self.assertEqual(client.post(url, data=edicao).status_code, 303)
+        with closing(db.connect(str(self.path))) as conn:
+            row = conn.execute("SELECT * FROM pacientes_dengue").fetchone()
+            self.assertEqual((row["resultado"], row["observacoes"], row["id_localidade"],
+                              row["unidade"], row["latitude"]),
+                             ("Confirmado", "Acompanhar", 1, "UBS Roma", -25.31))
+        self.assertEqual(client.post(url, data={"observacoes": "", "revisao": "1"}).status_code, 400)
+        self.assertEqual(client.post(url, data={"nome": "", "observacoes": "", "revisao": "2"}).status_code, 400)
+        self.assertEqual(client.post(url, data={"latitude": "", "revisao": "2"}).status_code, 400)
+        self.assertEqual(client.post(url, data={"observacoes": "", "revisao": "2"}).status_code, 303)
+        with closing(db.connect(str(self.path))) as conn:
+            row = conn.execute("SELECT nome,observacoes,revisao FROM pacientes_dengue").fetchone()
+            self.assertEqual(tuple(row), ("Ficha revista", "", 3))
+
+    def test_dengue_origem_sem_espelho_e_duplicatas(self):
+        target = str(self.path)
+        client = self.client(self.endemias)
+        base = dict(ano=2026, notificacao="59", data_notificacao="2026-04-01",
+                    notificacao_origem="59", importado=1, nome="Caso fictício")
+        with closing(db.connect(target)) as conn:
+            self.assertEqual(pacientes_dengue.importar(conn, [
+                base, base | dict(nome="Outro caso"), base | dict(notificacao="60", notificacao_origem="60"),
+            ]), 3)
+            conn.commit()
+        casos = geovsatt_dengue.casos(target)
+        repetidos = [c for c in casos if c["notificacao"] == "59"]
+        self.assertEqual(len(repetidos), 2)
+        self.assertTrue(all(c["conflito"] for c in repetidos))
+        unico = next(c for c in casos if c["notificacao"] == "60")
+        url = f"/pacientes-dengue/{unico['chave']}/ficha"
+        self.assertEqual(client.post(url, data=dict(notificacao="61", revisao="1")).status_code, 303)
+        self.assertEqual(client.post(url, data=dict(notificacao="60", revisao="2")).status_code, 303)
+        url = f"/pacientes-dengue/{repetidos[0]['chave']}/ficha"
+        self.assertEqual(client.post(url, data=dict(notificacao="58", revisao="1")).status_code, 303)
+        self.assertEqual(client.post(url, data=dict(notificacao="59", revisao="2")).status_code, 400)
+        self.assertEqual(len(geovsatt_dengue.casos(target)), 3)
+
+
+
+    def test_dengue_busca_com_zeros_encontra_numero_exato(self):
+        client = self.client(self.endemias)
+        for numero, nome in (("00123", "Caso alfa"), ("1234", "Caso beta"), ("9123", "Caso gama")):
+            r = client.post("/pacientes-dengue/novo", data=dict(
+                notificacao=numero, nome=nome, data_notificacao="2026-03-01"))
+            self.assertEqual(r.status_code, 303)
+        lista = "/pacientes-dengue?ano=2026&aba=notificacoes&notificacao="
+        resultado = client.get(lista + "00123").text
+        self.assertIn("Caso alfa", resultado)
+        self.assertNotIn("Caso beta", resultado)
+        self.assertNotIn("Caso gama", resultado)
+        self.assertIn("Caso beta", client.get(lista + "123").text)
+        self.assertIn("Caso gama", client.get(lista + "123").text)
+        self.assertNotIn("Caso alfa", client.get(lista + "texto").text)
+
+    def test_dengue_nascimento_posterior_em_ficha_nova_e_legada(self):
+        client = self.client(self.endemias)
+        base = dict(nome="Caso fictício", notificacao="50", data_notificacao="2026-01-02")
+        self.assertEqual(client.post("/pacientes-dengue/novo",
+                                     data=base | dict(nascimento="2026-01-03")).status_code, 400)
+        url = client.post("/pacientes-dengue/novo", data=base | dict(nascimento="2026-01-02")).location
+        self.assertEqual(client.post(url, data=dict(revisao="1", data_notificacao="2026-01-01")).status_code, 400)
+        with closing(db.connect(str(self.path))) as conn:
+            conn.execute("UPDATE pacientes_dengue SET nascimento='2026-01-03'")
+            conn.commit()
+        aviso = "Nascimento posterior à data da notificação"
+        self.assertIn(aviso, client.get(url).text)
+        self.assertIn(aviso, client.get("/pacientes-dengue?ano=2026&aba=pendencias").text)
+        self.assertEqual(client.post(url, data=base | dict(
+            revisao="1", nascimento="2026-01-03", observacoes="Revisado")).status_code, 303)
+        self.assertEqual(client.post(url, data=dict(revisao="2", nascimento="2026-01-04")).status_code, 400)
+        self.assertEqual(client.post(url, data=dict(revisao="2", nascimento="2026-01-01")).status_code, 303)
+        self.assertNotIn(aviso, client.get(url).text)
+
+    def test_dengue_abertura_salvamento_e_volta_preservam_filtros_locais(self):
+        client = self.client(self.endemias)
+        base = dict(nome="Caso fictício", notificacao="59", data_notificacao="2026-03-01",
+                    resultado="Confirmado", unidade="UBS Roma", bloqueio="Realizado",
+                    data_bloqueio="2026-03-02", id_localidade="1")
+        ficha = client.post("/pacientes-dengue/novo", data=base).location
+        filtros = dict(aba="bloqueios", ano="2026", notificacao="59", unidade="UBS Roma",
+                       localidade="Localidade Ficticia", inicio="2026-03-01", fim="2026-03-31",
+                       bloqueio_de="2026-03-01", bloqueio_ate="2026-03-31", bloqueio="Realizado",
+                       resultado="Positivo ou confirmado")
+        from urllib.parse import urlencode
+        lista = "/pacientes-dengue?" + urlencode(filtros)
+        pagina = client.get(lista)
+        self.assertEqual(pagina.status_code, 200)
+        abrir = re.search(r'href="([^"]+)">Abrir ficha', pagina.text).group(1).replace("&amp;", "&")
+        self.assertEqual(urlsplit(abrir).path, ficha)
+        esperado = {k: [v] for k, v in filtros.items()}
+        self.assertEqual(parse_qs(urlsplit(abrir).query), esperado)
+        erro = client.post(abrir, data=dict(revisao="1", nome=""))
+        self.assertEqual(erro.status_code, 400)
+        salvo = client.post(abrir, data=dict(revisao="1", observacoes="Revisada"))
+        self.assertEqual(salvo.status_code, 303)
+        self.assertEqual(parse_qs(urlsplit(salvo.location).query), esperado)
+        tela = client.get(salvo.location + "&next=https://example.invalid&redirect=//example.invalid")
+        voltar = re.search(r'href="([^"]+)">Voltar às notificações', tela.text).group(1).replace("&amp;", "&")
+        self.assertEqual(urlsplit(voltar).path, "/pacientes-dengue")
+        self.assertFalse(urlsplit(voltar).netloc)
+        self.assertEqual(parse_qs(urlsplit(voltar).query), esperado)
+
+
+
+    def test_dengue_pendencias_de_resultado_e_bloqueio_sem_contagem_duplicada(self):
+        client = self.client(self.endemias)
+        senha = "Senha-sintetica-958!"
+        usuarios.criar(str(self.path), dict(nome="VE fictícia", usuario="veresultado",
+                       senha=senha, somente_epidemiologia="1"), actor_id=1)
+        ve = self.endemias.test_client()
+        self.assertEqual(ve.post("/vigilancia-epidemiologica/login",
+                                data=dict(usuario="veresultado", senha=senha)).status_code, 302)
+        self._malha_vigilancia()
+        with closing(db.connect(str(self.path))) as conn:
+            geovsatt_enderecos.ensure_schema(conn)
+            conn.execute("""INSERT INTO geovsatt_dengue(chave,ano,notificacao,resultado,data_notificacao)
+                            VALUES ('2025:91',2025,'91','Incerto','2025-03-01')""")
+            conn.commit()
+        dados = dict(nome="Dupla pendência", notificacao="11", data_notificacao="2026-03-01",
+                     resultado="Indefinido", bloqueio="Realizado", unidade="UBS Roma",
+                     latitude="-25.31", longitude="-49.31")
+        ficha = ve.post("/pacientes-dengue/novo", data=dados).location
+        for numero, resultado, data_bloqueio in (("12", "Confirmado", "2026-03-02"),
+                                                  ("13", "Descartado", "2026-04-02")):
+            self.assertEqual(client.post("/pacientes-dengue/novo", data=dados | dict(
+                nome=f"Ficha {numero}", notificacao=numero, resultado=resultado,
+                data_bloqueio=data_bloqueio)).status_code, 303)
+        base = "/pacientes-dengue?ano=2026"
+        for perfil in (client, ve):
+            with self.subTest(perfil=perfil):
+                painel = perfil.get(base).text
+                for card, total in (("Notificações", 3), ("Em investigação", 0),
+                                    ("Confirmados", 1), ("Resultado a revisar", 1), ("Para revisão", 1)):
+                    self.assertIn(f"<span>{card}</span><strong>{total}</strong>", painel)
+                pendencias = perfil.get(base + "&aba=pendencias").text.split("<tbody>")[1].split("</tbody>")[0]
+                self.assertEqual(pendencias.count("<tr>"), 1)
+                self.assertIn("<li>Resultado a revisar</li>", pendencias)
+                self.assertIn("<li>Bloqueio realizado sem data", pendencias)
+                revisao = perfil.get(base + "&aba=notificacoes&resultado=Resultado+a+revisar").text
+                self.assertIn("1 registros", revisao)
+                self.assertIn("Dupla pendência", revisao)
+                descartados = perfil.get(base + "&aba=notificacoes&resultado=Negativo+ou+descartado").text
+                self.assertIn("1 registros", descartados)
+                self.assertNotIn("Dupla pendência", descartados)
+                historico = perfil.get("/pacientes-dengue?ano=2025&aba=pendencias").text
+                self.assertIn("<li>Resultado a revisar</li>", historico)
+                bloqueios = perfil.get(base + "&aba=bloqueios&bloqueio=Realizado"
+                                       "&bloqueio_de=2026-03-01&bloqueio_ate=2026-03-31").text
+                self.assertIn("1 registros", bloqueios)
+                self.assertNotIn("Dupla pendência", bloqueios)
+                self.assertIn("1 bloqueio realizado sem data", bloqueios)
+                self.assertIn("Fora do total de bloqueios no período", bloqueios)
+                sem_data = perfil.get(base + "&aba=bloqueios&notificacao=11").text
+                self.assertIn("Dupla pendência", sem_data)
+                self.assertIn("Bloqueio realizado sem data", perfil.get(ficha).text)
+        self.assertEqual(self.client(self.endemias, uid=2).get(base).status_code, 404)
+        self.assertEqual(ve.post(ficha, data=dict(revisao="1", data_bloqueio="2026-03-03")).status_code, 303)
+        self.assertNotIn("Bloqueio realizado sem data", ve.get(ficha).text)
+
+    def test_dengue_aviso_importado_de_bloqueio_reflete_a_ficha_atual(self):
+        client = self.client(self.endemias)
+        alvo = str(self.path)
+        dados = dict(nome="Importado fictício", notificacao="44", notificacao_origem="44",
+                     data_notificacao="2026-03-01", ano=2026, importado=1, bloqueio="Realizado",
+                     revisar_importacao="Bloqueio realizado sem data\nColeta inválida")
+        with closing(db.connect(alvo)) as conn:
+            pacientes_dengue.importar(conn, [dados])
+            conn.commit()
+        url = "/pacientes-dengue/2026:44/ficha"
+        self.assertEqual(client.get(url).text.count("Bloqueio realizado sem data"), 1)
+        self.assertEqual(client.post(url, data=dict(revisao="1", observacoes="Revisado")).status_code, 303)
+        self.assertEqual(client.post(url, data=dict(revisao="2", data_bloqueio="2026-03-04")).status_code, 303)
+        self.assertNotIn("Bloqueio realizado sem data", client.get(url).text)
+        self.assertIn("Coleta inválida", client.get(url).text)
+        pendencias = client.get("/pacientes-dengue?ano=2026&aba=pendencias").text
+        self.assertNotIn("Bloqueio realizado sem data", pendencias)
+        self.assertIn("Coleta inválida", pendencias)
+
+
+
+    def test_dengue_colisao_manual_espelho_preserva_origens_e_filtros(self):
+        client = self.client(self.endemias)
+        target = str(self.path)
+        cabecalho = ["Data notificação", "Nº notificação", "Endereço", "Resultado"]
+        abas = {"2025": [cabecalho, ["01/12/2025", "70", "", ""]],
+                "2026": [cabecalho, ["04/03/2026", "77", "", "Descartado"],
+                         ["04/03/2026", "78", "", "Confirmado"]]}
+        base = dict(nome="Ficha manual fictícia", notificacao="77", data_notificacao="2026-03-01",
+                    resultado="Confirmado")
+        criar = "/pacientes-dengue/novo"
+        ficha = client.post(criar, data=base).location
+        self.assertTrue(ficha)
+        geovsatt_dengue.sincronizar(target, {}, carregar=lambda _: abas)
+        self.assertEqual(client.post(criar, data=base | {"notificacao": "78"}).status_code, 400)
+        self.assertEqual(client.post(ficha, data=dict(revisao="1", notificacao="78")).status_code, 400)
+        casos = geovsatt_dengue.casos(target)
+        colisoes = [c for c in casos if c["identidade_a_revisar"]]
+        self.assertEqual({(c["chave"], c["resultado"]) for c in colisoes},
+                         {("2026:77", "Descartado"), (ficha.split("/")[-2], "Confirmado")})
+        self.assertTrue(geovsatt_dengue.casos(target, "2026:77")[0]["identidade_a_revisar"])
+        lista = "/pacientes-dengue?ano=2026"
+        painel = client.get(lista).text
+        self.assertIn("<span>Registros de notificação</span><strong>3</strong>", painel)
+        self.assertRegex(painel, r"1 grupo\s+e 2 registros deste recorte")
+        pendencias = client.get(lista + "&aba=pendencias&notificacao=00077").text
+        self.assertEqual(pendencias.count("<li>Identidade a revisar</li>"), 2)
+        self.assertIn("Ficha manual", pendencias)
+        self.assertIn("Espelho histórico", pendencias)
+        self.assertEqual(self.client(self.endemias, uid=2).get(lista + "&aba=pendencias").status_code, 404)
+        recorte = client.get(lista + "&aba=pendencias&inicio=2026-03-03").text
+        self.assertRegex(recorte, r"1 grupo\s+e 1 registro deste recorte")
+        self.assertNotIn("Ficha manual fictícia", recorte)
+        self.assertEqual(client.post(ficha, data=dict(revisao="1", data_notificacao="2025-03-01")).status_code, 303)
+        self.assertFalse(any(c["identidade_a_revisar"] for c in geovsatt_dengue.casos(target)))
+        self.assertEqual(client.post(ficha, data=dict(revisao="2", data_notificacao="2026-03-01",
+                                                     notificacao="79")).status_code, 303)
+        self.assertFalse(any(c["identidade_a_revisar"] for c in geovsatt_dengue.casos(target)))
+        self.assertEqual(client.post(ficha, data=dict(revisao="3", notificacao="77")).status_code, 400)
+
+    def test_dengue_confirmacao_ubs_csrf_e_revisao(self):
+        self.endemias.config["WTF_CSRF_ENABLED"] = True
+        with closing(db.connect(str(self.path))) as conn:
+            conn.execute("UPDATE localidades SET nome='Sede' WHERE id_localidade=1")
+            conn.commit()
+        client = self.client(self.endemias)
+        novo = "/pacientes-dengue/novo"
+        def token(url):
+            return re.search(r'name="csrf_token"[^>]*value="([^"]+)"', client.get(url).text).group(1)
+        def confirmada():
+            with closing(db.connect(str(self.path))) as conn:
+                return conn.execute("SELECT ubs_divergencia_confirmada FROM pacientes_dengue").fetchone()[0]
+        dados = dict(nome="Ficha fictícia", notificacao="147", data_notificacao="2026-03-01",
+                     id_localidade="1", unidade="UBS Roma")
+        self.assertEqual(client.post(novo, data=dados).status_code, 400)
+        from werkzeug.datastructures import MultiDict
+        r = client.post(novo, data=MultiDict([
+            *dados.items(), ("csrf_token", token(novo)),
+            ("ubs_divergencia_confirmada", "1"), ("ubs_divergencia_confirmada", "0"),
+        ]))
+        self.assertEqual(r.status_code, 303)
+        self.assertEqual(confirmada(), 1)
+        ficha = r.location
+        csrf = token(ficha)
+        self.assertEqual(client.post(ficha, data=dict(revisao="1", csrf_token=csrf,
+                                                     observacoes="Edição parcial")).status_code, 303)
+        self.assertEqual(confirmada(), 1)
+        self.assertEqual(client.post(ficha, data=dict(revisao="1", csrf_token=csrf,
+                                                     ubs_divergencia_confirmada="0")).status_code, 400)
+        self.assertEqual(confirmada(), 1)
+        self.assertEqual(client.post(ficha, data=dict(revisao="2", csrf_token=csrf,
+                                                     ubs_divergencia_confirmada="0")).status_code, 303)
+        self.assertEqual(confirmada(), 0)
+        self.endemias.config["WTF_CSRF_ENABLED"] = False
+
+
     def _malha_vigilancia(self):
         area = box(-49.32, -25.32, -49.30, -25.30)
         base = {"type": "FeatureCollection", "features": [{"type": "Feature",

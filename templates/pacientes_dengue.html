@@ -6,7 +6,7 @@
 <div class="dengue-painel">
   <section class="dengue-cabecalho">
     <div><h1>Pacientes de dengue</h1><p>Notificações, investigação e acompanhamento de bloqueios.</p></div>
-    {% if gerencia %}<a class="btn btn-primary" href="{{ url_for('geovsatt.ficha_dengue') }}">Nova notificação</a>{% endif %}
+    {% if gerencia %}<a class="btn btn-primary" href="{{ url_for('geovsatt.ficha_dengue', **contexto_ficha) }}">Nova notificação</a>{% endif %}
   </section>
   <nav aria-label="Áreas de trabalho de dengue" class="dengue-abas">
     {% for id, titulo in abas.items() %}
@@ -36,29 +36,50 @@
       <div class="dengue-acoes"><button class="btn btn-primary">Filtrar</button><a class="btn btn-ghost" href="{{ url_for('geovsatt.pacientes_dengue', aba=aba) }}">Limpar</a></div>
     </form>
   </details>
+  {% if grupos_colisao %}
+    <p class="dengue-aviso">
+      Identidade a revisar em {{ grupos_colisao }} {{ 'grupo' if grupos_colisao == 1 else 'grupos' }}
+      e {{ linhas_colisao }} {{ 'registro' if linhas_colisao == 1 else 'registros' }} deste recorte.
+      Os totais contam registros. O número de casos únicos permanece em revisão.
+    </p>
+  {% endif %}
   {% if aba == 'visao-geral' %}
   <div class="dengue-cards">
-    <a class="dengue-card" href="{{ url_for('geovsatt.pacientes_dengue', aba='notificacoes', **filtros) }}"><span>Notificações</span><strong>{{ resumo.notificacoes }}</strong></a>
+    <a class="dengue-card" href="{{ url_for('geovsatt.pacientes_dengue', aba='notificacoes', **filtros) }}"><span>{{ 'Registros de notificação' if grupos_colisao else 'Notificações' }}</span><strong>{{ resumo.notificacoes }}</strong></a>
     <a class="dengue-card dengue-investigacao" href="{{ url_for('geovsatt.pacientes_dengue', aba='notificacoes', resultado='Suspeito ou em investigação', **filtros) }}"><span>Em investigação</span><strong>{{ resumo.investigacao }}</strong></a>
     <a class="dengue-card dengue-confirmado" href="{{ url_for('geovsatt.pacientes_dengue', aba='notificacoes', resultado='Positivo ou confirmado', **filtros) }}"><span>Confirmados</span><strong>{{ resumo.confirmados }}</strong></a>
+    <a class="dengue-card dengue-revisao" href="{{ url_for('geovsatt.pacientes_dengue', aba='pendencias', resultado=resultado_a_revisar, **filtros) }}"><span>{{ resultado_a_revisar }}</span><strong>{{ resumo.resultado_a_revisar }}</strong></a>
     <a class="dengue-card dengue-revisao" href="{{ url_for('geovsatt.pacientes_dengue', aba='pendencias', **filtros) }}"><span>Para revisão</span><strong>{{ resumo.pendencias }}</strong></a>
   </div>
   {% else %}
   <section class="dengue-lista">
     <header><h2>{{ abas[aba] }}</h2><div class="dengue-acoes"><span>{{ casos|length }} registros</span>{% if aba == 'pendencias' and pode_padronizar %}<a class="btn btn-outline btn-sm" href="{{ url_for('geovsatt.padronizar_ubs_dengue') }}">Prévia de padronização de UBS</a>{% endif %}</div></header>
+    {% if aba == 'bloqueios' and bloqueios_sem_data %}
+      <p class="dengue-aviso">
+        {{ bloqueios_sem_data }} {{ 'bloqueio realizado sem data' if bloqueios_sem_data == 1 else 'bloqueios realizados sem data' }}.
+        {% if filtra_data_bloqueio %}Fora do total de bloqueios no período.{% else %}Ficam fora do total ao filtrar pela data do bloqueio.{% endif %}
+        Confira na aba Pendências.
+      </p>
+    {% endif %}
     <div class="table-scroll">
       <table aria-label="{{ abas[aba] }} de dengue">
         <thead><tr><th>Notificação</th>{% if gerencia %}<th>Paciente</th>{% endif %}<th>Localidade e UBS</th><th>Resultado</th><th>{{ 'Pendências' if aba == 'pendencias' else 'Bloqueio' }}</th><th>Ações</th></tr></thead>
         <tbody>
         {% for caso in casos %}
           <tr>
-            <td><strong>{{ caso.notificacao or 'Sem número' }}</strong><br><small>{{ caso.data_notificacao or '—' }}</small></td>
+            <td><strong>{{ caso.notificacao or 'Sem número' }}</strong><br><small>{{ caso.data_notificacao or '—' }}</small>
+              {% if caso.identidade_a_revisar %}<br><small>{{ 'Ficha manual' if caso.cadastro_manual else 'Espelho histórico' }}</small>
+                {% if aba != 'pendencias' %}<br><small>Identidade a revisar</small>{% endif %}
+              {% endif %}
+            </td>
             {% if gerencia %}<td>{{ caso.ficha.get('nome', '—') }}{% if caso.ficha.get('encerrada') %}<br><small>Encerrada: {{ caso.ficha.encerrada }}</small>{% endif %}</td>{% endif %}
             <td>{{ caso.localidade or 'Localidade pendente' }}<br><small>{{ caso.unidade or 'UBS não informada' }}</small></td>
-            <td><span class="dengue-tag {{ 'dengue-confirmado' if caso.situacao == 'Positivo ou confirmado' else ('dengue-investigacao' if caso.situacao == 'Suspeito ou em investigação' else '') }}">{{ caso.resultado or caso.situacao }}</span></td>
-            <td>{% if aba == 'pendencias' %}<ul class="dengue-motivos">{% for motivo in caso.motivos %}<li>{{ motivo }}</li>{% endfor %}</ul>{% else %}{{ caso.bloqueio or '—' }}{% if caso.data_bloqueio %}<br><small>{{ caso.data_bloqueio }}</small>{% endif %}{% endif %}</td>
+            <td><span class="dengue-tag {{ 'dengue-confirmado' if caso.situacao == 'Positivo ou confirmado' else ('dengue-investigacao' if caso.situacao == 'Suspeito ou em investigação' else '') }}">{{ caso.resultado or caso.situacao }}</span>
+              {% if aba != 'pendencias' and caso.situacao == resultado_a_revisar and caso.resultado != resultado_a_revisar %}<br><small>{{ resultado_a_revisar }}</small>{% endif %}
+            </td>
+            <td>{% if aba == 'pendencias' %}<ul class="dengue-motivos">{% for motivo in caso.motivos %}<li>{{ motivo }}</li>{% endfor %}</ul>{% else %}{{ caso.bloqueio or '—' }}{% if caso.bloqueio_sem_data %}<br><small>Sem data</small>{% elif caso.data_bloqueio %}<br><small>{{ caso.data_bloqueio }}</small>{% endif %}{% endif %}</td>
             <td><div class="dengue-acoes">
-              {% if caso.ficha %}<a class="btn btn-outline btn-sm" href="{{ url_for('geovsatt.ficha_dengue', chave=caso.chave) }}">Abrir ficha</a>{% endif %}
+              {% if caso.ficha %}<a class="btn btn-outline btn-sm" href="{{ url_for('geovsatt.ficha_dengue', chave=caso.chave, **contexto_ficha) }}">Abrir ficha</a>{% endif %}
               {% if caso.ano >= 2026 and caso.centro and caso.situacao != 'Negativo ou descartado' %}<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="{{ url_for('geovsatt.imprimir_dengue', chave=caso.chave) }}">Imprimir mapa de bloqueio</a>{% endif %}
             </div></td>
           </tr>

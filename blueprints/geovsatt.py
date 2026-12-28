@@ -1,6 +1,6 @@
 import csv
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
@@ -136,6 +136,37 @@ def _dados_dengue(*, tolerar_base_indisponivel=False):
             "unidades": sorted({caso["unidade"] for caso in casos if caso["unidade"]})}
 
 
+ABAS_DENGUE = {"visao-geral": "Visão geral", "notificacoes": "Notificações",
+               "pendencias": "Pendências", "bloqueios": "Bloqueios"}
+FILTROS_DENGUE = ("ano", "inicio", "fim", "unidade", "localidade")
+FILTROS_BLOQUEIO_DENGUE = ("bloqueio", "bloqueio_de", "bloqueio_ate")
+
+
+def _contexto_lista_dengue(args, aba=None):
+    aba = aba or args.get("aba")
+    if aba not in ABAS_DENGUE:
+        return {}
+    campos = (*FILTROS_DENGUE, "notificacao", "resultado", "pendentes", "situacao")
+    if aba == "bloqueios":
+        campos += FILTROS_BLOQUEIO_DENGUE
+    contexto = {"aba": aba, **{campo: args[campo] for campo in campos if campo in args}}
+    if contexto.get("ano") and not re.fullmatch(r"[0-9]{4}", contexto["ano"]):
+        contexto.pop("ano")
+    for inicio, fim in (("inicio", "fim"), ("bloqueio_de", "bloqueio_ate")):
+        for campo in (inicio, fim):
+            valor = contexto.get(campo)
+            if valor:
+                try:
+                    if date.fromisoformat(valor).isoformat() != valor:
+                        contexto.pop(campo)
+                except ValueError:
+                    contexto.pop(campo)
+        if contexto.get(inicio) and contexto.get(fim) and contexto[inicio] > contexto[fim]:
+            contexto.pop(inicio)
+            contexto.pop(fim)
+    return contexto
+
+
 @bp.get("/pacientes-dengue")
 @login_required
 def pacientes_dengue():
@@ -148,36 +179,60 @@ def pacientes_dengue():
     with closing(bh.get_db()) as conn:
         localidades = pacientes.localidades_ubs(conn)
         fichas = {row["chave"]: dict(row) for row in conn.execute(
-            "SELECT chave,nome,bloqueio,encerrada,revisar_importacao,ubs_divergencia_confirmada FROM pacientes_dengue"
+            "SELECT chave,nome,nascimento,bloqueio,encerrada,revisar_importacao,"
+            "ubs_divergencia_confirmada FROM pacientes_dengue"
         )} if gerencia and db.table_exists(conn, "pacientes_dengue") else {}
     for caso in dados["casos"]:
         caso["ficha"] = fichas.get(caso["chave"], {})
+        caso["bloqueio"] = caso["ficha"].get("bloqueio") or ""
+        caso["bloqueio_sem_data"] = pacientes.bloqueio_realizado_sem_data(caso)
         caso["motivos"] = pacientes.pendencias(caso, caso["ficha"])
         caso["unidade"] = pacientes.ubs_canonica(caso["unidade"]) or caso["unidade"]
-        caso["bloqueio"] = caso["ficha"].get("bloqueio") or ""
     casos = dados.pop("casos")
+    casos_visao_geral = casos
     resumo = {"notificacoes": len(casos), "investigacao": sum(c["situacao"] == "Suspeito ou em investigação" for c in casos),
               "confirmados": sum(c["situacao"] == "Positivo ou confirmado" for c in casos),
+              "resultado_a_revisar": sum(c["situacao"] == dengue.RESULTADO_A_REVISAR for c in casos),
               "pendencias": sum(bool(c["motivos"]) for c in casos)}
-    abas = {"visao-geral": "Visão geral", "notificacoes": "Notificações", "pendencias": "Pendências", "bloqueios": "Bloqueios"}
     aba = request.args.get("aba") or ("pendencias" if request.args.get("revisao") == "1" else "visao-geral")
-    if aba not in abas:
+    if aba not in ABAS_DENGUE:
         abort(404)
     numero, situacao = request.args.get("notificacao", "").strip(), request.args.get("resultado", "")
-    casos = [c for c in casos if numero in c["notificacao"] and (not situacao or c["situacao"] == situacao)]
+    # A forma preenchida com zeros identifica um número completo. As demais
+    # buscas continuam usando a comparação por trecho.
+    numero_exato = numero.lstrip("0") if re.fullmatch(r"0[0-9]{1,29}", numero) else ""
+    casos = [c for c in casos
+             if (c["notificacao"] == numero_exato if numero_exato else numero in c["notificacao"])
+             and (not situacao or c["situacao"] == situacao)]
     if aba == "pendencias":
         casos = [c for c in casos if c["motivos"]]
+    bloqueios_sem_data = 0
+    filtra_data_bloqueio = False
     if aba == "bloqueios":
         try:
-            periodo = {"inicio": request.args.get("bloqueio_de", ""), "fim": request.args.get("bloqueio_ate", ""),
-                       "situacao": request.args.get("bloqueio", "")}
-            casos = list(vigilancia.filtrar((c for c in casos if c["bloqueio"] or c["data_bloqueio"]),
-                                          periodo, "data_bloqueio", "localidade", "bloqueio"))
+            por_status = list(vigilancia.filtrar(
+                (c for c in casos if c["bloqueio"] or c["data_bloqueio"]),
+                {"situacao": request.args.get("bloqueio", "")}, "data_bloqueio", "localidade", "bloqueio",
+            ))
+            bloqueios_sem_data = sum(c["bloqueio_sem_data"] for c in por_status)
+            periodo = {"inicio": request.args.get("bloqueio_de", ""), "fim": request.args.get("bloqueio_ate", "")}
+            filtra_data_bloqueio = any(periodo.values())
+            casos = list(vigilancia.filtrar(
+                (c for c in por_status if not filtra_data_bloqueio or not c["bloqueio_sem_data"]),
+                periodo, "data_bloqueio", "localidade", "bloqueio",
+            ))
         except ValueError:
             abort(400, "Confira o período do bloqueio.")
-    filtros = {k: request.args[k] for k in ("ano", "inicio", "fim", "unidade", "localidade") if k in request.args}
+    colisoes = [c for c in (casos_visao_geral if aba == "visao-geral" else casos)
+                if c["identidade_a_revisar"]]
+    grupos_colisao = {(c["ano"], c["notificacao"]) for c in colisoes}
+    filtros = {k: request.args[k] for k in FILTROS_DENGUE if k in request.args}
     return render_template("pacientes_dengue.html", **dados, casos=casos, gerencia=gerencia,
-                           resumo=resumo, aba=aba, abas=abas, filtros=filtros, localidades=localidades,
+                           resumo=resumo, aba=aba, abas=ABAS_DENGUE, filtros=filtros, localidades=localidades,
+                           contexto_ficha=_contexto_lista_dengue(request.args, aba),
+                           grupos_colisao=len(grupos_colisao), linhas_colisao=len(colisoes),
+                           bloqueios_sem_data=bloqueios_sem_data, filtra_data_bloqueio=filtra_data_bloqueio,
+                           resultado_a_revisar=dengue.RESULTADO_A_REVISAR,
                            unidades_territoriais=sorted(pacientes.ubs_territoriais().values()),
                            pode_padronizar=permissoes.permite(usuario, "tecnica"))
 
@@ -219,6 +274,7 @@ def ficha_dengue(chave=None):
     if not (permissoes.gerencia(usuario) or permissoes.epidemiologia_exclusiva(usuario)):
         abort(403)
     _acesso_dengue(usuario)
+    contexto_lista = _contexto_lista_dengue(request.args)
     conn = bh.get_db()
     erro = None
     try:
@@ -238,7 +294,7 @@ def ficha_dengue(chave=None):
                 audit.registrar_evento(bh.get_db, acao, "pacientes_dengue", identificador, conn=conn)
                 conn.commit()
                 flash("Ficha salva.", "sucesso")
-                return redirect(url_for("geovsatt.ficha_dengue", chave=identificador), code=303)
+                return redirect(url_for("geovsatt.ficha_dengue", chave=identificador, **contexto_lista), code=303)
     finally:
         conn.close()
     if chave and not ficha.get("id_localidade") and request.method == "GET":
@@ -252,7 +308,14 @@ def ficha_dengue(chave=None):
         except (OSError, ValueError):
             pass
     ficha["unidade"] = pacientes.ubs_canonica(ficha.get("unidade")) or ficha.get("unidade", "")
+    aviso_nascimento = (pacientes.AVISO_NASCIMENTO if pacientes.nascimento_posterior(
+        ficha.get("nascimento"), ficha.get("data_notificacao")) else "")
     return render_template("paciente_dengue_ficha.html", ficha=ficha, chave=chave, erro=erro,
+                           aviso_nascimento=aviso_nascimento, contexto_lista=contexto_lista,
+                           aviso_bloqueio=(pacientes.AVISO_BLOQUEIO_SEM_DATA
+                                           if pacientes.bloqueio_realizado_sem_data(ficha) else ""),
+                           resultado_pendente=dengue.situacao(ficha.get("resultado")) == dengue.RESULTADO_A_REVISAR,
+                           avisos_importacao=pacientes.avisos_importacao(ficha),
                            localidades=localidades, unidades=sorted(pacientes.ubs_territoriais().values())), (400 if erro else 200)
 
 
