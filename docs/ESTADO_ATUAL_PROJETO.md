@@ -3,6 +3,19 @@
 Atualizado em 28/12/2026. Consulte [o contexto](../CONTEXTO_PARA_IA.md) para
 regras de trabalho e isolamento de testes.
 
+## Detalhes na aba Notificações em produção
+
+A versão **2.67.2**, release `71712e47`, foi ativada em 28/12/2026.
+A lista mostra endereço, UBS, unidade notificadora e detalhes da investigação
+em sublinhas para perfis com acesso à ficha. No celular a lista se reorganiza
+para apresentar os detalhes sem rolagem lateral.
+
+Passaram 16 testes focados e o fluxo do portal da VE foi validado no navegador
+com dados fictícios. A ativação preservou os dados das 134 tabelas verificadas
+e restabeleceu a automação Kobo. O login da VE e o estilo atualizado foram
+confirmados no servidor. Consulte o [guia do módulo](PACIENTES_DENGUE.md) e
+o relatório `C:/ProgramData/EndemiasWeb/ativacao-dengue2672-resultado.json`.
+
 ## Pacientes Dengue em produção
 
 A versão **2.67.1**, release `037589d3`, foi ativada em 28/12/2026.
